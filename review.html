@@ -200,11 +200,13 @@
   <li><a href="#verify">実機で確認してほしいこと</a></li>
   <li><a href="#appendix">付録：計算と根拠</a></li>
   <li><a href="#status">v2.1 での対応状況</a></li>
+  <li><a href="#pcb">PCB への反映と再レビュー</a></li>
 </ol>
 </nav>
 
 <div class="good" style="margin-top:0">
-<b>2026-10-03 追記：</b>重大・高の 11 件（F-01〜F-11）を回路図と BOM に反映しました。内容と残作業は <a href="#status">14 章</a>にまとめています。
+<b>2026-10-03 追記：</b>重大・高の 11 件（F-01〜F-11）を回路図と BOM に反映しました。内容と残作業は <a href="#status">14 章</a>にまとめています。<br>
+<b>同日追記：</b>PCB にも反映し、配線を終えました（DRC で未接続 0・ショート 0、回路図との不一致 0）。再レビューの結果は <a href="#pcb">15 章</a>にあります。
 </div>
 
 <!-- ============================================================ -->
@@ -857,7 +859,7 @@ pin  9: SCL       pin 10: GND</div>
 <h2>14. v2.1 での対応状況（2026-10-03）</h2>
 <p>
 重大・高の 11 件を <code>cosmic-ray-detector.kicad_sch</code> と <code>cosmic-ray-detector2.csv</code> に反映しました。
-回路図のタイトル欄は Rev v2.1 にしてあります。PCB はまだ更新していません。
+回路図のタイトル欄は Rev v2.1 にしてあります。PCB への反映は <a href="#pcb">15 章</a>を参照。
 </p>
 
 <div class="scroll">
@@ -904,7 +906,7 @@ pin  9: SCL       pin 10: GND</div>
 <h3>PCB に反映するとき</h3>
 <div class="warn">
 <ul style="margin:0">
-  <li>KiCad の「回路図から PCB を更新」で取り込み、新しい部品を配置・配線する。分割済みの <code>cosmic-ray-detector_splited*.kicad_pcb</code> は回路図を持っていないので、別途反映が必要。</li>
+  <li>（反映済み。<a href="#pcb">15 章</a>）KiCad の「回路図から PCB を更新」で取り込み、新しい部品を配置・配線する。分割済みの <code>cosmic-ray-detector_splited*.kicad_pcb</code> は回路図を持っていないので、別途反映が必要。</li>
   <li>C19/C20 は U5 の VCC ピンの直近、C21/C22 は VDD ピンの直近に置く。<b>VCC と VDD の間にはコンデンサを置かない</b>（データシートの指定。出力の切り替えが入力側に回り込むため）。</li>
   <li>C24 は U2（LT1807）の V+ ピンの直近に置く。L3 は VBUS からアナログ部への入口に置く。</li>
   <li>R31–R34 と D4–D7 は Nano のヘッダの近くに置く。クランプの電流は 3V3 の層へ短く逃がす。</li>
@@ -916,6 +918,103 @@ pin  9: SCL       pin 10: GND</div>
 <ul>
   <li><b>ファーム</b>：ホールドのゲインが ×2 → ×1 になる。<code>SIGNAL_THRESHOLD</code>（ADC 単位）の既定値、keV 較正、ドループ逆補正（idea.html A-7）を見直す。Trigger は従来と同じ立ち上がりエッジで、PWM しきい値の経路（VTH）も同じ。ヒステリシスが入るので、AUTO_PWM が見つけるニーの位置は変わる可能性がある。</li>
   <li><b>MANUAL.html</b>：リセットボタンの説明（F-06）、ジャックから 5 V が出なくなったこと（F-10）、USB 給電専用であること（F-11）を書き足す。</li>
+</ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="pcb">
+<h2>15. PCB への反映と再レビュー（2026-10-03）</h2>
+
+<div class="good">
+14 章の回路変更（F-01〜F-11）を <code>cosmic-ray-detector.kicad_pcb</code> に反映し、新しい部品を配線しました。
+DRC で<b>未接続 0・ショート 0・クリアランス違反 0</b>、回路図との不一致（schematic parity）は <b>27 件 → 0 件</b>です。
+ERC は 106 件のままで、新しいエラーはありません。
+</div>
+
+<h3>反映した内容</h3>
+<div class="scroll">
+<table>
+<tr><th>ID</th><th>PCB での対応</th><th>結果</th></tr>
+<tr><td><a href="#F01">F-01</a></td><td>子基板の C8–C10 は 1206（<code>C_1206_3216Metric</code>）になっていることを確認</td><td>分割版の <code>_splited*.kicad_pcb</code> は未反映</td></tr>
+<tr><td><a href="#F02">F-02</a>, <a href="#F03">F-03</a></td><td>A0/A1/A2/A6 の旧配線を外し、ANA_OUT・ANA_IN1–3 → R31–R34 → ADC0–ADC6 → Nano のピン、と通した。クランプ D4–D7 は R と Nano のピンの間（ADC 側）にある。R6 を DNP にした</td><td>R の ADC 側からヘッダのピンまで 6–10 mm。ADC 側の配線長は 9–15 mm</td></tr>
+<tr><td><a href="#F04">F-04</a></td><td>R17 を DNP にした</td><td>—</td></tr>
+<tr><td><a href="#F06">F-06</a></td><td>RESET1 の COM を pin 28 から外し、pin 3（RST）へ引き直した</td><td>配線長 46 mm、ビア 3 個（<a href="#PR04">PR-04</a>）</td></tr>
+<tr><td><a href="#F07">F-07</a></td><td>U5（LTC6752、SC-70-6）のピン配置に合わせて COMP_IN / COMP_OUT / VTH / Amplifier を引き直した。旧 U5 向けの 5 V 配線が 3V3 ピンとショートしていたので外した</td><td>C20（100 n）は VCC から 1.5 mm、C22（100 n）は VDD から 1.8 mm。VCC と VDD の間にコンデンサはない</td></tr>
+<tr><td><a href="#F10">F-10</a></td><td>J3・J5–J7 の pin 2 につながっていた 5 V の配線とビアを外した</td><td>pin 2 は未接続</td></tr>
+<tr><td><a href="#F11">F-11</a></td><td>5 V → L3 → 5VA とし、U2 の V+・D3・U5 の VCC を 5VA に移した。U2 の V+ と D3 に来ていた 5 V の配線を外した。<b>C23 は B 面から F 面の L3 出口の横（79.25, 74.25）へ移した</b></td><td>C24 は U2 の V+ から 2.1 mm、C23 は L3 の出口から 2.3 mm</td></tr>
+<tr><td>GND</td><td>新しい配線で切れた GND ベタの島に、スティッチングビアを足した（0.8 mm ×2、0.6 mm ×2）。ゾーンは再充填した</td><td>GND のパッドはすべて主のベタにつながる</td></tr>
+<tr><td>整合</td><td>取付穴（REF** ×11）と TP5 に「回路図に無い」属性を付けた。ネット名 <code>Net-(U3-D1/TX)</code> を回路図の表記に合わせた。J4 のフットプリント指定にライブラリ名を付けた（回路図側）。新部品のリファレンス表示を移した</td><td>parity 27 → 0。シルクの重なり 31 → 14</td></tr>
+</table>
+</div>
+
+<h3>検証</h3>
+<div class="scroll">
+<table>
+<tr><th>項目</th><th>反映前（回路図から更新した直後）</th><th>反映後</th></tr>
+<tr><td>未接続</td><td class="num">35</td><td class="num">0</td></tr>
+<tr><td>ショート</td><td class="num">17</td><td class="num">0</td></tr>
+<tr><td>クリアランス違反</td><td class="num">5</td><td class="num">0</td></tr>
+<tr><td>浮いた配線</td><td class="num">3</td><td class="num">0</td></tr>
+<tr><td>ソルダーマスクのブリッジ</td><td class="num">19</td><td class="num">0</td></tr>
+<tr><td>回路図との不一致</td><td class="num">27</td><td class="num">0</td></tr>
+<tr><td>サーマルスポーク不足</td><td class="num">0</td><td class="num">1（<a href="#PR01">PR-01</a>）</td></tr>
+<tr><td>コートヤードの重なり</td><td class="num">8</td><td class="num">8（<a href="#PR03">PR-03</a>）</td></tr>
+<tr><td>シルク（銅箔上・重なり）</td><td class="num">13 ＋ 19</td><td class="num">7 ＋ 7</td></tr>
+</table>
+</div>
+<p>残る <code>lib_footprint_mismatch</code>（17）、<code>silk_edge_clearance</code>（12）、<code>text_height</code>（9）は反映前からあるもので、今回は触っていません。</p>
+
+<h3>再レビューで見つかったこと</h3>
+
+<div class="finding b" id="PR01">
+<h3><span class="sev sev-b">中</span><span class="id">PR-01</span>U5 の GND ピンがサーマルスポーク 1 本でしかつながっていない</h3>
+<dl>
+<dt>現状</dt><dd>U5 の pin 2（GND）は pin 1（COMP_OUT）と pin 3（COMP_IN）に挟まれ、周りを COMP_IN / COMP_OUT の配線が囲んでいる。GND ベタからのスポークは 1 本だけ（DRC の <code>starved_thermal</code>）。</dd>
+<dt>問題</dt><dd>コンパレータの切り替え電流の帰り道が細く、グラウンドバウンスがしきい値付近の誤トリガーにつながりやすい。</dd>
+<dt>対策</dt><dd>KiCad 上で pin 2 から外側へ短い GND 配線を出し、0.6 mm のビアで B 面のベタへ落とす。COMP_IN / COMP_OUT の配線を少しずらせば場所は作れる。</dd>
+</dl>
+</div>
+
+<div class="finding c" id="PR02">
+<h3><span class="sev sev-c">低</span><span class="id">PR-02</span>U5 の電源（VDD = 3V3、VCC = 5VA）の引き回しが長い</h3>
+<dl>
+<dt>現状</dt><dd>3V3 は ADC クランプ（D7）の近くから約 20 mm・ビア 3 個で U5 に来ている。5VA は C23・D3 の付近から F 面を約 12 mm 引いている。10 µF の C19・C21 は 5 V の幹線の反対側にあり、ピンから 6–7 mm 離れていてビア 2 個を経由する。</dd>
+<dt>問題</dt><dd>100 nF（C20・C22）はピンの直近にあるので、高周波のデカップリングは問題ない。ただし 3V3 の経路は、クランプが逃がす電流（1 kΩ で制限されるので最大でも約 1.4 mA）と共通になる。</dd>
+<dt>対策</dt><dd>このままでよいと判断した。実機で Trigger のジッタや誤トリガーが見えたら、C19/C21 を幹線の内側へ寄せるか、3V3 を Nano の 3V3 ピン側から別に引く。</dd>
+</dl>
+</div>
+
+<div class="finding c" id="PR03">
+<h3><span class="sev sev-c">低</span><span class="id">PR-03</span>R31–R34・D4–D7 が Nano の真下（B 面）にある</h3>
+<dl>
+<dt>現状</dt><dd>U3（Nano ESP32）は B 面に実装され、高さ 8.5 mm のピンソケット（PPPC151LFBN-RC）で浮いている。追加した 8 個の部品はヘッダの間の B 面にあり、DRC はコートヤードの重なりを 8 件出す。</dd>
+<dt>問題</dt><dd>0805 と SOT-23 は高さ 1.3 mm 以下なので、物理的にはソケットの高さに収まる。ただし Nano を挿すと見えなくなり、手直しができない。</dd>
+<dt>対策</dt><dd>実装はこの順番にする：SMD 部品 → ソケット → Nano。KiCad の 3D ビューで、Nano ESP32 の裏面の部品と干渉しないことを確かめる。問題がなければ、この 8 件は DRC の除外に登録する。</dd>
+</dl>
+</div>
+
+<div class="finding c" id="PR04">
+<h3><span class="sev sev-c">低</span><span class="id">PR-04</span>RESET の配線が長い</h3>
+<dl>
+<dt>現状</dt><dd>RESET1（基板右上）から U3 の pin 3 まで 46 mm、ビア 3 個。</dd>
+<dt>問題</dt><dd>ボタンの信号なので速度は関係ない。ただし長い配線はノイズを拾いやすく、RST に入ると意図しないリセットになる。</dd>
+<dt>対策</dt><dd>このままでよい。実機でリセットが誤動作するようなら、pin 3 の近くに 100 nF を足す。</dd>
+</dl>
+</div>
+
+<div class="finding d" id="PR05">
+<h3><span class="sev sev-d">文書</span><span class="id">PR-05</span>製造データと分割版の基板が古いまま</h3>
+<dl>
+<dt>現状</dt><dd><code>gbr/</code> のガーバー、<code>cosmic-ray-detector-*-pos.csv</code>（部品の座標）、<code>cosmic-ray-detector_splited*.kicad_pcb</code> は v2 のまま。C23 は B 面から F 面へ移した。</dd>
+<dt>対策</dt><dd>発注前にガーバー・ドリル・座標ファイルを出し直す。座標ファイルでは C23 の実装面に注意する。分割版を使うなら、同じ変更を入れる。シルクの残り 14 件（U5・C20・C22・L3 の周りの密集部）は KiCad 上で手直しする。</dd>
+</dl>
+</div>
+
+<h3>未対応のまま残っているもの</h3>
+<ul>
+  <li>14 章の「ファームと文書への影響」（ゲイン ×1 に合わせたしきい値と較正、MANUAL.html の追記）。</li>
+  <li>ANA_IN1 の配線は、R32 が D5 の左にあるので、行って戻る形になる（<code>ANA_IN1</code> 側で 9 区間）。電気的には問題ない。配置をやり直す機会があれば、R32 を D5 の右側（信号が来る側）に置くとすっきりする。</li>
+  <li>配線は自動経路探索で引いたもの。KiCad で目視確認し、気になる曲がりは手で整える。</li>
 </ul>
 </section>
 

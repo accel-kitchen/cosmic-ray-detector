@@ -9,3 +9,6 @@ _autosave-*
 
 # Claude Code local config
 .claude/
+
+# KiCad footprint cache
+fp-info-cache

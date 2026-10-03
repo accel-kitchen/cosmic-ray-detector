@@ -6055,7 +6055,7 @@
 					)
 				)
 			)
-			(property "Footprint" "CONN_S6B-XH-A-1_JST"
+			(property "Footprint" "cosmic-ray-detector:CONN_S6B-XH-A-1_JST"
 				(at 0 0 0)
 				(effects
 					(font
@@ -16578,7 +16578,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "CONN_S6B-XH-A-1_JST"
+		(property "Footprint" "cosmic-ray-detector:CONN_S6B-XH-A-1_JST"
 			(at 157.48 36.83 0)
 			(effects
 				(font
