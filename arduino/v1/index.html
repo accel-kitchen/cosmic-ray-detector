@@ -195,7 +195,12 @@
       font-weight: 600;
       margin-bottom: 12px;
       color: #444;
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
+    /* .btn は width:100% なので、見出しの右端に置くぶんだけ上書きする */
+    .chart-save { width: auto; flex: none; margin-left: auto; }
     .chart-wrapper {
       position: relative;
       height: 250px;
@@ -507,6 +512,7 @@
       <div class="thresh-current" id="bleHint" style="margin-top:6px;display:none;"></div>
     </div>
     <div id="connectionInfo" style="display:none;margin-top:8px;">
+      <div class="thresh-current" id="connDetail" style="margin-top:0;margin-bottom:8px;"></div>
       <button class="btn btn-danger" id="btnDisconnect">&#x26a0; <span data-i18n="conn.disconnect">Disconnect</span></button>
     </div>
   </div>
@@ -633,7 +639,9 @@
       <!-- Charts -->
       <div class="charts-row">
         <div class="chart-container">
-          <h3>&#x1f4ca; <span data-i18n="chart.histTitle">ADC Energy Histogram</span></h3>
+          <h3>&#x1f4ca; <span data-i18n="chart.histTitle">ADC Energy Histogram</span>
+            <button class="btn btn-outline btn-sm chart-save" id="btnSaveHistPng">&#x1f5bc; <span data-i18n="chart.savePng">Save PNG</span></button>
+          </h3>
           <div class="chart-wrapper">
             <canvas id="histogramChart"></canvas>
           </div>
@@ -645,10 +653,16 @@
                 <option value="64">64</option>
               </select>
             </label>
+            <label style="font-size:12px;color:#888;margin-left:12px;">
+              <input type="checkbox" id="histLogScale" style="vertical-align:-1px;margin-right:4px;">
+              <span data-i18n="chart.logScale">Log scale (Y)</span>
+            </label>
           </div>
         </div>
         <div class="chart-container">
-          <h3>&#x1f4c8; <span data-i18n="chart.rateTitle">Count Rate Over Time</span></h3>
+          <h3>&#x1f4c8; <span data-i18n="chart.rateTitle">Count Rate Over Time</span>
+            <button class="btn btn-outline btn-sm chart-save" id="btnSaveRatePng">&#x1f5bc; <span data-i18n="chart.savePng">Save PNG</span></button>
+          </h3>
           <div class="chart-wrapper">
             <canvas id="rateChart"></canvas>
           </div>
@@ -900,7 +914,9 @@ const I18N = {
     'chart.histTitle': 'ADC Energy Histogram',
     'chart.rateTitle': 'Count Rate Over Time',
     'chart.binWidth': 'ADC Bin Width:',
+    'chart.logScale': 'Log scale (Y)',
     'chart.dataPoints': 'Data points:',
+    'chart.savePng': 'Save PNG',
     'chart.xAdc': 'ADC Value',
     'chart.yCount': 'Count',
     'chart.xTime': 'Time',
@@ -948,6 +964,19 @@ const I18N = {
     'conn.boardAuto': 'Auto-detect',
     'conn.boardNano': 'Arduino Nano (10bit)',
     'conn.boardEsp': 'ESP32-S3 Nano (12bit)',
+    'conn.connectedUsb': 'Connected (USB)',
+    'conn.connectedBle': 'Connected (Bluetooth)',
+    'conn.detailUsb': 'USB serial',
+    'conn.detailBle': 'Bluetooth LE',
+    'conn.vidpid': 'VID:PID',
+    'conn.comPort': 'COM port',
+    'conn.comUnavailable': 'not exposed by the browser',
+    'conn.deviceName': 'Device name',
+    'conn.address': 'Address',
+    'conn.boardAddr': 'Board address',
+    'conn.addrFetching': 'querying...',
+    'conn.addrUnknown': 'unavailable (older firmware)',
+    'conn.browserId': 'Browser ID',
     'badge.boardNano': 'Board: Arduino Nano',
     'badge.boardEsp': 'Board: ESP32-S3',
     'badge.boardUnknown': 'Board: --',
@@ -1050,7 +1079,9 @@ const I18N = {
     'chart.histTitle': 'ADC エネルギーヒストグラム',
     'chart.rateTitle': 'カウントレートの推移',
     'chart.binWidth': 'ADC ビン幅:',
+    'chart.logScale': 'Y軸 対数表示',
     'chart.dataPoints': 'データ点数:',
+    'chart.savePng': 'PNG 保存',
     'chart.xAdc': 'ADC 値',
     'chart.yCount': 'カウント',
     'chart.xTime': '時刻',
@@ -1098,6 +1129,19 @@ const I18N = {
     'conn.boardAuto': '自動判別',
     'conn.boardNano': 'Arduino Nano (10bit)',
     'conn.boardEsp': 'ESP32-S3 Nano (12bit)',
+    'conn.connectedUsb': '接続中 (USB)',
+    'conn.connectedBle': '接続中 (Bluetooth)',
+    'conn.detailUsb': 'USB シリアル',
+    'conn.detailBle': 'Bluetooth LE',
+    'conn.vidpid': 'VID:PID',
+    'conn.comPort': 'COM ポート',
+    'conn.comUnavailable': 'ブラウザからは取得不可',
+    'conn.deviceName': 'デバイス名',
+    'conn.address': 'アドレス',
+    'conn.boardAddr': '基板アドレス',
+    'conn.addrFetching': '取得中...',
+    'conn.addrUnknown': '取得不可 (旧ファーム)',
+    'conn.browserId': 'ブラウザ ID',
     'badge.boardNano': 'ボード: Arduino Nano',
     'badge.boardEsp': 'ボード: ESP32-S3',
     'badge.boardUnknown': 'ボード: --',
@@ -1177,6 +1221,7 @@ function applyLanguage() {
 
   // Re-render state-derived dynamic text in the new language.
   renderStatusText();
+  renderConnDetail();
   renderThreshInfo();
   renderModeInfo();
   updateModeBadge(state.mode);
@@ -1199,6 +1244,11 @@ const state = {
   isConnected: false,
   transport: null,   // 'serial' | 'ble'
   ble: { device: null, server: null, txChar: null, rxChar: null, buffer: '' },
+  // 接続先の識別情報。ブラウザから取れるものと、ファームに問い合わせて得るものの両方。
+  //   Web Serial は VID/PID しか公開しない（COM 番号は仕様上取得できない）。
+  //   Web Bluetooth の device.id はオリジン固有の不透明 ID で MAC ではない。
+  //   btAddr は GET_BTADDR の応答（= 基板の BLE アドレス）。USB 接続でも取れる。
+  conn: { usbVendorId: null, usbProductId: null, bleId: null, bleName: null, btAddr: null, btAddrTimedOut: false },
   // ボード種別。null=未判別, 'NANO'=Arduino Nano(10bit), 'ESP32S3'=ESP32-S3 Nano(12bit)
   board: null,
   adcBits: 10,
@@ -1387,6 +1437,33 @@ function initCharts() {
       }
     }
   });
+
+  applyHistScale();
+}
+
+// Histogram Y axis, linear <-> logarithmic.
+// A log axis cannot render an empty bin, so the axis floor is pinned to 0.5:
+// that keeps 1-count bins visible (half a decade tall) instead of flat.
+const HIST_LOG_MIN = 0.5;
+
+// Chart.js would also label 1.5, 3, 8... on a log axis; keep only the decades.
+const isDecade = v => v > 0 && Math.abs(v / Math.pow(10, Math.round(Math.log10(v))) - 1) < 1e-9;
+
+function applyHistScale() {
+  if (!histogramChart) return;
+  const y = histogramChart.options.scales.y;
+  if ($('histLogScale').checked) {
+    y.type = 'logarithmic';
+    y.min = HIST_LOG_MIN;
+    y.beginAtZero = false;
+    y.ticks = { callback: v => isDecade(v) ? String(v) : '' };
+  } else {
+    y.type = 'linear';
+    delete y.min;
+    y.beginAtZero = true;
+    y.ticks = {};
+  }
+  histogramChart.update();
 }
 
 function rebuildHistogram() {
@@ -1422,6 +1499,13 @@ async function connectSerial() {
     state.transport = 'serial';
     state.isConnected = true;
     state.sessionStart = new Date();
+    // getInfo() が返すのは USB の VID/PID だけ。COM 番号はブラウザからは見えない。
+    const info = (typeof port.getInfo === 'function') ? (port.getInfo() || {}) : {};
+    state.conn.usbVendorId  = info.usbVendorId ?? null;
+    state.conn.usbProductId = info.usbProductId ?? null;
+    state.conn.bleId = null;
+    state.conn.bleName = null;
+    state.conn.btAddr = null;
 
     // Writer
     const encoder = new TextEncoderStream();
@@ -1466,6 +1550,13 @@ async function connectBLE() {
     state.transport = 'ble';
     state.isConnected = true;
     state.sessionStart = new Date();
+    // device.id はオリジンごとにハッシュ化された不透明 ID。実アドレスは
+    // GET_BTADDR でファームから受け取る（BTADDR: 行）。
+    state.conn.bleId = device.id || null;
+    state.conn.bleName = device.name || targetName;
+    state.conn.btAddr = null;
+    state.conn.usbVendorId = null;
+    state.conn.usbProductId = null;
 
     try { localStorage.setItem('bleDeviceName', targetName); } catch (_) {}
 
@@ -1511,8 +1602,18 @@ function onConnected() {
   setTimeout(() => sendCommand('GET_COINC'), 2300);
   setTimeout(() => sendCommand('GET_OLED'), 2500);
   setTimeout(() => sendCommand('GET_BLENAME'), 2700);
+  // GET_BTADDR は新しめのファームだけが応答する。無応答なら「取得不可」に切り替える。
+  state.conn.btAddr = null;
+  state.conn.btAddrTimedOut = false;
+  setTimeout(() => sendCommand('GET_BTADDR'), 2900);
+  setTimeout(() => {
+    if (state.isConnected && !state.conn.btAddr) {
+      state.conn.btAddrTimedOut = true;
+      renderConnDetail();
+    }
+  }, 4400);
   // オシロタブを開いたまま繋ぎ直した場合は、改めて ON を送らないと波形が来ない
-  setTimeout(() => { if (scope.active) scopeEnter(); }, 2900);
+  setTimeout(() => { if (scope.active) scopeEnter(); }, 3100);
 }
 
 async function disconnect() {
@@ -1657,6 +1758,17 @@ function processLine(line) {
       $('bleNameInput').value = v;
       $('bleDeviceName').value = v;
       try { localStorage.setItem('bleDeviceName', v); } catch (_) {}
+    }
+    return;
+  }
+  // "BTADDR:aa:bb:cc:dd:ee:ff" — 基板の BLE アドレス。USB 接続でも返ってくるので
+  // どの基板に繋がっているかの識別に使える。
+  if (line.startsWith('BTADDR:')) {
+    const v = line.substring(7).trim();
+    if (v) {
+      state.conn.btAddr = v.toUpperCase();
+      state.conn.btAddrTimedOut = false;
+      renderConnDetail();
     }
     return;
   }
@@ -1988,7 +2100,52 @@ function updateAutoSaveUI() {
 function renderStatusText() {
   const text = $('statusText');
   if (!text) return;
-  text.textContent = state.isConnected ? t('conn.connected') : t('common.notConnected');
+  if (!state.isConnected) {
+    text.textContent = t('common.notConnected');
+    text.title = '';
+    return;
+  }
+  text.textContent = state.transport === 'ble' ? t('conn.connectedBle') : t('conn.connectedUsb');
+  // ヘッダは狭いので、詳細（VID:PID / アドレス）はツールチップに載せる。
+  text.title = connDetailLines().join(' / ');
+}
+
+// 接続先を識別する行を、表示順に組み立てる。ヘッダのツールチップと
+// サイドバーの詳細ボックスで同じ内容を使う。
+function connDetailLines() {
+  const c = state.conn;
+  const hex4 = v => (v == null) ? null : v.toString(16).toUpperCase().padStart(4, '0');
+  const addr = c.btAddr ? c.btAddr
+             : (c.btAddrTimedOut ? t('conn.addrUnknown') : t('conn.addrFetching'));
+  const lines = [];
+  if (state.transport === 'ble') {
+    lines.push(t('conn.detailBle'));
+    if (c.bleName) lines.push(`${t('conn.deviceName')}: ${c.bleName}`);
+    lines.push(`${t('conn.address')}: ${addr}`);
+    // 実アドレスが取れないファームでも、ブラウザ側の識別子だけは出しておく。
+    if (!c.btAddr && c.bleId) lines.push(`${t('conn.browserId')}: ${c.bleId}`);
+  } else {
+    lines.push(t('conn.detailUsb'));
+    const vid = hex4(c.usbVendorId), pid = hex4(c.usbProductId);
+    if (vid && pid) lines.push(`${t('conn.vidpid')}: ${vid}:${pid}`);
+    // COM 番号は Web Serial API が公開していない（仕様上の制約）。
+    lines.push(`${t('conn.comPort')}: ${t('conn.comUnavailable')}`);
+    lines.push(`${t('conn.boardAddr')}: ${addr}`);
+  }
+  return lines;
+}
+
+function renderConnDetail() {
+  const el = $('connDetail');
+  if (!el) return;
+  if (!state.isConnected) { el.textContent = ''; return; }
+  el.textContent = '';
+  for (const line of connDetailLines()) {
+    const div = document.createElement('div');
+    div.textContent = line;
+    el.appendChild(div);
+  }
+  renderStatusText();
 }
 
 function renderThreshInfo() {
@@ -2044,6 +2201,7 @@ function updateConnectionUI(connected) {
     state.mode = null;
     state.threshSig = null;
     state.threshRst = null;
+    state.conn = { usbVendorId: null, usbProductId: null, bleId: null, bleName: null, btAddr: null, btAddrTimedOut: false };
     // 切断されたらオシロも止まる。次に繋いだとき scopeEnter() が改めて ON を送る。
     // scope はこの関数より後ろで宣言されているが、updateConnectionUI() を呼ぶのは
     // 接続/切断のハンドラだけなので、実行時には必ず初期化済み。
@@ -2052,6 +2210,7 @@ function updateConnectionUI(connected) {
     updateModeBadge(null);
   }
   renderStatusText();
+  renderConnDetail();
   renderThreshInfo();
   renderModeInfo();
 }
@@ -2111,14 +2270,35 @@ function exportCsv() {
   downloadFile(`${prefix}_${dateStr}.csv`, content);
 }
 
-function downloadFile(filename, content) {
-  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+function downloadBlob(filename, blob) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+function downloadFile(filename, content) {
+  downloadBlob(filename, new Blob([content], { type: 'text/plain;charset=utf-8' }));
+}
+
+// チャートを PNG で保存する。canvas の背景は透明なので、白で塗ってから
+// 重ねてから書き出す（そのまま出すと白背景のビューアで軸線が消える）。
+// 保存されるのは表示中のピクセル寸法 × devicePixelRatio。
+function saveChartPng(canvasId, baseName) {
+  const src = $(canvasId);
+  if (!src || !src.width || !src.height) return;
+  const out = document.createElement('canvas');
+  out.width = src.width;
+  out.height = src.height;
+  const ctx = out.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(src, 0, 0);
+  const prefix = $('filePrefix').value || 'CosmicRay';
+  const name = `${prefix}_${baseName}_${formatDateForFile()}.png`;
+  out.toBlob(blob => { if (blob) downloadBlob(name, blob); }, 'image/png');
 }
 
 // ========== Utilities ==========
@@ -2484,6 +2664,8 @@ $('btnResetCounter').addEventListener('click', () => {
 $('btnSelectFolder').addEventListener('click', selectSaveFolder);
 $('btnExportDat').addEventListener('click', exportDat);
 $('btnExportCsv').addEventListener('click', exportCsv);
+$('btnSaveHistPng').addEventListener('click', () => saveChartPng('histogramChart', 'histogram'));
+$('btnSaveRatePng').addEventListener('click', () => saveChartPng('rateChart', 'rate'));
 
 $('btnClearData').addEventListener('click', () => {
   if (state.events.length > 0 && !confirm(t('confirm.clear'))) return;
@@ -2508,6 +2690,7 @@ $('btnClearData').addEventListener('click', () => {
 });
 
 $('binWidth').addEventListener('change', rebuildHistogram);
+$('histLogScale').addEventListener('change', applyHistScale);
 
 // ========== Initialization ==========
 document.addEventListener('DOMContentLoaded', () => {

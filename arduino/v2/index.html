@@ -77,6 +77,7 @@
       color: #555;
     }
     .btn-ble { background: #4a90d9; color: #fff; }
+    .btn-demo { background: #7e57c2; color: #fff; }
     .btn-sm { padding: 6px 12px; font-size: 12px; }
     .btn-group { display: flex; gap: 8px; }
     .btn-group .btn { flex: 1; }
@@ -190,6 +191,7 @@
     }
     .status-dot.connected { background: #2ecc71; }
     .status-dot.disconnected { background: #e74c3c; }
+    .status-dot.demo { background: #7e57c2; }
 
     /* Content area */
     .content {
@@ -249,7 +251,13 @@
       font-weight: 600;
       margin-bottom: 12px;
       color: #444;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: none;
     }
+    /* .btn は width:100% なので、見出しの右端に置くぶんだけ上書きする */
+    .chart-save { width: auto; flex: none; margin-left: auto; }
     .chart-wrapper {
       position: relative;
       flex: 1 1 auto;
@@ -435,6 +443,23 @@
       color: #856404;
       border: 1px solid #ffc107;
     }
+    .alert-demo {
+      background: #f3e9ff;
+      color: #4a289a;
+      border: 1px solid #b39ddb;
+    }
+
+    /* Demo mode controls */
+    .demo-range { width: 100%; accent-color: #7e57c2; }
+    .demo-check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 12px;
+      color: #555;
+      cursor: pointer;
+    }
 
     /* Mode Badge */
     .mode-badge {
@@ -462,7 +487,27 @@
     }
     .autosave-status.idle    { background: #f5f5f5; color: #999; }
     .autosave-status.active  { background: #e6f9f7; color: #007a6e; border: 1px solid #b2e8e3; }
+    .autosave-status.warn    { background: #fff8e1; color: #a06800; border: 1px solid #ffe0a3; }
     .autosave-status.error   { background: #fdecea; color: #c0392b; border: 1px solid #f5b7b1; }
+    .autosave-status { white-space: pre-line; }
+
+    /* Server Upload */
+    .upload-counters {
+      font-size: 11px;
+      color: #777;
+      margin-top: 4px;
+      line-height: 1.6;
+    }
+    .checkbox-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #555;
+      margin-bottom: 10px;
+      cursor: pointer;
+    }
+    .checkbox-line input { width: auto; margin: 0; }
 
     /* Footer */
     .footer {
@@ -555,6 +600,72 @@
     <div class="autosave-status idle" id="autoSaveStatus">Not configured</div>
   </div>
 
+  <!-- Server Upload -->
+  <div class="sidebar-section">
+    <h3><span class="icon">&#x2601;&#xfe0f;</span> <span data-i18n="upload.title">Server Upload</span></h3>
+    <p data-i18n="upload.desc">Send events to a measurement server in real time. Auto-Save on this PC remains the primary record.</p>
+
+    <div class="input-group">
+      <label data-i18n="upload.server">Server URL</label>
+      <input type="url" id="uploadServer" placeholder="http://accel-kitchen.com:3000" data-i18n-placeholder="upload.serverPlaceholder">
+    </div>
+
+    <div class="input-row">
+      <div class="input-group">
+        <label data-i18n="upload.stationId">Station ID</label>
+        <input type="text" id="uploadStationId" autocomplete="username" maxlength="64">
+      </div>
+      <div class="input-group">
+        <label data-i18n="upload.password">Password</label>
+        <input type="password" id="uploadPassword" autocomplete="current-password">
+      </div>
+    </div>
+
+    <label class="checkbox-line">
+      <input type="checkbox" id="uploadRemember">
+      <span data-i18n="upload.remember">Remember password on this PC</span>
+    </label>
+    <div class="alert alert-warning" id="uploadRememberWarn" style="display:none;" data-i18n="upload.rememberWarn">Stored unencrypted in this browser. Do not use on a shared PC.</div>
+
+    <div class="input-group">
+      <label data-i18n="upload.deviceLabel">Device Label</label>
+      <input type="text" id="uploadDeviceLabel" placeholder="det-A" maxlength="32" data-i18n-placeholder="upload.deviceLabelPlaceholder">
+    </div>
+
+    <div class="input-row">
+      <div class="input-group">
+        <label data-i18n="upload.lat">Latitude</label>
+        <input type="number" id="uploadLat" step="0.000001" min="-90" max="90">
+      </div>
+      <div class="input-group">
+        <label data-i18n="upload.lon">Longitude</label>
+        <input type="number" id="uploadLon" step="0.000001" min="-180" max="180">
+      </div>
+    </div>
+
+    <div class="input-group">
+      <label data-i18n="upload.decimate">Upload Rate</label>
+      <select id="uploadDecimate">
+        <option value="1" data-i18n="upload.decAll">All events</option>
+        <option value="10" data-i18n="upload.dec10">1 of every 10</option>
+        <option value="100" data-i18n="upload.dec100">1 of every 100</option>
+      </select>
+    </div>
+
+    <button class="btn btn-primary" id="btnUploadLogin">&#x1f511; <span data-i18n="upload.login">Log In</span></button>
+    <div style="height:6px"></div>
+    <button class="btn btn-primary" id="btnUploadStart" disabled>&#x2601;&#xfe0f; <span data-i18n="upload.start">Start Upload</span></button>
+    <div style="height:6px"></div>
+    <button class="btn btn-outline" id="btnUploadStop" disabled>&#x23f8; <span data-i18n="upload.stop">Stop Upload</span></button>
+    <div style="height:6px"></div>
+    <button class="btn btn-outline btn-sm" id="btnUploadResend" disabled>&#x1f501; <span data-i18n="upload.resend">Re-send Buffered Events</span></button>
+    <div style="height:6px"></div>
+    <button class="btn btn-outline btn-sm" id="btnUploadLogout" disabled>&#x1f6aa; <span data-i18n="upload.logout">Log Out</span></button>
+
+    <div class="autosave-status idle" id="uploadStatus">Not configured</div>
+    <div class="upload-counters" id="uploadCounters"></div>
+  </div>
+
   <!-- File Settings -->
   <div class="sidebar-section">
     <h3><span class="icon">&#x1f4c1;</span> <span data-i18n="file.title">File Settings</span></h3>
@@ -589,8 +700,11 @@
       <button class="btn btn-primary" id="btnConnectUSB">&#x1f50c; <span data-i18n="conn.connectUsb">Connect USB</span></button>
       <div style="height:6px"></div>
       <button class="btn btn-ble" id="btnConnectBLE">&#x1f4f6; <span data-i18n="conn.connectBle">Connect Bluetooth</span></button>
+      <div style="height:6px"></div>
+      <button class="btn btn-demo" id="btnConnectDemo">&#x1f9ea; <span data-i18n="demo.connect">Demo Mode (no hardware)</span></button>
     </div>
     <div id="connectionInfo" style="display:none;margin-top:8px;">
+      <div class="thresh-current" id="connDetail" style="margin-top:0;margin-bottom:8px;"></div>
       <button class="btn btn-warning" id="btnPauseLog">&#x23f8;&#xfe0f; Stop Logging</button>
       <div style="height:6px"></div>
       <button class="btn btn-danger" id="btnDisconnect">&#x26a0; <span data-i18n="conn.disconnect">Disconnect</span></button>
@@ -600,6 +714,26 @@
       <button class="btn btn-outline btn-sm" id="btnSetBleName" disabled>&#x1f4dd; <span data-i18n="conn.renameReboot">Rename &amp; Reboot</span></button>
       <div class="thresh-current" id="bleNameInfo" style="margin-top:6px;">1&ndash;24 printable ASCII. Device reboots on save.</div>
     </div>
+  </div>
+
+  <!-- Demo Mode -->
+  <div class="sidebar-section" id="demoSection" style="display:none;">
+    <h3><span class="icon">&#x1f9ea;</span> <span data-i18n="demo.title">Demo Mode</span></h3>
+    <p data-i18n="demo.desc">A virtual detector feeds synthetic events through the same path as a real board.</p>
+    <div class="mode-select" id="demoScenario">
+      <button type="button" data-scenario="background" class="active" data-i18n="demo.scBackground">Background</button>
+      <button type="button" data-scenario="source" data-i18n="demo.scSource">Source</button>
+      <button type="button" data-scenario="shower" data-i18n="demo.scShower">Showers</button>
+    </div>
+    <div class="thresh-current" id="demoScenarioInfo"></div>
+    <div style="height:10px"></div>
+    <div class="input-group">
+      <label id="demoRateLabel">Trigger rate</label>
+      <input type="range" class="demo-range" id="demoRate" min="0" max="100" step="1" value="50">
+    </div>
+    <button class="btn btn-outline btn-sm" id="btnDemoBurst">&#x1f4a5; <span data-i18n="demo.burst">Inject a burst</span></button>
+    <label class="demo-check"><input type="checkbox" id="demoSound"> <span id="demoSoundLabel">Buzzer sound</span></label>
+    <div class="thresh-current" id="demoInfo"></div>
   </div>
 
   <!-- Chart Refresh -->
@@ -661,7 +795,60 @@
         <button type="button" data-val="OFF" disabled data-i18n="common.off">Off</button>
       </div>
     </div>
+    <div class="feature-row">
+      <label data-i18n="feat.vib">Vibration</label>
+      <div class="mode-select two" id="featVIB" data-feature="VIB">
+        <button type="button" data-val="ON"  disabled data-i18n="common.on">On</button>
+        <button type="button" data-val="OFF" disabled data-i18n="common.off">Off</button>
+      </div>
+    </div>
     <div class="thresh-current" id="featInfo">Not connected</div>
+  </div>
+
+  <!-- Beep / Buzzer Pitch -->
+  <div class="sidebar-section">
+    <h3><span class="icon">&#x1f3b5;</span> <span data-i18n="beep.title">Beep</span></h3>
+    <p data-i18n="beep.desc">Buzzer pitch by pulse energy (logarithmic): Min = pitch at threshold, Max = pitch at ADC max.</p>
+    <div class="input-row">
+      <div class="input-group">
+        <label data-i18n="beep.minLabel">Min Hz</label>
+        <input type="number" id="beepMin" min="50" max="20000" step="1" value="500">
+      </div>
+      <div class="input-group">
+        <label data-i18n="beep.maxLabel">Max Hz</label>
+        <input type="number" id="beepMax" min="50" max="20000" step="1" value="4000">
+      </div>
+      <div class="input-group">
+        <label data-i18n="beep.msLabel">Duration ms</label>
+        <input type="number" id="beepMs" min="1" max="500" step="1" value="25">
+      </div>
+    </div>
+    <div class="btn-group">
+      <button class="btn btn-primary btn-sm" id="btnSetBeep" disabled data-i18n="common.set">Set</button>
+      <button class="btn btn-outline btn-sm" id="btnTestBeep" disabled data-i18n="beep.test">Test</button>
+    </div>
+    <div class="thresh-current" id="beepInfo">Not connected</div>
+  </div>
+
+  <!-- Vibration motor -->
+  <div class="sidebar-section">
+    <h3><span class="icon">&#x1f4f3;</span> <span data-i18n="vib.title">Vibration</span></h3>
+    <p data-i18n="vib.desc">Vibration length by pulse energy (logarithmic): Min = length at threshold, Max = length at ADC max.</p>
+    <div class="input-row">
+      <div class="input-group">
+        <label data-i18n="vib.minLabel">Min ms</label>
+        <input type="number" id="vibMin" min="1" max="500" step="1" value="20">
+      </div>
+      <div class="input-group">
+        <label data-i18n="vib.maxLabel">Max ms</label>
+        <input type="number" id="vibMax" min="1" max="500" step="1" value="120">
+      </div>
+    </div>
+    <div class="btn-group">
+      <button class="btn btn-primary btn-sm" id="btnSetVib" disabled data-i18n="common.set">Set</button>
+      <button class="btn btn-outline btn-sm" id="btnTestVib" disabled data-i18n="vib.test">Test</button>
+    </div>
+    <div class="thresh-current" id="vibInfo">Not connected</div>
   </div>
 
   <!-- Threshold Control -->
@@ -704,6 +891,7 @@
   <!-- Content -->
   <div class="content">
     <div id="apiWarning" class="alert alert-warning" style="display:none;"></div>
+    <div id="demoBanner" class="alert alert-demo" style="display:none;"></div>
 
     <!-- Tabs -->
     <div class="tabs">
@@ -717,7 +905,9 @@
       <!-- Charts -->
       <div class="charts-row">
         <div class="chart-container">
-          <h3>&#x1f4ca; <span data-i18n="chart.histTitle">ADC Energy Histogram</span></h3>
+          <h3>&#x1f4ca; <span data-i18n="chart.histTitle">ADC Energy Histogram</span>
+            <button class="btn btn-outline btn-sm chart-save" id="btnSaveHistPng">&#x1f5bc; <span data-i18n="chart.savePng">Save PNG</span></button>
+          </h3>
           <div class="chart-wrapper">
             <canvas id="histogramChart"></canvas>
           </div>
@@ -732,10 +922,16 @@
                 <option value="128">128</option>
               </select>
             </label>
+            <label style="font-size:12px;color:#888;margin-left:12px;">
+              <input type="checkbox" id="histLogScale" style="vertical-align:-1px;margin-right:4px;">
+              <span data-i18n="chart.logScale">Log scale (Y)</span>
+            </label>
           </div>
         </div>
         <div class="chart-container">
-          <h3>&#x1f4c8; <span data-i18n="chart.rateTitle">Count Rate Over Time</span></h3>
+          <h3>&#x1f4c8; <span data-i18n="chart.rateTitle">Count Rate Over Time</span>
+            <button class="btn btn-outline btn-sm chart-save" id="btnSaveRatePng">&#x1f5bc; <span data-i18n="chart.savePng">Save PNG</span></button>
+          </h3>
           <div class="chart-wrapper">
             <canvas id="rateChart"></canvas>
           </div>
@@ -958,6 +1154,43 @@ const I18N = {
     'autosave.notConfigured': 'Not configured',
     'autosave.status': 'Saving: {file}\nWritten: {n} events',
     'autosave.writeError': 'Write error: {msg}',
+    'upload.title': 'Server Upload',
+    'upload.desc': 'Send events to a measurement server in real time. Auto-Save on this PC remains the primary record.',
+    'upload.server': 'Server URL',
+    'upload.serverPlaceholder': 'http://accel-kitchen.com:3000',
+    'upload.stationId': 'Station ID',
+    'upload.password': 'Password',
+    'upload.remember': 'Remember password on this PC',
+    'upload.rememberWarn': 'Stored unencrypted in this browser. Do not use on a shared PC.',
+    'upload.deviceLabel': 'Device Label',
+    'upload.deviceLabelPlaceholder': 'det-A',
+    'upload.lat': 'Latitude',
+    'upload.lon': 'Longitude',
+    'upload.decimate': 'Upload Rate',
+    'upload.decAll': 'All events',
+    'upload.dec10': '1 of every 10',
+    'upload.dec100': '1 of every 100',
+    'upload.login': 'Log In',
+    'upload.logout': 'Log Out',
+    'upload.start': 'Start Upload',
+    'upload.stop': 'Stop Upload',
+    'upload.resend': 'Re-send Buffered Events',
+    'upload.stNotConfigured': 'Not configured',
+    'upload.stLoggingIn': 'Logging in…',
+    'upload.stReady': 'Logged in as {id} — upload stopped',
+    'upload.stActive': 'Uploading ({mode}) — sent {sent}, queued {queued}',
+    'upload.stRetrying': 'Retry {attempt} in {sec}s — {msg}',
+    'upload.stBacklog': 'Backlog {queued} events — network cannot keep up. Consider lowering the upload rate.',
+    'upload.stOffline': 'Offline — {queued} events queued',
+    'upload.stAuthError': 'Authentication failed — log in again',
+    'upload.stRejected': '{n} events rejected by the server',
+    'upload.stDropped': 'Queue overflow — {n} events not uploaded (still saved locally)',
+    'upload.counters': 'sent {sent} / queued {queued} / skipped {skipped} / dropped {dropped} / rejected {rejected}',
+    'upload.legacyMode': 'Legacy API: humidity, pressure and Dig/Ana channels are NOT uploaded.',
+    'upload.loginFail': 'Login failed: {msg}',
+    'upload.needFields': 'Server URL, Station ID and Password are required.',
+    'upload.badUrl': 'Server URL is not valid.',
+    'upload.corsHint': 'Could not reach the server. If this page is opened over https://, it cannot POST to an http:// server (mixed content). Use file:// or http://localhost, or enable TLS on the server.',
     'file.title': 'File Settings',
     'file.commentDesc': 'Add a comment (written into the file header on download)',
     'file.commentPlaceholder': 'Measurement notes...',
@@ -980,6 +1213,17 @@ const I18N = {
     'conn.connectedUsb': 'Connected (USB)',
     'conn.connectedBle': 'Connected (BLE)',
     'conn.pausedSuffix': ' — Logging paused',
+    'conn.detailUsb': 'USB serial',
+    'conn.detailBle': 'Bluetooth LE',
+    'conn.vidpid': 'VID:PID',
+    'conn.comPort': 'COM port',
+    'conn.comUnavailable': 'not exposed by the browser',
+    'conn.deviceName': 'Device name',
+    'conn.address': 'Address',
+    'conn.boardAddr': 'Board address',
+    'conn.addrFetching': 'querying...',
+    'conn.addrUnknown': 'unavailable (older firmware)',
+    'conn.browserId': 'Browser ID',
     'refresh.title': 'Chart Refresh',
     'refresh.desc': 'Histogram & rate chart update interval.',
     'refresh.manual': 'Manual',
@@ -992,8 +1236,26 @@ const I18N = {
     'feat.ext': 'External Channels',
     'feat.oled': 'OLED Display',
     'feat.buzzer': 'Buzzer Sound',
+    'feat.vib': 'Vibration',
     'feat.fetching': 'Connected. Fetching toggles...',
-    'feat.status': 'SD: {sd}  EXT: {ext}  OLED: {oled}  Buzzer: {buzzer}',
+    'feat.status': 'SD: {sd}  EXT: {ext}  OLED: {oled}  Buzzer: {buzzer}  Vib: {vib}',
+    'beep.title': 'Beep',
+    'beep.desc': 'Buzzer pitch by pulse energy (logarithmic): Min = pitch at threshold, Max = pitch at ADC max.',
+    'beep.minLabel': 'Min Hz',
+    'beep.maxLabel': 'Max Hz',
+    'beep.msLabel': 'Duration ms',
+    'beep.test': 'Test',
+    'beep.current': 'Beep: {min}–{max} Hz, {ms} ms',
+    'vib.title': 'Vibration',
+    'vib.desc': 'Vibration length by pulse energy (logarithmic): Min = length at threshold, Max = length at ADC max.',
+    'vib.minLabel': 'Min ms',
+    'vib.maxLabel': 'Max ms',
+    'vib.test': 'Test',
+    'vib.current': 'Vibration: {min}–{max} ms',
+    'beep.fetching': 'Connected. Fetching beep settings...',
+    'vib.fetching': 'Connected. Fetching vibration settings...',
+    'beep.range': 'Beep: Min ≥ 50, Max > Min and ≤ 20000, Duration 1–500 ms.',
+    'vib.range': 'Vibration: Min ≥ 1, Max > Min and ≤ 500 ms.',
     'thresh.title': 'Threshold Control',
     'thresh.signalLabel': 'Signal Threshold (0–4095, 12-bit)',
     'thresh.marginLabel': 'Auto Calibrate Margin (above sampled max)',
@@ -1037,7 +1299,9 @@ const I18N = {
     'chart.histTitle': 'ADC Energy Histogram',
     'chart.rateTitle': 'Count Rate Over Time',
     'chart.binWidth': 'ADC Bin Width:',
+    'chart.logScale': 'Log scale (Y)',
     'chart.dataPoints': 'Data points:',
+    'chart.savePng': 'Save PNG',
     'chart.xAdc': 'ADC Value (0-4095)',
     'chart.yCount': 'Count',
     'chart.xTime': 'Time',
@@ -1098,6 +1362,26 @@ const I18N = {
     'warn.noBle': 'Web Bluetooth API is not available (Bluetooth connection disabled).',
     'warn.useChrome': 'Please use Chrome or Edge.',
     'warn.memCap': 'Memory cap ({n} events) reached; oldest data is being dropped from memory. Use Auto-Save (Select Save Folder) to keep every event, or Download and Clear periodically.',
+    'demo.connect': 'Demo Mode (no hardware)',
+    'demo.title': 'Demo Mode',
+    'demo.desc': 'A virtual detector feeds synthetic events through the same path as a real board, so the charts, the oscilloscope and the log all move the way they would in a real run.',
+    'demo.banner': 'DEMO MODE \u2014 every number on this page is synthetic data generated in your browser, not a measurement. Saved files get a "DEMO_" prefix, and server upload stays disabled.',
+    'demo.scBackground': 'Background',
+    'demo.scSource': 'Source',
+    'demo.scShower': 'Showers',
+    'demo.sc.background': 'Cosmic-ray muons (Landau peak near ADC 1150) on top of an environmental gamma continuum falling away from the threshold.',
+    'demo.sc.source': 'A check source in front of the scintillator: photopeak near ADC 760 with a Compton shelf below it, at roughly 6x the rate.',
+    'demo.sc.shower': 'Air showers keep arriving: the rate jumps for a few seconds, the three external detectors fire together, and pulses reach saturation.',
+    'demo.rate': 'Trigger rate: {r} cps',
+    'demo.burst': 'Inject a burst',
+    'demo.sound': 'Buzzer sound (Web Audio)',
+    'demo.info': '\u03bb \u2248 {lam} cps \u00b7 {n} events generated \u00b7 {temp} \u00b0C / {press} hPa',
+    'demo.infoScope': 'Scope is open, so counting is paused \u2014 the real firmware does the same.',
+    'demo.infoBurst': 'Burst in progress \u2014 watch the rate chart and the coincidence cells.',
+    'demo.connected': 'Connected (Demo)',
+    'demo.detail': 'Demo mode (virtual detector)',
+    'demo.detailNote': 'Synthetic data \u2014 no hardware attached',
+    'demo.uploadBlocked': 'Demo data cannot be uploaded: synthetic events must never reach the measurement server. Disconnect the demo and connect a real detector first.',
   },
   ja: {
     'app.title': 'CosmicRay Recorder v2',
@@ -1118,6 +1402,43 @@ const I18N = {
     'autosave.notConfigured': '未設定',
     'autosave.status': '保存先: {file}\n書き込み済み: {n} イベント',
     'autosave.writeError': '書き込みエラー: {msg}',
+    'upload.title': 'サーバーへ送信',
+    'upload.desc': '測定データをサーバーへリアルタイム送信します。正本はこの PC の自動保存です。',
+    'upload.server': 'サーバー URL',
+    'upload.serverPlaceholder': 'http://accel-kitchen.com:3000',
+    'upload.stationId': '観測局 ID',
+    'upload.password': 'パスワード',
+    'upload.remember': 'この PC にパスワードを保存する',
+    'upload.rememberWarn': 'ブラウザ内に平文で保存されます。共用 PC では使用しないでください。',
+    'upload.deviceLabel': '装置ラベル',
+    'upload.deviceLabelPlaceholder': 'det-A',
+    'upload.lat': '緯度',
+    'upload.lon': '経度',
+    'upload.decimate': '送信レート',
+    'upload.decAll': '全イベント',
+    'upload.dec10': '10 件に 1 件',
+    'upload.dec100': '100 件に 1 件',
+    'upload.login': 'ログイン',
+    'upload.logout': 'ログアウト',
+    'upload.start': '送信開始',
+    'upload.stop': '送信停止',
+    'upload.resend': '未送信データを再送',
+    'upload.stNotConfigured': '未設定',
+    'upload.stLoggingIn': 'ログイン中…',
+    'upload.stReady': '{id} でログイン中 — 送信停止中',
+    'upload.stActive': '送信中（{mode}）— 送信済 {sent} 件 / 待機 {queued} 件',
+    'upload.stRetrying': '再試行 {attempt} 回目（{sec} 秒後）— {msg}',
+    'upload.stBacklog': '未送信 {queued} 件 — 回線が追いつきません。送信レートを下げてください。',
+    'upload.stOffline': 'オフライン — {queued} 件を保留中',
+    'upload.stAuthError': '認証に失敗しました — 再ログインしてください',
+    'upload.stRejected': 'サーバーに拒否されたイベント {n} 件',
+    'upload.stDropped': '送信キュー上限超過 — {n} 件は未送信（ローカルには保存済み）',
+    'upload.counters': '送信 {sent} / 待機 {queued} / 間引き {skipped} / 破棄 {dropped} / 拒否 {rejected}',
+    'upload.legacyMode': '旧 API モード: 湿度・気圧・デジタル/アナログ各 ch は送信されません。',
+    'upload.loginFail': 'ログイン失敗: {msg}',
+    'upload.needFields': 'サーバー URL・観測局 ID・パスワードは必須です。',
+    'upload.badUrl': 'サーバー URL が不正です。',
+    'upload.corsHint': 'サーバーに接続できません。このページを https:// で開いている場合、http:// のサーバーへは送信できません（混在コンテンツ）。file:// か http://localhost で開くか、サーバーを TLS 化してください。',
     'file.title': 'ファイル設定',
     'file.commentDesc': 'コメントを追加（ダウンロード時にファイルヘッダへ書き込まれます）',
     'file.commentPlaceholder': '測定メモ...',
@@ -1140,6 +1461,17 @@ const I18N = {
     'conn.connectedUsb': '接続中 (USB)',
     'conn.connectedBle': '接続中 (BLE)',
     'conn.pausedSuffix': ' — 記録停止中',
+    'conn.detailUsb': 'USB シリアル',
+    'conn.detailBle': 'Bluetooth LE',
+    'conn.vidpid': 'VID:PID',
+    'conn.comPort': 'COM ポート',
+    'conn.comUnavailable': 'ブラウザからは取得不可',
+    'conn.deviceName': 'デバイス名',
+    'conn.address': 'アドレス',
+    'conn.boardAddr': '基板アドレス',
+    'conn.addrFetching': '取得中...',
+    'conn.addrUnknown': '取得不可 (旧ファーム)',
+    'conn.browserId': 'ブラウザ ID',
     'refresh.title': 'チャート更新',
     'refresh.desc': 'ヒストグラムとレートチャートの更新間隔。',
     'refresh.manual': '手動',
@@ -1152,8 +1484,26 @@ const I18N = {
     'feat.ext': '外部チャンネル',
     'feat.oled': 'OLED 表示',
     'feat.buzzer': 'ブザー音',
+    'feat.vib': '振動',
     'feat.fetching': '接続しました。設定を取得中...',
-    'feat.status': 'SD: {sd}  EXT: {ext}  OLED: {oled}  ブザー: {buzzer}',
+    'feat.status': 'SD: {sd}  EXT: {ext}  OLED: {oled}  ブザー: {buzzer}  振動: {vib}',
+    'beep.title': 'ブザー音',
+    'beep.desc': 'パルスのエネルギーで音程を変えます（対数）。Min = しきい値での音程、Max = ADC 最大での音程。',
+    'beep.minLabel': '最低 Hz',
+    'beep.maxLabel': '最高 Hz',
+    'beep.msLabel': '長さ ms',
+    'beep.test': 'テスト',
+    'beep.current': 'ブザー音: {min}〜{max} Hz, {ms} ms',
+    'vib.title': '振動',
+    'vib.desc': 'パルスのエネルギーで振動の長さを変えます（対数）。Min = しきい値での長さ、Max = ADC 最大での長さ。',
+    'vib.minLabel': '最短 ms',
+    'vib.maxLabel': '最長 ms',
+    'vib.test': 'テスト',
+    'vib.current': '振動: {min}〜{max} ms',
+    'beep.fetching': '接続しました。ブザー音設定を取得中...',
+    'vib.fetching': '接続しました。振動設定を取得中...',
+    'beep.range': 'ブザー音: 最低 ≥ 50、最高 > 最低 かつ ≤ 20000、長さ 1〜500 ms。',
+    'vib.range': '振動: 最短 ≥ 1、最長 > 最短 かつ ≤ 500 ms。',
     'thresh.title': 'しきい値制御',
     'thresh.signalLabel': '信号しきい値 (0〜4095, 12ビット)',
     'thresh.marginLabel': '自動校正マージン（測定最大値への上乗せ）',
@@ -1197,7 +1547,9 @@ const I18N = {
     'chart.histTitle': 'ADC エネルギーヒストグラム',
     'chart.rateTitle': 'カウントレートの推移',
     'chart.binWidth': 'ADC ビン幅:',
+    'chart.logScale': 'Y軸 対数表示',
     'chart.dataPoints': 'データ点数:',
+    'chart.savePng': 'PNG 保存',
     'chart.xAdc': 'ADC 値 (0-4095)',
     'chart.yCount': 'カウント',
     'chart.xTime': '時刻',
@@ -1258,6 +1610,26 @@ const I18N = {
     'warn.noBle': 'Web Bluetooth API が利用できません（Bluetooth 接続は無効）。',
     'warn.useChrome': 'Chrome または Edge をご利用ください。',
     'warn.memCap': 'メモリ上限 ({n} 件) に達したため、古いデータをメモリから破棄しています。全件を残すにはフォルダ自動保存 (保存フォルダを選択) を使うか、こまめにダウンロードしてからデータを消去してください。',
+    'demo.connect': 'デモモード（実機不要）',
+    'demo.title': 'デモモード',
+    'demo.desc': '仮想検出器が合成イベントを作り、実機とまったく同じ経路で流し込みます。グラフもオシロもログも、実測しているときと同じように動きます。',
+    'demo.banner': 'デモモード \u2014 この画面の数値はすべてブラウザ内で生成した合成データで、実測値ではありません。保存ファイル名には "DEMO_" が付き、サーバ送信は無効になります。',
+    'demo.scBackground': '通常',
+    'demo.scSource': '線源あり',
+    'demo.scShower': 'シャワー',
+    'demo.sc.background': '宇宙線ミューオン（ADC 1150 付近の Landau ピーク）と、しきい値から落ちていく環境ガンマの連続成分。',
+    'demo.sc.source': 'シンチレータの前に線源を置いた状態。ADC 760 付近の光電ピークとその下のコンプトンの棚が出て、レートは約 6 倍。',
+    'demo.sc.shower': '空気シャワーが次々に来る状態。数秒間レートが跳ね上がり、外部検出器 3 台が揃って鳴り、波高が飽和まで届く。',
+    'demo.rate': 'トリガレート: {r} cps',
+    'demo.burst': 'バーストを注入',
+    'demo.sound': 'ブザー音を再現 (Web Audio)',
+    'demo.info': '\u03bb \u2248 {lam} cps ・ 生成 {n} イベント ・ {temp} \u00b0C / {press} hPa',
+    'demo.infoScope': 'オシロ表示中は計数停止（実機のファームと同じ挙動）。',
+    'demo.infoBurst': 'バースト発生中 \u2014 レートグラフと同時計数の欄を見てください。',
+    'demo.connected': '接続中（デモ）',
+    'demo.detail': 'デモモード（仮想検出器）',
+    'demo.detailNote': '合成データ \u2014 実機は接続されていません',
+    'demo.uploadBlocked': 'デモのデータはアップロードできません。合成イベントを測定サーバに送らないためです。デモを切断し、実機を接続してから開始してください。',
   },
 };
 
@@ -1313,14 +1685,19 @@ function applyLanguage() {
 
   // Re-render state-derived dynamic text in the new language.
   renderStatusText();
+  renderConnDetail();
   renderThreshInfo();
+  renderBeepInfo();
+  renderVibInfo();
   renderModeInfo();
   renderBleNameInfo();
   renderPauseButton();
   renderApiWarning();
+  renderDemoUI();
   updateFeatureInfo();
   updateModeBadge(state.mode);
   updateAutoSaveUI();
+  updateUploadUI();
   if (state.events.length === 0) {
     $('elapsedTime').textContent = t('header.elapsed', { time: '--:--:--' });
   }
@@ -1341,6 +1718,18 @@ const UI_UPDATE_INTERVAL    = 300;     // ms between chart/table/card refreshes
 const STATS_UPDATE_INTERVAL = 1000;    // ms between stats-card refreshes
 const MAX_RATE_HISTORY      = 200;     // cap on state.rateHistory
 
+// ========== Server upload ==========
+const UPLOAD_TICK_MS       = 1000;   // flush interval, same cadence as auto-save
+const UPLOAD_QUEUE_SOFT    = 5000;   // warn + suggest decimation past this
+const UPLOAD_QUEUE_HARD    = 50000;  // start dropping oldest past this (counted, never silent)
+const UPLOAD_LEGACY_CONC   = 4;      // parallel single-event POSTs against the legacy API
+const UPLOAD_LEGACY_BATCH  = 20;     // events taken per tick in legacy mode
+const UPLOAD_BACKOFF_MAX   = 60000;  // 60 s ceiling
+const UPLOAD_REJECT_CAP    = 100;    // cap on the remembered reject list
+const UPLOAD_HTTP_TIMEOUT  = 15000;  // ms per request
+const UPLOAD_STORE_KEY     = 'crd_upload_v1';
+const UPLOAD_SECRET_KEY    = 'crd_upload_secret_v1';   // only written when "remember" is on
+
 // ========== BLE UUIDs (Nordic UART Service) ==========
 const BLE_SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const BLE_TX_UUID      = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';  // Notify (device -> web)
@@ -1358,6 +1747,11 @@ const state = {
   bleDevice: null,
   bleServer: null,
   bleRxChar: null,
+  // 接続先の識別情報。ブラウザから取れるものと、ファームに問い合わせて得るものの両方。
+  //   Web Serial は VID/PID しか公開しない（COM 番号は仕様上取得できない）。
+  //   Web Bluetooth の device.id はオリジン固有の不透明 ID で MAC ではない。
+  //   btAddr は GET_BTADDR の応答（= 基板の BLE アドレス）。USB 接続でも取れる。
+  conn: { usbVendorId: null, usbProductId: null, bleId: null, bleName: null, btAddr: null, btAddrTimedOut: false },
   // Common
   isConnected: false,
   paused: false,          // web-side logging pause (Stop/Resume); device keeps measuring
@@ -1380,6 +1774,12 @@ const state = {
   extEnabled: null,       // bool | null
   oledEnabled: null,      // bool | null
   buzzerEnabled: null,    // bool | null
+  vibEnabled: null,       // bool | null
+  beepMin: null,          // int Hz (pitch at threshold) | null
+  beepMax: null,          // int Hz (pitch at ADC max) | null
+  beepMs: null,           // int ms (beep duration) | null
+  vibMin: null,           // int ms (vibration length at threshold) | null
+  vibMax: null,           // int ms (vibration length at ADC max) | null
   autoSave: {
     dirHandle: null,
     pending: [],
@@ -1388,7 +1788,47 @@ const state = {
     enabled: false,
     flushing: false,   // re-entrancy lock so overlapping flushes don't corrupt the file
   },
+  // Server upload. Deliberately a separate queue from autoSave: the two have
+  // different enablement lifetimes, different retry semantics (disk failures are
+  // usually permanent, network ones transient) and different drop policies
+  // (disk must never drop; the network mirror may, because disk is the record).
+  upload: {
+    // configuration (persisted, except the password -- see saveUploadConfig)
+    serverUrl: '',
+    stationId: '',
+    deviceLabel: '',
+    lat: '',
+    lon: '',
+    decimate: 1,
+    remember: false,
+    token: null,
+    tokenExpMs: 0,
+    apiMode: 'legacy',    // only 'legacy' in Phase 1; 'v2' arrives with C-12
+    // runtime
+    enabled: false,
+    loggingIn: false,
+    queue: [],            // references to the SAME event objects held in state.events
+    flushing: false,      // re-entrancy lock
+    attempt: 0,
+    nextAttemptMs: 0,
+    lastError: null,
+    authError: false,
+    runId: null,
+    // clock anchor (see uploadClockUs)
+    anchorWallUs: 0,
+    anchorDevUs: 0,
+    anchorCount: 0,
+    // counters
+    sent: 0, failed: 0, dropped: 0, skipped: 0,
+    rejected: [],
+    backlogSince: 0,
+  },
 };
+
+// Session-scoped password. Deliberately NOT part of `state` and NOT persisted by
+// default: it lives only for the lifetime of this tab so an overnight run can
+// silently re-login after a 401. Written to localStorage only if the user opts in.
+let uploadPassword = '';
 
 // ========== DOM Elements ==========
 const $ = id => document.getElementById(id);
@@ -1419,6 +1859,14 @@ function niceNum(v) {
   const f = v / Math.pow(10, exp);
   const nf = f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10;
   return nf * Math.pow(10, exp);
+}
+
+// A log axis cannot render an empty bin, so the axis floor is pinned to 0.5:
+// that keeps 1-count bins visible (half a decade tall) instead of flat.
+const HIST_LOG_MIN = 0.5;
+
+function formatLogTick(v) {
+  return v >= 1000 ? formatYTick(v) : String(v);
 }
 
 function formatYTick(v) {
@@ -1453,24 +1901,50 @@ function drawChart(chart) {
 
   let maxY = 0;
   for (let i = 0; i < n; i++) { const v = data[i]; if (v > maxY) maxY = v; }
-  const niceMax = maxY > 0 ? niceNum(maxY) : 1;
+
+  // Y scale: value -> pixel, plus the grid ticks to draw for it.
+  // Log mode spans HIST_LOG_MIN .. the next power of ten above the peak;
+  // minor (unlabelled) decade ticks are added while the range stays short.
+  const yBase = padT + plotH;
+  let yPos, yTickList;
+  if (chart.opts.logY) {
+    const decades = Math.max(1, Math.ceil(Math.log10(Math.max(maxY, 1))));
+    const lo = Math.log10(HIST_LOG_MIN);
+    const span = decades - lo;
+    yPos = v => v > HIST_LOG_MIN ? yBase - plotH * (Math.log10(v) - lo) / span : yBase;
+    yTickList = [];
+    for (let e = 0; e <= decades; e++) {
+      const base = Math.pow(10, e);
+      yTickList.push({ v: base, label: formatLogTick(base) });
+      if (decades <= 3 && e < decades) {
+        for (let m = 2; m <= 9; m++) yTickList.push({ v: m * base, label: '' });
+      }
+    }
+  } else {
+    const niceMax = maxY > 0 ? niceNum(maxY) : 1;
+    yPos = v => yBase - (v / niceMax) * plotH;
+    yTickList = [];
+    for (let i = 0; i <= 5; i++) {
+      const v = niceMax * i / 5;
+      yTickList.push({ v, label: formatYTick(v) });
+    }
+  }
 
   ctx.font = '11px -apple-system, "Segoe UI", Roboto, sans-serif';
   ctx.lineWidth = 1;
 
   // Y grid + labels
   ctx.fillStyle = '#888';
-  ctx.strokeStyle = '#eee';
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
-  const yTicks = 5;
-  for (let i = 0; i <= yTicks; i++) {
-    const y = padT + plotH - (plotH * i / yTicks);
+  for (const tick of yTickList) {
+    const y = yPos(tick.v);
+    ctx.strokeStyle = tick.label ? '#eee' : '#f4f4f4';
     ctx.beginPath();
     ctx.moveTo(padL, y);
     ctx.lineTo(padL + plotW, y);
     ctx.stroke();
-    ctx.fillText(formatYTick(niceMax * i / yTicks), padL - 4, y);
+    if (tick.label) ctx.fillText(tick.label, padL - 4, y);
   }
 
   // Axes
@@ -1489,8 +1963,10 @@ function drawChart(chart) {
       for (let i = 0; i < n; i++) {
         const v = data[i];
         if (!v) continue;
-        const bh = (v / niceMax) * plotH;
-        ctx.fillRect(padL + i * bw, padT + plotH - bh, drawW, bh);
+        const top = yPos(v);
+        const bh = yBase - top;
+        if (bh <= 0) continue;
+        ctx.fillRect(padL + i * bw, top, drawW, bh);
       }
       ctx.fillStyle = '#666';
       ctx.textAlign = 'center';
@@ -1501,7 +1977,7 @@ function drawChart(chart) {
       }
     } else if (chart.type === 'line') {
       const step = n > 1 ? plotW / (n - 1) : 0;
-      const yFor = v => padT + plotH - (v / niceMax) * plotH;
+      const yFor = yPos;
 
       // filled area
       ctx.fillStyle = 'rgba(0, 184, 169, 0.12)';
@@ -1568,6 +2044,7 @@ function initCharts() {
   histogramChart = makeChart($('histogramChart'), 'bar', {
     xTitle: t('chart.xAdc'),
     yTitle: t('chart.yCount'),
+    logY: $('histLogScale').checked,
   });
   histogramChart.data.labels = labels;
   histogramChart.data.datasets[0].data = new Array(numBins).fill(0);
@@ -1593,6 +2070,12 @@ function initCharts() {
     ro.observe(histogramChart.canvas.parentElement);
     ro.observe(rateChart.canvas.parentElement);
   }
+}
+
+function applyHistScale() {
+  if (!histogramChart) return;
+  histogramChart.opts.logY = $('histLogScale').checked;
+  histogramChart.update();
 }
 
 function rebuildHistogram() {
@@ -1651,9 +2134,16 @@ async function connectUSB() {
     state.connectionType = 'usb';
     state.isConnected = true;
     state.sessionStart = new Date();
+    // getInfo() が返すのは USB の VID/PID だけ。COM 番号はブラウザからは見えない。
+    const info = (typeof port.getInfo === 'function') ? (port.getInfo() || {}) : {};
+    state.conn.usbVendorId  = info.usbVendorId ?? null;
+    state.conn.usbProductId = info.usbProductId ?? null;
+    state.conn.bleId = null;
+    state.conn.bleName = null;
 
     state.writer = port.writable.getWriter();
 
+    startUploadRun();
     updateConnectionUI(true);
     state.readLoopPromise = readLoopUSB(port);
 
@@ -1717,10 +2207,17 @@ async function connectBLE() {
     state.connectionType = 'ble';
     state.isConnected = true;
     state.sessionStart = new Date();
+    // device.id はオリジンごとにハッシュ化された不透明 ID。実アドレスは
+    // GET_BTADDR でファームから受け取る（BTADDR: 行）。
+    state.conn.bleId = device.id || null;
+    state.conn.bleName = device.name || targetName;
+    state.conn.usbVendorId = null;
+    state.conn.usbProductId = null;
     bleBuffer = '';
 
     device.addEventListener('gattserverdisconnected', onBLEDisconnected);
 
+    startUploadRun();
     updateConnectionUI(true);
     refreshDeviceState();
   } catch (e) {
@@ -1747,15 +2244,22 @@ function onBLEDisconnected() {
   state.bleServer = null;
   state.bleRxChar = null;
   bleBuffer = '';
+  // Unexpected drop: best-effort drain of both sinks (fire-and-forget).
+  flushAutoSave().catch(() => {});
+  flushUpload({ final: true }).catch(() => {});
   updateConnectionUI(false);
 }
 
 // ========== Disconnect (common) ==========
 async function disconnect() {
   state.isConnected = false;
+  // 先に止めないと、下の flush を待っている間も合成イベントが積み上がる。
+  if (state.connectionType === 'demo') demoStop();
 
   // Persist any events still queued for auto-save before tearing down.
+  // Disk first (it is the record), then drain the network queue.
   try { await flushAutoSave(); } catch (_) {}
+  try { await flushUpload({ final: true }); } catch (_) {}
 
   if (state.connectionType === 'usb') {
     try {
@@ -1801,6 +2305,11 @@ async function disconnect() {
 async function sendCommand(cmd) {
   if (!state.isConnected) return;
 
+  if (state.connectionType === 'demo') {
+    demoCommand(cmd);
+    return;
+  }
+
   if (state.connectionType === 'usb') {
     if (!state.writer) return;
     try {
@@ -1834,6 +2343,19 @@ function refreshDeviceState() {
   setTimeout(() => sendCommand('GET_BUZZER'), 2200);
   setTimeout(() => sendCommand('GET_BLENAME'),2400);
   setTimeout(() => sendCommand('GET_AUTO_MARGIN'), 2600);
+  setTimeout(() => sendCommand('GET_BEEP'),   2800);
+  setTimeout(() => sendCommand('GET_VIB'),    3200);
+  setTimeout(() => sendCommand('GET_VIB_MS'), 3400);
+  // GET_BTADDR は新しめのファームだけが応答する。無応答なら「取得不可」に切り替える。
+  state.conn.btAddr = null;
+  state.conn.btAddrTimedOut = false;
+  setTimeout(() => sendCommand('GET_BTADDR'), 3000);
+  setTimeout(() => {
+    if (state.isConnected && !state.conn.btAddr) {
+      state.conn.btAddrTimedOut = true;
+      renderConnDetail();
+    }
+  }, 4500);
 }
 
 function updateFeatureButtons(containerId, val) {
@@ -1855,6 +2377,7 @@ function updateFeatureInfo() {
   info.textContent = t('feat.status', {
     sd: fmt(state.sdEnabled), ext: fmt(state.extEnabled),
     oled: fmt(state.oledEnabled), buzzer: fmt(state.buzzerEnabled),
+    vib: fmt(state.vibEnabled),
   });
 }
 
@@ -1863,9 +2386,54 @@ function updateFeatureInfo() {
 function renderStatusText() {
   const text = $('statusText');
   if (!text) return;
-  if (!state.isConnected) { text.textContent = t('common.notConnected'); return; }
-  const label = state.connectionType === 'ble' ? t('conn.connectedBle') : t('conn.connectedUsb');
+  if (!state.isConnected) { text.textContent = t('common.notConnected'); text.title = ''; return; }
+  const label = state.connectionType === 'demo' ? t('demo.connected')
+              : state.connectionType === 'ble'  ? t('conn.connectedBle')
+              : t('conn.connectedUsb');
   text.textContent = state.paused ? label + t('conn.pausedSuffix') : label;
+  // ヘッダは狭いので、詳細（VID:PID / アドレス）はツールチップに載せる。
+  text.title = connDetailLines().join(' / ');
+}
+
+// 接続先を識別する行を、表示順に組み立てる。ヘッダのツールチップと
+// サイドバーの詳細ボックスで同じ内容を使う。
+function connDetailLines() {
+  const c = state.conn;
+  const hex4 = v => (v == null) ? null : v.toString(16).toUpperCase().padStart(4, '0');
+  const addr = c.btAddr ? c.btAddr
+             : (c.btAddrTimedOut ? t('conn.addrUnknown') : t('conn.addrFetching'));
+  const lines = [];
+  if (state.connectionType === 'demo') {
+    return [t('demo.detail'), `${t('conn.deviceName')}: ${demo.dev.bleName}`, t('demo.detailNote')];
+  }
+  if (state.connectionType === 'ble') {
+    lines.push(t('conn.detailBle'));
+    if (c.bleName) lines.push(`${t('conn.deviceName')}: ${c.bleName}`);
+    lines.push(`${t('conn.address')}: ${addr}`);
+    // 実アドレスが取れないファームでも、ブラウザ側の識別子だけは出しておく。
+    if (!c.btAddr && c.bleId) lines.push(`${t('conn.browserId')}: ${c.bleId}`);
+  } else {
+    lines.push(t('conn.detailUsb'));
+    const vid = hex4(c.usbVendorId), pid = hex4(c.usbProductId);
+    if (vid && pid) lines.push(`${t('conn.vidpid')}: ${vid}:${pid}`);
+    // COM 番号は Web Serial API が公開していない（仕様上の制約）。
+    lines.push(`${t('conn.comPort')}: ${t('conn.comUnavailable')}`);
+    lines.push(`${t('conn.boardAddr')}: ${addr}`);
+  }
+  return lines;
+}
+
+function renderConnDetail() {
+  const el = $('connDetail');
+  if (!el) return;
+  if (!state.isConnected) { el.textContent = ''; return; }
+  el.textContent = '';
+  for (const line of connDetailLines()) {
+    const div = document.createElement('div');
+    div.textContent = line;
+    el.appendChild(div);
+  }
+  renderStatusText();
 }
 
 function renderThreshInfo() {
@@ -1874,6 +2442,22 @@ function renderThreshInfo() {
   if (!state.isConnected) el.textContent = t('common.notConnected');
   else if (state.threshold != null) el.textContent = t('thresh.current', { sig: state.threshold, duty: state.pwmDuty ?? '?' });
   else el.textContent = t('thresh.fetching');
+}
+
+function renderBeepInfo() {
+  const el = $('beepInfo');
+  if (!el) return;
+  if (!state.isConnected) el.textContent = t('common.notConnected');
+  else if (state.beepMin != null) el.textContent = t('beep.current', { min: state.beepMin, max: state.beepMax, ms: state.beepMs });
+  else el.textContent = t('beep.fetching');
+}
+
+function renderVibInfo() {
+  const el = $('vibInfo');
+  if (!el) return;
+  if (!state.isConnected) el.textContent = t('common.notConnected');
+  else if (state.vibMin != null) el.textContent = t('vib.current', { min: state.vibMin, max: state.vibMax });
+  else el.textContent = t('vib.fetching');
 }
 
 function renderModeInfo() {
@@ -1977,6 +2561,42 @@ function processLine(line) {
     return;
   }
 
+  // Beep pitch mapping response: "BEEP:<min>,<max>,<ms>"
+  if (line.startsWith('BEEP:')) {
+    const p = line.substring(5).trim().split(',');
+    if (p.length >= 3) {
+      const mn = parseInt(p[0]), mx = parseInt(p[1]), ms = parseInt(p[2]);
+      if (!isNaN(mn) && !isNaN(mx) && !isNaN(ms)) {
+        state.beepMin = mn;
+        state.beepMax = mx;
+        state.beepMs = ms;
+        $('beepMin').value = mn;
+        $('beepMax').value = mx;
+        $('beepMs').value = ms;
+        renderBeepInfo();
+      }
+    }
+    return;
+  }
+
+  // Vibration length mapping response: "VIBMS:<min>,<max>"
+  // 先に見ること。後段の機能トグル表は 'VIB:' で前方一致するが、
+  // "VIBMS:" は 'VIB:' で始まらないので取り違えは起きない。
+  if (line.startsWith('VIBMS:')) {
+    const p = line.substring(6).trim().split(',');
+    if (p.length >= 2) {
+      const mn = parseInt(p[0]), mx = parseInt(p[1]);
+      if (!isNaN(mn) && !isNaN(mx)) {
+        state.vibMin = mn;
+        state.vibMax = mx;
+        $('vibMin').value = mn;
+        $('vibMax').value = mx;
+        renderVibInfo();
+      }
+    }
+    return;
+  }
+
   // BLE name response: "BLENAME:<name>"
   if (line.startsWith('BLENAME:')) {
     const name = line.substring(8).trim();
@@ -1989,12 +2609,25 @@ function processLine(line) {
     return;
   }
 
-  // Feature toggle responses: "SD:ON" / "SD:OFF" / "EXT:..." / "OLED:..." / "BUZZER:..."
+  // "BTADDR:aa:bb:cc:dd:ee:ff" — 基板の BLE アドレス。USB 接続でも返ってくるので
+  // どの基板に繋がっているかの識別に使える。
+  if (line.startsWith('BTADDR:')) {
+    const addr = line.substring(7).trim();
+    if (addr) {
+      state.conn.btAddr = addr.toUpperCase();
+      state.conn.btAddrTimedOut = false;
+      renderConnDetail();
+    }
+    return;
+  }
+
+  // Feature toggle responses: "SD:ON" / "SD:OFF" / "EXT:..." / "OLED:..." / "BUZZER:..." / "VIB:..."
   for (const [prefix, key, btnId] of [
     ['SD:',     'sdEnabled',     'featSD'],
     ['EXT:',    'extEnabled',    'featEXT'],
     ['OLED:',   'oledEnabled',   'featOLED'],
     ['BUZZER:', 'buzzerEnabled', 'featBUZZER'],
+    ['VIB:',    'vibEnabled',    'featVIB'],
   ]) {
     if (line.startsWith(prefix)) {
       const val = line.substring(prefix.length).trim().toUpperCase();
@@ -2088,6 +2721,10 @@ function processLine(line) {
 
   if (state.autoSave.enabled) {
     state.autoSave.pending.push(event);
+  }
+
+  if (state.upload.enabled) {
+    enqueueUpload(event);
   }
 
   // Incremental stats
@@ -2304,7 +2941,9 @@ const CSV_HEADER = 'Event,PC_Timestamp,Time_us,ADC,Deadtime_us,Temp_C,Hum_pct,Pr
 function getFilePrefix() {
   const name = (state.bleName || 'CosmicRay').trim();
   const safe = name.replace(/[^A-Za-z0-9_\-]/g, '_');
-  return safe || 'CosmicRay';
+  const base = safe || 'CosmicRay';
+  // デモの合成データは、あとから本物と取り違えないようファイル名の頭で分かるようにする。
+  return demo.on ? 'DEMO_' + base : base;
 }
 
 function eventToDatLine(ev) {
@@ -2336,6 +2975,7 @@ async function flushAutoSave() {
       const comment = $('fileComment').value;
       let headerDat = '';
       if (comment) headerDat += '# ' + comment.replace(/\n/g, '\n# ') + '\n';
+      if (demo.on) headerDat += DEMO_FILE_NOTE;
       headerDat += DAT_HEADER;
       try {
         if (format === 'dat' || format === 'both') await appendToFile(as.dirHandle, `${prefix}_${today}.dat`, headerDat);
@@ -2386,6 +3026,585 @@ function updateAutoSaveUI() {
   const ext = format === 'both' ? '.dat / .csv' : '.' + format;
   el.className = 'autosave-status active';
   el.textContent = t('autosave.status', { file: `${prefix}_${as.currentDate || '...'}${ext}`, n: as.lineCount });
+}
+
+// ========== Server Upload ==========
+// Mirrors the auto-save trio (queue -> 1 s interval -> flush with a re-entrancy
+// lock and requeue-on-failure), but over HTTP. Auto-save is the record; this is
+// a mirror, which is what licenses the bounded queue and the drop policy below.
+
+// --- config persistence ----------------------------------------------------
+
+function loadUploadConfig() {
+  const u = state.upload;
+  try {
+    const raw = localStorage.getItem(UPLOAD_STORE_KEY);
+    if (raw) {
+      const c = JSON.parse(raw);
+      u.serverUrl   = c.serverUrl || '';
+      u.stationId   = c.stationId || '';
+      u.deviceLabel = c.deviceLabel || '';
+      u.lat         = (c.gps && c.gps.lat != null) ? c.gps.lat : '';
+      u.lon         = (c.gps && c.gps.lon != null) ? c.gps.lon : '';
+      u.decimate    = Number(c.decimate) > 0 ? Number(c.decimate) : 1;
+      u.remember    = !!c.rememberPassword;
+      u.token       = c.token || null;
+      u.tokenExpMs  = Number(c.tokenExpMs) || 0;
+    }
+  } catch (_) {}
+
+  // Only read the password back if the user opted in.
+  if (u.remember) {
+    try { uploadPassword = localStorage.getItem(UPLOAD_SECRET_KEY) || ''; } catch (_) {}
+  }
+
+  // A stored token past its expiry is useless; drop it so the UI shows "not configured".
+  if (u.tokenExpMs && Date.now() >= u.tokenExpMs) {
+    u.token = null;
+    u.tokenExpMs = 0;
+  }
+
+  $('uploadServer').value      = u.serverUrl;
+  $('uploadStationId').value   = u.stationId;
+  $('uploadDeviceLabel').value = u.deviceLabel;
+  $('uploadLat').value         = u.lat;
+  $('uploadLon').value         = u.lon;
+  $('uploadDecimate').value    = String(u.decimate);
+  $('uploadRemember').checked  = u.remember;
+  $('uploadPassword').value    = uploadPassword;
+  $('uploadRememberWarn').style.display = u.remember ? '' : 'none';
+}
+
+function saveUploadConfig() {
+  const u = state.upload;
+  try {
+    localStorage.setItem(UPLOAD_STORE_KEY, JSON.stringify({
+      v: 1,
+      serverUrl: u.serverUrl,
+      stationId: u.stationId,
+      deviceLabel: u.deviceLabel,
+      gps: { lat: u.lat, lon: u.lon },
+      decimate: u.decimate,
+      rememberPassword: u.remember,
+      token: u.token,
+      tokenExpMs: u.tokenExpMs,
+    }));
+    // The password is stored ONLY on explicit opt-in, and cleared the moment it
+    // is turned off. No obfuscation: base64/XOR would only imply protection that
+    // isn't there.
+    if (u.remember) {
+      localStorage.setItem(UPLOAD_SECRET_KEY, uploadPassword);
+    } else {
+      localStorage.removeItem(UPLOAD_SECRET_KEY);
+    }
+  } catch (_) {}
+}
+
+function readUploadForm() {
+  const u = state.upload;
+  u.serverUrl   = $('uploadServer').value.trim().replace(/\/+$/, '');
+  u.stationId   = $('uploadStationId').value.trim();
+  u.deviceLabel = $('uploadDeviceLabel').value.trim();
+  u.lat         = $('uploadLat').value.trim();
+  u.lon         = $('uploadLon').value.trim();
+  u.decimate    = Math.max(1, parseInt($('uploadDecimate').value) || 1);
+  u.remember    = $('uploadRemember').checked;
+  uploadPassword = $('uploadPassword').value;
+}
+
+// --- clock -----------------------------------------------------------------
+
+// Anchor the device's microsecond clock to the browser wall clock.
+// pc_timestamp alone is jittery (USB/BLE deliver bursts of buffered lines that
+// all get nearly the same value); timestamp_us alone has precise spacing but no
+// wall time. Combining them gives real sub-millisecond spacing on an absolute
+// timeline, and re-anchors on reboot or an NTP step.
+function uploadClockUs(ev) {
+  const u = state.upload;
+  const devUs = ev.timestamp_us;
+  const wallUs = ev.pc_timestamp * 1000;
+  const reboot = devUs < u.anchorDevUs || ev.count < u.anchorCount;
+  const derived = u.anchorWallUs + (devUs - u.anchorDevUs);
+  const drift = Math.abs(derived - wallUs);
+
+  if (!u.anchorWallUs || reboot || drift > 5000000) {   // 5 s
+    u.anchorWallUs = wallUs;
+    u.anchorDevUs = devUs;
+    u.anchorCount = ev.count;
+    return wallUs;
+  }
+  u.anchorCount = ev.count;
+  return derived;
+}
+
+// The server parser splits on '-' and needs >= 6 parts, in LOCAL time.
+// Sending ISO-8601 would yield 3 parts, which makes the server name the file
+// after its own UTC date and write a corrupt datetime column.
+function formatServerTimestamp(epochUs) {
+  const d = new Date(Math.floor(epochUs / 1000));
+  const p = (n, w = 2) => String(n).padStart(w, '0');
+  const frac = ((epochUs % 1000000) + 1000000) % 1000000;
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-` +
+         `${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}.${p(frac, 6)}`;
+}
+
+function startUploadRun() {
+  const u = state.upload;
+  u.runId = (globalThis.crypto && globalThis.crypto.randomUUID) ? globalThis.crypto.randomUUID()
+          : 'run-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  u.anchorWallUs = 0;
+  u.anchorDevUs = 0;
+  u.anchorCount = 0;
+}
+
+// --- payload ---------------------------------------------------------------
+
+// v2 event -> legacy /upload-data/:id body.
+// Lost in this mode: hum_pct, press_hpa, dig[0..2], ana[0..2], ADC bit depth,
+// keV energy, coincidence config and run identity. Surfaced in the UI as
+// upload.legacyMode so it is never a silent omission.
+function eventToLegacyPayload(ev) {
+  const u = state.upload;
+  const us = uploadClockUs(ev);
+  return {
+    event: ev.count,
+    timestamp: formatServerTimestamp(us),
+    time: ev.timestamp_us,
+    adc: ev.adc,
+    // v2 has no SiPM amplitude channel; this is the ADC pin voltage in mV.
+    // A computed value, not a measured one -- documented in server-plan.html.
+    vol: +(ev.adc / ADC_MAX * 3300).toFixed(3),
+    // v2 counts deadtime in microseconds; the legacy column follows the
+    // CosmicWatch convention of milliseconds.
+    deadtime: Math.round(ev.deadtime_us / 1000),
+    temp: ev.temp_c,
+    // Ignored by the legacy handler, but forward-compatible and it closes the
+    // timezone hole for anything that later reads these rows.
+    timestamp_utc: new Date(Math.floor(us / 1000)).toISOString(),
+    tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || ''),
+    tz_offset_min: -new Date().getTimezoneOffset(),
+    run_id: u.runId,
+    device_label: u.deviceLabel || undefined,
+  };
+}
+
+// --- queue -----------------------------------------------------------------
+
+function enqueueUpload(ev) {
+  const u = state.upload;
+
+  // デモの合成イベントは測定サーバへ送らない。本物の観測データを汚さないため。
+  if (state.connectionType === 'demo') return;
+
+  if (u.decimate > 1 && (ev.count % u.decimate) !== 0) {
+    u.skipped++;
+    return;
+  }
+
+  u.queue.push(ev);
+
+  if (u.queue.length > UPLOAD_QUEUE_HARD) {
+    // Drop OLDEST: the newest events are what makes a live server view useful,
+    // and the dropped ones still exist on disk and in state.events (recoverable
+    // with "Re-send buffered events"). Always counted, never silent.
+    const drop = u.queue.length - UPLOAD_QUEUE_HARD;
+    u.queue.splice(0, drop);
+    u.dropped += drop;
+  }
+}
+
+// --- HTTP ------------------------------------------------------------------
+
+function uploadUrl(path) {
+  return state.upload.serverUrl + path;
+}
+
+// Single choke point for every request. Never throws: returns a result object,
+// so callers can branch on status without try/catch noise.
+async function uploadFetch(path, { method = 'GET', body = null, auth = false } = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), UPLOAD_HTTP_TIMEOUT);
+  try {
+    const headers = {};
+    if (body !== null) headers['Content-Type'] = 'application/json';
+    if (auth && state.upload.token) headers['Authorization'] = `Bearer ${state.upload.token}`;
+
+    const res = await fetch(uploadUrl(path), {
+      method,
+      headers,
+      body: body === null ? undefined : JSON.stringify(body),
+      signal: controller.signal,
+      credentials: 'omit',   // keeps the request non-credentialed so the server's
+                             // Access-Control-Allow-Origin: * is honoured
+      cache: 'no-store',
+    });
+
+    let json = null;
+    try { json = await res.json(); } catch (_) {}
+    return { ok: res.ok, status: res.status, json, err: null };
+  } catch (e) {
+    // Network error, CORS rejection, timeout -- indistinguishable by design in
+    // the Fetch spec, so they share one retryable branch.
+    return { ok: false, status: 0, json: null, err: e.name === 'AbortError' ? 'timeout' : String(e.message || e) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function decodeJwtExpMs(token) {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return payload.exp ? payload.exp * 1000 : 0;
+  } catch (_) {
+    return 0;
+  }
+}
+
+async function uploadLogin() {
+  const u = state.upload;
+  readUploadForm();
+
+  if (!u.serverUrl || !u.stationId || !uploadPassword) {
+    u.lastError = t('upload.needFields');
+    u.authError = true;
+    updateUploadUI();
+    return false;
+  }
+  try {
+    const parsed = new URL(u.serverUrl);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('scheme');
+  } catch (_) {
+    u.lastError = t('upload.badUrl');
+    u.authError = true;
+    updateUploadUI();
+    return false;
+  }
+
+  u.loggingIn = true;
+  u.authError = false;
+  u.lastError = null;
+  updateUploadUI();
+
+  const login = await uploadFetch('/auth/login', {
+    method: 'POST',
+    body: { id: u.stationId, password: uploadPassword },
+  });
+
+  if (!login.ok || !login.json || !login.json.token) {
+    u.loggingIn = false;
+    u.authError = true;
+    // A status of 0 means the request never completed: on a mixed-content or
+    // CORS failure the browser tells us nothing more, so point at the likely cause.
+    u.lastError = login.status === 0
+      ? t('upload.corsHint')
+      : t('upload.loginFail', { msg: (login.json && (login.json.error || login.json.message)) || `HTTP ${login.status}` });
+    updateUploadUI();
+    return false;
+  }
+
+  u.token = login.json.token;
+  u.tokenExpMs = decodeJwtExpMs(u.token);
+
+  // The station directory must exist before any upload is accepted (the server
+  // answers 404 otherwise), and /setup-id is idempotent, so run it every login.
+  const setup = await uploadFetch('/setup-id', {
+    method: 'POST',
+    auth: true,
+    body: {
+      id: u.stationId,
+      comment: $('fileComment').value || u.deviceLabel || 'CosmicRay Recorder v2',
+      gps_latitude: u.lat === '' ? null : u.lat,
+      gps_longitude: u.lon === '' ? null : u.lon,
+      created_at: new Date().toISOString(),
+    },
+  });
+
+  u.loggingIn = false;
+
+  if (!setup.ok) {
+    u.authError = true;
+    u.lastError = t('upload.loginFail', {
+      msg: (setup.json && (setup.json.error || setup.json.message)) || `HTTP ${setup.status}`,
+    });
+    updateUploadUI();
+    return false;
+  }
+
+  u.authError = false;
+  u.lastError = null;
+  saveUploadConfig();
+  updateUploadUI();
+  return true;
+}
+
+// Keeps a usable token in hand. Refresh needs a still-valid token (the server
+// was hardened so an unauthenticated refresh can no longer mint one), which is
+// exactly why the session password is kept in memory.
+// `force` is used after a 401/403: a token can be rejected while still being
+// inside its stated expiry (server restart with a new JWT_SECRET, revoked user),
+// and without forcing we would keep retrying a dead token every tick forever
+// instead of surfacing an auth error.
+async function uploadEnsureAuth(force) {
+  const u = state.upload;
+  if (!u.token) return false;
+
+  const expiringSoon = u.tokenExpMs && (Date.now() > u.tokenExpMs - 5 * 60 * 1000);
+  if (!force && !expiringSoon) return true;
+
+  const r = await uploadFetch('/auth/refresh', { method: 'POST', auth: true, body: {} });
+  if (r.ok && r.json && r.json.token) {
+    u.token = r.json.token;
+    u.tokenExpMs = decodeJwtExpMs(u.token);
+    saveUploadConfig();
+    return true;
+  }
+  if (uploadPassword) return await uploadLogin();
+
+  u.authError = true;
+  u.lastError = t('upload.stAuthError');
+  return false;
+}
+
+// Legacy API: one HTTP request per event, so run a few concurrently.
+// Returns per-event outcomes rather than a single verdict, which is what lets
+// flushUpload() discard only the events the server actually refused.
+async function sendBatchLegacy(batch) {
+  const u = state.upload;
+  const results = new Array(batch.length);
+  let next = 0;
+
+  async function worker() {
+    for (;;) {
+      const i = next++;
+      if (i >= batch.length) return;
+      const r = await uploadFetch(`/upload-data/${encodeURIComponent(u.stationId)}`, {
+        method: 'POST',
+        auth: true,
+        body: eventToLegacyPayload(batch[i]),
+      });
+      results[i] = r;
+    }
+  }
+
+  await Promise.all(
+    Array.from({ length: Math.min(UPLOAD_LEGACY_CONC, batch.length) }, worker)
+  );
+  return results;
+}
+
+function uploadBackoffMs(attempt) {
+  const base = Math.min(1000 * Math.pow(2, Math.max(0, attempt - 1)), UPLOAD_BACKOFF_MAX);
+  return base * (0.8 + 0.4 * Math.random());   // jitter, so many stations recovering
+                                               // from one restart don't synchronise
+}
+
+// --- flush -----------------------------------------------------------------
+
+async function flushUpload(opts) {
+  const final = !!(opts && opts.final);
+  const u = state.upload;
+
+  if (!u.enabled || !u.token) return;
+  if (u.flushing) return;                        // same idiom as autoSave.flushing
+  if (!final && Date.now() < u.nextAttemptMs) return;
+  if (u.queue.length === 0) return;
+
+  // Skip entirely while offline: no point burning backoff attempts on requests
+  // the browser will refuse to make.
+  if (navigator.onLine === false) {
+    updateUploadUI();
+    return;
+  }
+
+  u.flushing = true;
+  try {
+    let rounds = 0;
+    do {
+      if (!await uploadEnsureAuth()) return;
+
+      const batch = u.queue.splice(0, UPLOAD_LEGACY_BATCH);
+      if (batch.length === 0) return;
+
+      const results = await sendBatchLegacy(batch);
+
+      const retry = [];
+      let ok = 0;
+      let authFailed = false;
+      let lastMsg = null;
+
+      for (let i = 0; i < batch.length; i++) {
+        const r = results[i];
+        if (r && r.ok) { ok++; continue; }
+
+        const status = r ? r.status : 0;
+        if (status === 401 || status === 403) {
+          authFailed = true;
+          retry.push(batch[i]);
+        } else if (status === 400) {
+          // Poison event: the server will never accept it. Record and move on
+          // rather than blocking the queue forever.
+          if (u.rejected.length < UPLOAD_REJECT_CAP) {
+            u.rejected.push({ count: batch[i].count, reason: (r.json && r.json.error) || 'rejected' });
+          }
+          u.failed++;
+        } else {
+          retry.push(batch[i]);
+          lastMsg = (r && (r.err || (r.json && r.json.error))) || `HTTP ${status}`;
+        }
+      }
+
+      u.sent += ok;
+
+      if (retry.length) {
+        // Head requeue with concat (not spread) to avoid argument-count limits
+        // on large arrays -- same reasoning as the auto-save path.
+        u.queue = retry.concat(u.queue);
+        u.failed += retry.length;
+        u.attempt++;
+        u.lastError = lastMsg;
+        u.nextAttemptMs = Date.now() + uploadBackoffMs(u.attempt);
+
+        if (authFailed) {
+          const recovered = await uploadEnsureAuth(true);
+          if (!recovered) { u.authError = true; return; }
+          u.nextAttemptMs = Date.now();   // credentials refreshed, retry promptly
+        }
+        return;   // let the next tick (or the next `final` round) carry on
+      }
+
+      u.attempt = 0;
+      u.lastError = null;
+      u.authError = false;
+      rounds++;
+    } while (final && u.queue.length > 0 && rounds < 200);
+  } finally {
+    u.flushing = false;
+    updateUploadUI();
+  }
+}
+
+// --- UI --------------------------------------------------------------------
+
+function uploadSetButtons() {
+  const u = state.upload;
+  const loggedIn = !!u.token;
+  $('btnUploadLogin').disabled  = u.loggingIn || u.enabled;
+  $('btnUploadStart').disabled  = !loggedIn || u.enabled || u.loggingIn || demo.on;
+  $('btnUploadStop').disabled   = !u.enabled;
+  $('btnUploadResend').disabled = !loggedIn || !u.enabled;
+  $('btnUploadLogout').disabled = !loggedIn || u.enabled;
+
+  // Locking the identity fields while running avoids silently switching streams
+  // mid-run; everything else stays editable.
+  ['uploadServer', 'uploadStationId', 'uploadPassword'].forEach(id => {
+    $(id).disabled = u.enabled;
+  });
+}
+
+function updateUploadUI() {
+  const u = state.upload;
+  const el = $('uploadStatus');
+  const counters = $('uploadCounters');
+  if (!el) return;
+
+  uploadSetButtons();
+
+  const queued = u.queue.length;
+
+  if (u.loggingIn) {
+    el.className = 'autosave-status idle';
+    el.textContent = t('upload.stLoggingIn');
+  } else if (u.authError) {
+    el.className = 'autosave-status error';
+    el.textContent = u.lastError || t('upload.stAuthError');
+  } else if (!u.serverUrl || !u.stationId || !u.token) {
+    el.className = 'autosave-status idle';
+    el.textContent = t('upload.stNotConfigured');
+  } else if (!u.enabled) {
+    el.className = 'autosave-status idle';
+    el.textContent = t('upload.stReady', { id: u.stationId });
+  } else if (navigator.onLine === false) {
+    el.className = 'autosave-status warn';
+    el.textContent = t('upload.stOffline', { queued });
+  } else if (u.attempt > 0) {
+    const sec = Math.max(0, Math.ceil((u.nextAttemptMs - Date.now()) / 1000));
+    el.className = 'autosave-status warn';
+    el.textContent = t('upload.stRetrying', { attempt: u.attempt, sec, msg: u.lastError || '' });
+  } else if (queued > UPLOAD_QUEUE_SOFT) {
+    el.className = 'autosave-status warn';
+    el.textContent = t('upload.stBacklog', { queued });
+  } else {
+    el.className = 'autosave-status active';
+    el.textContent = t('upload.stActive', { mode: u.apiMode, sent: u.sent, queued });
+  }
+
+  // Losses and refusals are always visible, never folded into the main line.
+  const extra = [];
+  if (u.dropped > 0) extra.push(t('upload.stDropped', { n: u.dropped }));
+  if (u.rejected.length > 0) extra.push(t('upload.stRejected', { n: u.rejected.length }));
+  if (u.enabled && u.apiMode === 'legacy') extra.push(t('upload.legacyMode'));
+
+  counters.textContent =
+    t('upload.counters', {
+      sent: u.sent, queued, skipped: u.skipped, dropped: u.dropped, rejected: u.rejected.length,
+    }) + (extra.length ? '\n' + extra.join('\n') : '');
+  counters.style.whiteSpace = 'pre-line';
+}
+
+// --- actions ---------------------------------------------------------------
+
+function uploadStart() {
+  const u = state.upload;
+  if (!u.token) return;
+  if (demo.on) { alert(t('demo.uploadBlocked')); return; }
+  readUploadForm();
+  saveUploadConfig();
+  if (!u.runId) startUploadRun();
+  u.enabled = true;
+  u.attempt = 0;
+  u.nextAttemptMs = 0;
+  u.lastError = null;
+  updateUploadUI();
+}
+
+async function uploadStop() {
+  const u = state.upload;
+  u.enabled = true;                       // keep the gate open for the final drain
+  try { await flushUpload({ final: true }); } catch (_) {}
+  u.enabled = false;
+  updateUploadUI();
+}
+
+function uploadLogout() {
+  const u = state.upload;
+  u.enabled = false;
+  u.token = null;
+  u.tokenExpMs = 0;
+  u.authError = false;
+  u.lastError = null;
+  uploadPassword = '';
+  $('uploadPassword').value = '';
+  try { localStorage.removeItem(UPLOAD_SECRET_KEY); } catch (_) {}
+  saveUploadConfig();
+  updateUploadUI();
+}
+
+// Re-queue everything still in memory. Covers the hard-cap drop case and any
+// events captured before upload was switched on.
+function uploadResend() {
+  const u = state.upload;
+  const already = new Set(u.queue);
+  const add = state.events.filter(ev => !already.has(ev));
+  if (add.length === 0) return;
+  u.queue = u.queue.concat(add);
+  if (u.queue.length > UPLOAD_QUEUE_HARD) {
+    const drop = u.queue.length - UPLOAD_QUEUE_HARD;
+    u.queue.splice(0, drop);
+    u.dropped += drop;
+  }
+  u.attempt = 0;
+  u.nextAttemptMs = 0;
+  updateUploadUI();
 }
 
 function updateModeBadge(mode) {
@@ -2439,7 +3658,7 @@ function toggleLogging() {
 function updateConnectionUI(connected) {
   const dot = $('statusDot');
   if (connected) {
-    dot.className = 'status-dot connected';
+    dot.className = 'status-dot ' + (state.connectionType === 'demo' ? 'demo' : 'connected');
     $('connectButtons').style.display = 'none';
     $('baudRateGroup').style.display = 'none';
     $('connectionInfo').style.display = 'block';
@@ -2447,9 +3666,15 @@ function updateConnectionUI(connected) {
     $('btnGetThresh').disabled = false;
     $('btnAutoThresh').disabled = false;
     $('btnSetBleName').disabled = false;
+    $('btnSetBeep').disabled = false;
+    $('btnTestBeep').disabled = false;
+    $('btnSetVib').disabled = false;
+    $('btnTestVib').disabled = false;
     renderThreshInfo();
+    renderBeepInfo();
+    renderVibInfo();
     renderModeInfo();
-    ['featSD', 'featEXT', 'featOLED', 'featBUZZER'].forEach(id => {
+    ['featSD', 'featEXT', 'featOLED', 'featBUZZER', 'featVIB'].forEach(id => {
       $(id).querySelectorAll('button').forEach(btn => { btn.disabled = false; });
     });
     $('featInfo').textContent = t('feat.fetching');
@@ -2464,6 +3689,10 @@ function updateConnectionUI(connected) {
     $('btnGetThresh').disabled = true;
     $('btnAutoThresh').disabled = true;
     $('btnSetBleName').disabled = true;
+    $('btnSetBeep').disabled = true;
+    $('btnTestBeep').disabled = true;
+    $('btnSetVib').disabled = true;
+    $('btnTestVib').disabled = true;
     state.mode = null;
     state.threshold = null;
     state.pwmDuty = null;
@@ -2471,18 +3700,29 @@ function updateConnectionUI(connected) {
     state.extEnabled = null;
     state.oledEnabled = null;
     state.buzzerEnabled = null;
-    ['featSD', 'featEXT', 'featOLED', 'featBUZZER'].forEach(id => {
+    state.vibEnabled = null;
+    state.beepMin = null;
+    state.beepMax = null;
+    state.beepMs = null;
+    state.vibMin = null;
+    state.vibMax = null;
+    state.conn = { usbVendorId: null, usbProductId: null, bleId: null, bleName: null, btAddr: null, btAddrTimedOut: false };
+    ['featSD', 'featEXT', 'featOLED', 'featBUZZER', 'featVIB'].forEach(id => {
       $(id).querySelectorAll('button').forEach(btn => {
         btn.disabled = true;
         btn.classList.remove('active');
       });
     });
     renderThreshInfo();
+    renderBeepInfo();
+    renderVibInfo();
     renderModeInfo();
     updateFeatureInfo();
     updateModeBadge(null);
   }
+  renderDemoUI();
   renderStatusText();
+  renderConnDetail();
   updateModeButtons();
 }
 
@@ -2595,6 +3835,7 @@ async function exportData(format) {
     const comment = $('fileComment').value;
     header = '';
     if (comment) header += '# ' + comment.replace(/\n/g, '\n# ') + '\n';
+    if (demo.on) header += DEMO_FILE_NOTE;
     if (state.mode)              header += `# Trigger mode: ${state.mode}\n`;
     if (state.threshold != null) header += `# Signal threshold: ${state.threshold} / 4095\n`;
     header += DAT_HEADER;
@@ -2674,6 +3915,23 @@ function downloadBlob(filename, blob) {
 
 function downloadFile(filename, content) {
   downloadBlob(filename, new Blob([content], { type: 'text/plain;charset=utf-8' }));
+}
+
+// チャートを PNG で保存する。canvas の背景は透明なので、白で塗ってから
+// 重ねてから書き出す（そのまま出すと白背景のビューアで軸線が消える）。
+// 保存されるのは表示中のピクセル寸法 × devicePixelRatio。
+function saveChartPng(canvasId, baseName) {
+  const src = $(canvasId);
+  if (!src || !src.width || !src.height) return;
+  const out = document.createElement('canvas');
+  out.width = src.width;
+  out.height = src.height;
+  const ctx = out.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(src, 0, 0);
+  const name = `${getFilePrefix()}_${baseName}_${formatDateForFile()}.png`;
+  out.toBlob(blob => { if (blob) downloadBlob(name, blob); }, 'image/png');
 }
 
 // ========== Utilities ==========
@@ -2920,6 +4178,634 @@ window.addEventListener('beforeunload', () => {
   if (scope.active && state.isConnected) sendCommand('SET_SCOPE:OFF');
 });
 
+// ========== Demo Mode (virtual detector) ==========
+// 実機が無くても UI の動きを一通り見せるための仮想検出器。
+// やっていることは「ファームが吐くのと同じ 1 行を組み立てて processLine() に渡す」
+// だけで、解析・ヒストグラム・レート・オシロ・保存のどの経路にもデモ専用の分岐を
+// 持ち込んでいない。画面に出るものは実機と完全に同じ道を通る。
+//
+// 数値は v2 実機の実測に合わせてある:
+//   - 減衰時定数とベースラインノイズは avg_waveform_20260721_122238.csv の平均波形から
+//     (605 ADC のピークが 12us ごとに 0.946 倍 -> tau ~= 200us、sem*sqrt(n) -> sigma ~= 2.7 LSB)
+//   - 波形の点数・サンプル周期はファームの SCOPE_PRE / SCOPE_POST / SCOPE_FS_HZ と同じ
+//   - デッドタイムの内訳もファームの処理順 (COIN 同期待ち -> ADC -> OLED) に合わせてある
+
+const DEMO_SCOPE_PRE       = 32;      // ファームの SCOPE_PRE
+const DEMO_SCOPE_POST      = 128;     // ファームの SCOPE_POST
+const DEMO_SCOPE_PERIOD_NS = 12000;   // 83.333 kHz = 12.0 us/点
+const DEMO_TICK_MS         = 100;
+const DEMO_BASELINE        = 86;      // ピークホールド出力のベースライン [ADC]
+const DEMO_NOISE_LSB       = 2.7;     // 1 掃引あたりのベースラインノイズ sigma
+const DEMO_TAU_US          = 200;     // ピークホールドの放電時定数
+const DEMO_RISE_US         = 1.5;     // ピークホールドの追従 (1 サンプルよりずっと速い)
+const DEMO_EVT_DEADTIME_US = 68;      // EXT 無しの 1 イベント処理時間
+const DEMO_EXT_DEADTIME_US = 45;      // COIN 同期待ち + ANA 3ch 読み
+const DEMO_OLED_DEADTIME_US = 34000;  // OLED 1 回の書き換え
+const DEMO_DISPLAY_INTERVAL_MS = 2000;
+const DEMO_BARO_COEFF      = 0.002;   // 気圧効果 = -0.2 %/hPa (ミューオンの実測相場)
+const DEMO_RATE_MIN = 0.2, DEMO_RATE_MAX = 60;   // スライダ両端 [cps]
+const DEMO_SOURCE_GAIN = 6;           // 線源シナリオのレート倍率
+const DEMO_BEEP_MIN_GAP_MS = 60;      // 音が団子にならない程度に間引く
+// 保存ファイルの先頭に入れる注意書き。あとから本物の測定と取り違えないように。
+const DEMO_FILE_NOTE = '# *** DEMO MODE: synthetic data generated in the browser - NOT a measurement ***\n';
+
+const demo = {
+  on: false,
+  scenario: 'background',
+  rate: 3.5,             // スライダで決まる基準レート [cps]
+  sound: false,
+  timer: null,
+  startMs: 0,
+  lastMs: 0,
+  count: 0,
+  deadtimeUs: 0,
+  nextEventMs: 0,
+  burstUntilMs: 0,
+  burstGain: 1,
+  nextBurstMs: 0,
+  lastDisplayMs: 0,
+  lastInfoMs: 0,
+  lastBeepMs: 0,
+  phase: Math.random() * Math.PI * 2,
+  env: { temp: 23.6, hum: 47.0, press: 1013.4, tempGoal: 25.6 },
+  // 仮想デバイスの設定値 (ファームの Preferences 相当)。
+  dev: {
+    threshold: 120, duty: 34, mode: 'DIGITAL', autoMargin: 50,
+    sd: false, ext: true, oled: true, buzzer: true, vib: false,
+    beepMin: 500, beepMax: 4000, beepMs: 25,
+    vibMin: 20, vibMax: 120,
+    bleName: 'CosmicRay',
+  },
+  scope: { on: false, rate: 3, enterMs: 0, emitted: 0, nextMs: 0 },
+  audio: null,
+};
+
+// --- 乱数 -------------------------------------------------------------------
+
+function demoRandN() {           // 標準正規 (Box-Muller)
+  let u = 0, v = 0;
+  while (u === 0) u = Math.random();
+  while (v === 0) v = Math.random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+function demoExp(mean) {         // 指数分布 (ポアソン過程の待ち時間)
+  return -mean * Math.log(1 - Math.random());
+}
+
+// Landau 近似 (Moyal)。exp(-y) が chi^2_1 に一致するので y = -2 ln|Z| で引ける。
+// 最頻値 0・右に長い裾という形が、薄いシンチを突き抜けるミューオンの波高分布に近い。
+function demoLandau(mpv, xi) {
+  let z = Math.abs(demoRandN());
+  if (z < 1e-9) z = 1e-9;
+  return mpv + xi * (-2 * Math.log(z));
+}
+
+function demoClipAdc(x) {
+  let v = Math.round(x);
+  // 飽和はきっちり 4095 に張り付かず、ADC ノイズで天井付近に散る (実測の .dat も 4044〜4084)。
+  if (v > ADC_MAX) v = ADC_MAX - Math.round(Math.abs(demoRandN()) * 8);
+  if (v < 0) v = 0;
+  return v;
+}
+
+// --- 波高分布 ---------------------------------------------------------------
+
+function demoSampleAdcRaw(shower) {
+  const thr = demo.dev.threshold;
+  const u = Math.random();
+  if (shower) {
+    // 空気シャワーの多重ヒットは 1 本ぶんの Landau より重い側に寄る。
+    return demoLandau(1150, 105) * (1.0 + 0.9 * Math.random());
+  }
+  if (demo.scenario === 'source') {
+    if (u < 0.45)      return thr + demoExp(120);             // 連続部の立ち上がり
+    if (u < 0.82)      return 760 + demoRandN() * 46;         // 光電ピーク (FWHM ~14%)
+    if (u < 0.97)      return thr + 40 + Math.random() * 560; // コンプトンの棚
+    return demoLandau(1150, 105);                             // 宇宙線ミューオンも混ざる
+  }
+  if (u < 0.60)        return thr + demoExp(95);              // 環境ガンマ + ノイズ裾
+  if (u < 0.975)       return demoLandau(1150, 105);          // ミューオンの Landau ピーク
+  return demoLandau(2300, 380);                               // 大きい落とし込み / 飽和寸前
+}
+
+// トリガはしきい値超えでしか掛からないので、下回った値は引き直す。
+// こちらは ADC の天井でクリップする前の「本当の波高」。波形を描くときは
+// これを使うと、飽和した事象の頭が 4095 で平らに潰れて実機と同じ見え方になる。
+function demoSampleAdcTrue(shower) {
+  const thr = demo.dev.threshold;
+  for (let i = 0; i < 8; i++) {
+    const v = demoSampleAdcRaw(shower);
+    if (v > thr) return v;
+  }
+  return thr + 1 + Math.random() * 30;
+}
+
+function demoSampleAdc(shower) {
+  return demoClipAdc(demoSampleAdcTrue(shower));
+}
+
+// ベースラインは温度でゆっくり動く (実機のアナログ段と同じ癖)。
+function demoBaseline() {
+  return DEMO_BASELINE + (demo.env.temp - 25) * 0.8;
+}
+
+// --- レート -----------------------------------------------------------------
+
+function demoRate(nowMs) {
+  const tSec = (nowMs - demo.startMs) / 1000;
+  // ゆっくりした変動。実際は気温・気圧・上空の大気の厚みが効くが、ここでは
+  // 「見て分かる程度のうねり」をまとめて 2 本の正弦で表している。
+  const slow = 1 + 0.10 * Math.sin(2 * Math.PI * tSec / 240 + demo.phase)
+                 + 0.05 * Math.sin(2 * Math.PI * tSec / 67);
+  // 気圧効果: レート ∝ exp(-beta * dP)。beta は実測の相場で -0.2 %/hPa。
+  const baro = Math.exp(-DEMO_BARO_COEFF * (demo.env.press - 1013.25));
+  const burst = (nowMs < demo.burstUntilMs) ? demo.burstGain : 1;
+  const scn = (demo.scenario === 'source') ? DEMO_SOURCE_GAIN : 1;
+  return Math.max(0.01, demo.rate * scn * slow * baro * burst);
+}
+
+function demoMaybeBurst(nowMs) {
+  if (nowMs < demo.nextBurstMs) return;
+  if (demo.scenario === 'shower') {
+    demo.burstUntilMs = nowMs + 600 + Math.random() * 2400;
+    demo.burstGain    = 4 + Math.random() * 8;
+    demo.nextBurstMs  = nowMs + demoExp(22000);
+  } else {
+    // 通常・線源シナリオでも、ごくたまに小さな群れが来る。
+    demo.burstUntilMs = nowMs + 300 + Math.random() * 900;
+    demo.burstGain    = 2 + Math.random() * 2;
+    demo.nextBurstMs  = nowMs + demoExp(120000);
+  }
+}
+
+function demoInjectBurst() {
+  if (!demo.on) return;
+  const now = performance.now();
+  demo.burstUntilMs = now + 1200 + Math.random() * 1800;
+  demo.burstGain    = 8 + Math.random() * 10;
+  demo.nextBurstMs  = Math.max(demo.nextBurstMs, now + 15000);
+}
+
+// --- 環境 (BME280) ----------------------------------------------------------
+
+function demoUpdateEnv(dtMs) {
+  const e = demo.env;
+  const k = dtMs / 1000, s = Math.sqrt(Math.max(0, k));
+  // 電源投入後にじわっと暖まり、その後は室温のゆらぎを追いかけるだけ。
+  e.temp  += (e.tempGoal - e.temp) * 0.004 * k + demoRandN() * 0.012 * s;
+  e.tempGoal += demoRandN() * 0.02 * s;
+  e.hum   += ((58 - e.temp * 0.5) - e.hum) * 0.003 * k + demoRandN() * 0.03 * s;
+  e.press += demoRandN() * 0.015 * s;          // 気圧はランダムウォーク (天気)
+  if (e.temp  < 10)   e.temp  = 10;   if (e.temp  > 45)   e.temp  = 45;
+  if (e.tempGoal < 12) e.tempGoal = 12; if (e.tempGoal > 40) e.tempGoal = 40;
+  if (e.hum   < 5)    e.hum   = 5;    if (e.hum   > 95)   e.hum   = 95;
+  if (e.press < 960)  e.press = 960;  if (e.press > 1050) e.press = 1050;
+}
+
+// --- イベント ---------------------------------------------------------------
+
+function demoMakeEvent(tMs) {
+  const d = demo.dev;
+  const shower = (tMs < demo.burstUntilMs) && Math.random() < 0.75;
+  const adc = demoSampleAdc(shower);
+  demo.count++;
+
+  // デッドタイム: 1 イベントの処理時間 + 2 秒ごとの OLED 書き換え。
+  demo.deadtimeUs += DEMO_EVT_DEADTIME_US + (d.ext ? DEMO_EXT_DEADTIME_US : 0)
+                   + Math.round(Math.abs(demoRandN()) * 12);
+  if (d.oled && tMs - demo.lastDisplayMs >= DEMO_DISPLAY_INTERVAL_MS) {
+    demo.lastDisplayMs = tMs;
+    demo.deadtimeUs += DEMO_OLED_DEADTIME_US + Math.round(demoRandN() * 1500);
+  }
+
+  const dig = [0, 0, 0], ana = [0, 0, 0];
+  if (d.ext) {
+    // 外部 3 台。シャワー中は 3 台が揃って鳴りやすく、通常は偶然同時計数だけ。
+    const p = shower ? [0.82, 0.64, 0.41] : [0.030, 0.018, 0.009];
+    for (let i = 0; i < 3; i++) {
+      dig[i] = (Math.random() < p[i]) ? 1 : 0;
+      ana[i] = dig[i] ? demoClipAdc(demoLandau(820, 130))
+                      : Math.round(12 + Math.abs(demoRandN()) * 6);
+    }
+  }
+
+  const e = demo.env;
+  // ファームの snprintf("%lu %llu %d %llu %.1f %.1f %.1f %d %d %d %d %d %d") と同じ並び。
+  processLine([
+    demo.count,
+    Math.round((tMs - demo.startMs) * 1000),
+    adc,
+    demo.deadtimeUs,
+    e.temp.toFixed(1), e.hum.toFixed(1), e.press.toFixed(1),
+    dig[0], dig[1], dig[2], ana[0], ana[1], ana[2],
+  ].join(' '));
+
+  if (demo.sound && d.buzzer) demoBeep(adc, tMs);
+}
+
+// --- 波形 (オシロ) ----------------------------------------------------------
+
+function demoEmitWaveform(tMs) {
+  const npre = DEMO_SCOPE_PRE;
+  const ntot = DEMO_SCOPE_PRE + 1 + DEMO_SCOPE_POST;
+  const dtUs = DEMO_SCOPE_PERIOD_NS / 1000;
+  const base = demoBaseline();
+  const shower = (tMs < demo.burstUntilMs) && Math.random() < 0.75;
+  const amp = demoSampleAdcTrue(shower) - base;
+
+  // パルスの起点はトリガ点の 4〜12us 前。コンパレータが出てから DMA のトリガ点まで
+  // に ISR ぶんの遅れがあるので、実機でもトリガ点ではピークホールドが既に頂点に
+  // 達している (実測平均波形も t=-12us は地、t=0 が頂点)。どこにずれるかは事象ごとに
+  // 違うので、頂点直後の減衰の位相が少しずつばらつく。
+  const tStart = -(4 + 8 * Math.random());
+  const tau = DEMO_TAU_US * (0.88 + 0.24 * Math.random());
+
+  const raw = new Float64Array(ntot);
+  let mx = 0;
+  for (let i = 0; i < ntot; i++) {
+    const t = (i - npre) * dtUs - tStart;
+    const s = (t < 0) ? 0 : (1 - Math.exp(-t / DEMO_RISE_US)) * Math.exp(-t / tau);
+    raw[i] = s;
+    if (s > mx) mx = s;
+  }
+  // 次の事象が窓の中に入ってくる = パイルアップ。レートを上げると実際に増える。
+  const winSec = ntot * dtUs / 1e6;
+  if (Math.random() < 1 - Math.exp(-demoRate(tMs) * winSec)) {
+    const t2 = Math.random() * (ntot - npre) * dtUs;
+    const amp2 = (demoSampleAdc(false) - base) / Math.max(1, amp);
+    const tau2 = DEMO_TAU_US * (0.88 + 0.24 * Math.random());
+    for (let i = 0; i < ntot; i++) {
+      const t = (i - npre) * dtUs - t2;
+      if (t < 0) continue;
+      raw[i] += amp2 * mx * (1 - Math.exp(-t / DEMO_RISE_US)) * Math.exp(-t / tau2);
+    }
+  }
+
+  const k = (mx > 0) ? amp / mx : 0;
+  const v = new Array(ntot);
+  for (let i = 0; i < ntot; i++) {
+    let s = Math.round(base + raw[i] * k + demoRandN() * DEMO_NOISE_LSB);
+    if (s < 0) s = 0;
+    if (s > ADC_MAX) s = ADC_MAX;
+    v[i] = s;
+  }
+
+  demo.scope.emitted++;
+  processLine('WF,' + demo.scope.emitted + ',' + Math.round(tMs - demo.scope.enterMs) +
+              ',U,' + npre + ',' + ntot + ',' + DEMO_SCOPE_PERIOD_NS + ',' + v.join(','));
+}
+
+// --- ブザー (Web Audio) -----------------------------------------------------
+
+function demoBeep(adc, tMs, force) {
+  if (!force && tMs - demo.lastBeepMs < DEMO_BEEP_MIN_GAP_MS) return;
+  demo.lastBeepMs = tMs;
+  const d = demo.dev;
+  try {
+    if (!demo.audio) demo.audio = new (window.AudioContext || window.webkitAudioContext)();
+    const ac = demo.audio;
+    if (ac.state === 'suspended') ac.resume();
+    // ファームと同じ対数マッピング: f = fmin * (fmax/fmin)^x,
+    // x = (ln adc - ln thr) / (ln ADC_MAX - ln thr)
+    const thr = Math.max(1, d.threshold);
+    let x = 0;
+    if (adc > thr && ADC_MAX > thr) {
+      x = (Math.log(adc) - Math.log(thr)) / (Math.log(ADC_MAX) - Math.log(thr));
+      x = Math.min(1, Math.max(0, x));
+    }
+    const f = d.beepMin * Math.pow(d.beepMax / d.beepMin, x);
+    const dur = Math.max(0.005, d.beepMs / 1000);
+    const t0 = ac.currentTime;
+    const osc = ac.createOscillator(), g = ac.createGain();
+    osc.type = 'square';                       // 圧電ブザーの音色に寄せる
+    osc.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.07, t0 + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g).connect(ac.destination);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.02);
+  } catch (_) {}
+}
+
+// --- 本体のループ -----------------------------------------------------------
+
+function demoTick() {
+  if (!demo.on) return;
+  const now = performance.now();
+  // タブが裏に回っていた間ぶんを一気に生成しないよう、1 tick の進みは頭打ちにする。
+  const dt = Math.min(500, Math.max(0, now - demo.lastMs));
+  demo.lastMs = now;
+
+  demoUpdateEnv(dt);
+  demoMaybeBurst(now);
+
+  if (demo.scope.on) {
+    // ファームはオシロ ON の間、計数を止める (### SCOPE: ON - counting is PAUSED)。
+    // デモも同じにしておかないと「オシロを開くとレートが落ちる」実機の癖が出ない。
+    const eff = Math.min(demo.scope.rate, demoRate(now));
+    let guard = 0;
+    while (demo.scope.nextMs <= now && guard++ < 8) {
+      demoEmitWaveform(demo.scope.nextMs);
+      demo.scope.nextMs += demoExp(1000 / Math.max(0.05, eff));
+    }
+  } else {
+    let guard = 0;
+    while (demo.nextEventMs <= now && guard++ < 600) {
+      demoMakeEvent(demo.nextEventMs);
+      demo.nextEventMs += demoExp(1000 / demoRate(demo.nextEventMs));
+    }
+  }
+
+  if (now - demo.lastInfoMs > 500) {
+    demo.lastInfoMs = now;
+    renderDemoInfo();
+  }
+}
+
+// --- 仮想デバイスのコマンド応答 ---------------------------------------------
+// ファームの executeCommand() と同じ文字列を返す。実機と同じ行しか流さないので、
+// 受け側 (processLine) にデモ用の分岐は要らない。
+
+function demoCommand(cmd) {
+  const d = demo.dev;
+  const say = (line, ms) => setTimeout(() => { if (demo.on) processLine(line); }, ms == null ? 30 : ms);
+  const threshLine = () => 'THRESH:' + d.threshold + ' DUTY:' + d.duty;
+  const clampI = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+  if (cmd.startsWith('SET_THRESH:')) {
+    const n = parseInt(cmd.slice(11));
+    if (!isNaN(n)) d.threshold = clampI(n, 0, ADC_MAX);
+    say(threshLine());
+  } else if (cmd === 'GET_THRESH') {
+    say(threshLine());
+  } else if (cmd === 'AUTO_THRESH' || cmd.startsWith('AUTO_THRESH:')) {
+    if (cmd.startsWith('AUTO_THRESH:')) {
+      const m = parseInt(cmd.slice(12));
+      if (!isNaN(m)) d.autoMargin = clampI(m, 0, ADC_MAX);
+    }
+    say('### Auto-calibrating threshold...');
+    // 実機は 100 点 x 10ms = 約 1 秒ノイズを眺めてから返す。
+    setTimeout(() => {
+      if (!demo.on) return;
+      const mn = Math.round(Math.abs(demoRandN()) * 3);
+      const mx = Math.round(24 + Math.abs(demoRandN()) * 10);
+      d.threshold = Math.min(ADC_MAX, mx + d.autoMargin);
+      processLine('### Auto-threshold calib: min=' + mn + ' max=' + mx +
+                  ' margin=' + d.autoMargin + ' -> thr=' + d.threshold);
+      processLine(threshLine());
+      processLine('AUTO_MARGIN:' + d.autoMargin);
+    }, 1200);
+  } else if (cmd === 'GET_AUTO_MARGIN') {
+    say('AUTO_MARGIN:' + d.autoMargin);
+  } else if (cmd.startsWith('SET_AUTO_MARGIN:')) {
+    const m = parseInt(cmd.slice(16));
+    if (!isNaN(m)) d.autoMargin = clampI(m, 0, ADC_MAX);
+    say('AUTO_MARGIN:' + d.autoMargin);
+  } else if (cmd.startsWith('SET_PWM:')) {
+    const n = parseInt(cmd.slice(8));
+    if (!isNaN(n)) d.duty = clampI(n, 0, 255);
+    say('PWM:' + d.duty);
+  } else if (cmd === 'GET_PWM') {
+    say('PWM:' + d.duty);
+  } else if (cmd === 'RESET') {
+    demo.count = 0;
+    demo.deadtimeUs = 0;
+    demo.startMs = performance.now();
+    say('RESET:OK');
+  } else if (cmd.startsWith('SET_MODE:')) {
+    const m = cmd.slice(9).toUpperCase();
+    if (VALID_MODES.includes(m)) d.mode = m;
+    say('MODE:' + d.mode);
+  } else if (cmd === 'GET_MODE') {
+    say('MODE:' + d.mode);
+  } else if (cmd === 'GET_BLENAME') {
+    say('BLENAME:' + d.bleName);
+  } else if (cmd.startsWith('SET_BLENAME:')) {
+    const n = cmd.slice(12).trim();
+    if (/^[\x20-\x7E]{1,24}$/.test(n)) {
+      d.bleName = n;
+      say('### BLE name saved. Restarting in 1s...');
+      // 実機はここで再起動する。デモでも起動バナーを出し直して同じ見え方にする。
+      setTimeout(() => { if (demo.on) demoBootBanner(); }, 1500);
+    } else {
+      say('### BLE name invalid (1-24 printable ASCII chars).');
+    }
+  } else if (cmd === 'GET_BTADDR') {
+    say('BTADDR:DE:A0:C0:DE:00:01');   // 実在しない見るからにデモ用のアドレス
+  } else if (cmd.startsWith('SET_BEEP:')) {
+    const p = cmd.slice(9).split(',').map(x => parseInt(x));
+    if (p.length >= 3 && p.every(x => !isNaN(x))) {
+      d.beepMin = p[0]; d.beepMax = p[1]; d.beepMs = p[2];
+    }
+    say('BEEP:' + d.beepMin + ',' + d.beepMax + ',' + d.beepMs);
+  } else if (cmd === 'GET_BEEP') {
+    say('BEEP:' + d.beepMin + ',' + d.beepMax + ',' + d.beepMs);
+  } else if (cmd === 'BEEP_TEST') {
+    if (demo.sound) {
+      // ファームは min -> max を 5 段で鳴らす。ここでも同じ幅を聞かせる。
+      for (let i = 0; i < 5; i++) {
+        const a = Math.round(d.threshold * Math.pow(ADC_MAX / d.threshold, i / 4));
+        setTimeout(() => demoBeep(a, performance.now(), true), i * 120);
+      }
+    }
+  } else if (cmd.startsWith('SET_VIB_MS:')) {
+    const p = cmd.slice(11).split(',').map(x => parseInt(x));
+    if (p.length >= 2 && p.every(x => !isNaN(x))) { d.vibMin = p[0]; d.vibMax = p[1]; }
+    say('VIBMS:' + d.vibMin + ',' + d.vibMax);
+  } else if (cmd === 'GET_VIB_MS') {
+    say('VIBMS:' + d.vibMin + ',' + d.vibMax);
+  } else if (cmd === 'VIB_TEST') {
+    if (navigator.vibrate) { try { navigator.vibrate([80, 60, 80, 60, 80]); } catch (_) {} }
+  } else if (cmd.startsWith('SET_SCOPE_RATE:')) {
+    const r = parseInt(cmd.slice(15));
+    if (!isNaN(r)) demo.scope.rate = clampI(r, 1, 20);
+    say('SCOPE_RATE:' + demo.scope.rate);
+  } else if (cmd === 'GET_SCOPE_RATE') {
+    say('SCOPE_RATE:' + demo.scope.rate);
+  } else if (cmd.startsWith('SET_SCOPE:')) {
+    demoSetScope(cmd.slice(10).toUpperCase() === 'ON');
+  } else if (cmd === 'GET_SCOPE') {
+    say(demo.scope.on ? 'SCOPE:ON' : 'SCOPE:OFF');
+  } else {
+    // 機能トグル (SET_SD / SET_EXT / SET_OLED / SET_BUZZER / SET_VIB と GET_*)
+    for (const [name, key] of [['SD', 'sd'], ['EXT', 'ext'], ['OLED', 'oled'],
+                               ['BUZZER', 'buzzer'], ['VIB', 'vib']]) {
+      if (cmd === 'GET_' + name) {
+        say(name + ':' + (d[key] ? 'ON' : 'OFF'));
+        return;
+      }
+      if (cmd.startsWith('SET_' + name + ':')) {
+        const val = cmd.slice(name.length + 5).toUpperCase();
+        if (val === 'ON' || val === 'OFF') d[key] = (val === 'ON');
+        say(name + ':' + (d[key] ? 'ON' : 'OFF'));
+        return;
+      }
+    }
+  }
+}
+
+function demoSetScope(on) {
+  const s = demo.scope;
+  if (on === s.on) { processLine(on ? 'SCOPE:ON' : 'SCOPE:OFF'); return; }
+  const now = performance.now();
+  if (on) {
+    s.on = true;
+    s.enterMs = now;
+    s.emitted = 0;
+    s.nextMs = now + 200;
+    processLine('### SCOPE: ON - counting is PAUSED while the scope is open.');
+    processLine('###        A0 is the PEAK-HOLD output, not the raw amplifier pulse.');
+    processLine('SCOPE:ON');
+  } else {
+    s.on = false;
+    // 実機は「オシロを開いていた時間」をまるごとデッドタイムに足す。
+    // ここを省くと、オシロを閉じたあとの平均レートが実機より高く出てしまう。
+    demo.deadtimeUs += Math.round((now - s.enterMs) * 1000);
+    demo.nextEventMs = now + demoExp(1000 / demoRate(now));
+    processLine('### SCOPE: OFF - counting resumed.');
+    processLine('SCOPE:OFF');
+  }
+}
+
+function demoBootBanner() {
+  const d = demo.dev;
+  const lines = [
+    'Booting v2...',
+    '### Accel Kitchen',
+    '### https://accel-kitchen.com/',
+    '### info@accel-kitchen.com',
+    '### DEMO BOARD - synthetic data, no hardware attached',
+    '### Signal threshold: ' + d.threshold + ' (Duty ' + d.duty + ')',
+    '### Event Time[us] ADC[0-4095] Deadtime[us] Temp[C] Hum[%] Press[hPa] Dig1 Dig2 Dig3 Ana1 Ana2 Ana3',
+  ];
+  lines.forEach((l, i) => setTimeout(() => { if (demo.on) processLine(l); }, 60 + i * 40));
+}
+
+// --- 接続 / 切断 ------------------------------------------------------------
+
+function connectDemo() {
+  if (state.isConnected) return;
+  const now = performance.now();
+
+  demo.on = true;
+  demo.startMs = now;
+  demo.lastMs = now;
+  demo.lastDisplayMs = now;
+  demo.lastInfoMs = 0;
+  demo.nextEventMs = now + 200;
+  demo.nextBurstMs = now + 15000 + Math.random() * 20000;
+  demo.burstUntilMs = 0;
+  demo.count = 0;
+  demo.deadtimeUs = 0;
+  demo.phase = Math.random() * Math.PI * 2;
+  demo.scope = { on: false, rate: parseInt($('scopeRate').value) || 3, enterMs: 0, emitted: 0, nextMs: 0 };
+  // BLE 名は画面の入力欄をそのまま名乗る。デモが勝手に別名を保存して、
+  // 次に実機へ BLE 接続するときの名前フィルタを壊さないため。
+  demo.dev.bleName = ($('bleName').value || 'CosmicRay').trim() || 'CosmicRay';
+
+  state.connectionType = 'demo';
+  state.isConnected = true;
+  state.sessionStart = new Date();
+  state.conn = { usbVendorId: null, usbProductId: null, bleId: null,
+                 bleName: demo.dev.bleName, btAddr: null, btAddrTimedOut: false };
+
+  startUploadRun();
+  updateConnectionUI(true);
+  demoBootBanner();
+  refreshDeviceState();
+
+  demo.timer = setInterval(demoTick, DEMO_TICK_MS);
+
+  // オシロタブを開いたまま接続したときは、実機の scopeEnter() 相当をここで補う。
+  if (scope.active) {
+    sendCommand('SET_SCOPE_RATE:' + demo.scope.rate);
+    sendCommand('SET_SCOPE:ON');
+  }
+}
+
+function demoStop() {
+  if (demo.timer) { clearInterval(demo.timer); demo.timer = null; }
+  demo.on = false;
+  demo.scope.on = false;
+  renderDemoUI();
+}
+
+// --- デモ用 UI --------------------------------------------------------------
+
+function demoSliderToRate(v) {
+  // 端の 0.2 cps から 60 cps まで対数で振る (低レート側の操作性を残すため)。
+  return DEMO_RATE_MIN * Math.pow(DEMO_RATE_MAX / DEMO_RATE_MIN, v / 100);
+}
+
+function demoFmtRate(r) {
+  return r >= 10 ? r.toFixed(0) : r.toFixed(1);
+}
+
+function renderDemoUI() {
+  const sec = $('demoSection');
+  const banner = $('demoBanner');
+  if (!sec || !banner) return;
+  sec.style.display = demo.on ? '' : 'none';
+  banner.style.display = demo.on ? '' : 'none';
+  banner.textContent = t('demo.banner');
+
+  $('demoRateLabel').textContent = t('demo.rate', { r: demoFmtRate(demo.rate) });
+  $('demoSoundLabel').textContent = t('demo.sound');
+  $('demoScenarioInfo').textContent = t('demo.sc.' + demo.scenario);
+  $('demoScenario').querySelectorAll('button').forEach(b => {
+    b.classList.toggle('active', b.dataset.scenario === demo.scenario);
+  });
+  renderDemoInfo();
+}
+
+function renderDemoInfo() {
+  const el = $('demoInfo');
+  if (!el) return;
+  if (!demo.on) { el.textContent = ''; return; }
+  const now = performance.now();
+  const lines = [t('demo.info', {
+    lam: demoFmtRate(demoRate(now)),
+    n: demo.count.toLocaleString(),
+    temp: demo.env.temp.toFixed(1),
+    press: demo.env.press.toFixed(1),
+  })];
+  if (demo.scope.on) lines.push(t('demo.infoScope'));
+  else if (now < demo.burstUntilMs) lines.push(t('demo.infoBurst'));
+  el.textContent = lines.join('\n');
+  el.style.whiteSpace = 'pre-line';
+}
+
+$('btnConnectDemo').addEventListener('click', connectDemo);
+
+$('demoScenario').querySelectorAll('button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    demo.scenario = btn.dataset.scenario;
+    demo.burstUntilMs = 0;
+    demo.nextBurstMs = performance.now() + 4000;
+    renderDemoUI();
+  });
+});
+
+$('demoRate').addEventListener('input', () => {
+  demo.rate = demoSliderToRate(parseInt($('demoRate').value) || 0);
+  $('demoRateLabel').textContent = t('demo.rate', { r: demoFmtRate(demo.rate) });
+});
+
+$('btnDemoBurst').addEventListener('click', demoInjectBurst);
+
+$('demoSound').addEventListener('change', () => {
+  demo.sound = $('demoSound').checked;
+  // AudioContext はユーザー操作の中でしか起こせないので、ここで作っておく。
+  if (demo.sound) {
+    try {
+      if (!demo.audio) demo.audio = new (window.AudioContext || window.webkitAudioContext)();
+      if (demo.audio.state === 'suspended') demo.audio.resume();
+    } catch (_) {}
+  }
+});
+
 // ========== Tabs ==========
 document.querySelectorAll('.tab').forEach(tab => {
   tab.addEventListener('click', () => {
@@ -2979,6 +4865,38 @@ $('btnAutoThresh').addEventListener('click', () => {
   setTimeout(() => { $('btnAutoThresh').disabled = !state.isConnected; }, 3000);
 });
 
+$('btnSetBeep').addEventListener('click', () => {
+  const mn = parseInt($('beepMin').value);
+  const mx = parseInt($('beepMax').value);
+  const ms = parseInt($('beepMs').value);
+  if (isNaN(mn) || isNaN(mx) || isNaN(ms) ||
+      mn < 50 || mx <= mn || mx > 20000 || ms < 1 || ms > 500) {
+    alert(t('beep.range'));
+    return;
+  }
+  sendCommand(`SET_BEEP:${mn},${mx},${ms}`);
+});
+
+$('btnTestBeep').addEventListener('click', () => sendCommand('BEEP_TEST'));
+
+$('btnSetVib').addEventListener('click', () => {
+  const mn = parseInt($('vibMin').value);
+  const mx = parseInt($('vibMax').value);
+  if (isNaN(mn) || isNaN(mx) || mn < 1 || mx <= mn || mx > 500) {
+    alert(t('vib.range'));
+    return;
+  }
+  sendCommand(`SET_VIB_MS:${mn},${mx}`);
+});
+
+// VIB_TEST はファーム側が delay() で 3 回振動させる間ブロックする。
+// 戻ってくるまで押しっぱなしにならないよう、その分だけボタンを伏せる。
+$('btnTestVib').addEventListener('click', () => {
+  $('btnTestVib').disabled = true;
+  sendCommand('VIB_TEST');
+  setTimeout(() => { $('btnTestVib').disabled = !state.isConnected; }, 2000);
+});
+
 // Mode selector
 $('modeSelect').querySelectorAll('button').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -2990,8 +4908,8 @@ $('modeSelect').querySelectorAll('button').forEach(btn => {
   });
 });
 
-// Feature toggles (SD / EXT / OLED / BUZZER)
-['SD', 'EXT', 'OLED', 'BUZZER'].forEach(feat => {
+// Feature toggles (SD / EXT / OLED / BUZZER / VIB)
+['SD', 'EXT', 'OLED', 'BUZZER', 'VIB'].forEach(feat => {
   $(`feat${feat}`).querySelectorAll('button').forEach(btn => {
     btn.addEventListener('click', () => {
       if (!state.isConnected || btn.disabled) return;
@@ -3003,6 +4921,8 @@ $('modeSelect').querySelectorAll('button').forEach(btn => {
 $('btnSelectFolder').addEventListener('click', selectSaveFolder);
 $('btnExportDat').addEventListener('click', exportDat);
 $('btnExportCsv').addEventListener('click', exportCsv);
+$('btnSaveHistPng').addEventListener('click', () => saveChartPng('histogramChart', 'histogram'));
+$('btnSaveRatePng').addEventListener('click', () => saveChartPng('rateChart', 'rate'));
 
 $('btnClearData').addEventListener('click', () => {
   if (state.events.length > 0 && !confirm(t('confirm.clear'))) return;
@@ -3043,6 +4963,8 @@ $('binWidth').addEventListener('change', () => {
   uiDirty = true;
 });
 
+$('histLogScale').addEventListener('change', applyHistScale);
+
 // Chart refresh selector
 $('refreshSelect').querySelectorAll('button').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -3051,6 +4973,41 @@ $('refreshSelect').querySelectorAll('button').forEach(btn => {
 });
 
 $('btnRefreshNow').addEventListener('click', refreshCharts);
+
+// Server upload
+$('btnUploadLogin').addEventListener('click', () => { uploadLogin(); });
+$('btnUploadStart').addEventListener('click', uploadStart);
+$('btnUploadStop').addEventListener('click', () => { uploadStop(); });
+$('btnUploadLogout').addEventListener('click', uploadLogout);
+$('btnUploadResend').addEventListener('click', uploadResend);
+
+$('uploadRemember').addEventListener('change', () => {
+  state.upload.remember = $('uploadRemember').checked;
+  $('uploadRememberWarn').style.display = state.upload.remember ? '' : 'none';
+  uploadPassword = $('uploadPassword').value;
+  saveUploadConfig();
+});
+
+['uploadServer', 'uploadStationId', 'uploadDeviceLabel', 'uploadLat', 'uploadLon', 'uploadDecimate']
+  .forEach(id => {
+    $(id).addEventListener('change', () => {
+      readUploadForm();
+      saveUploadConfig();
+      updateUploadUI();
+    });
+  });
+
+$('uploadPassword').addEventListener('change', () => {
+  uploadPassword = $('uploadPassword').value;
+  if (state.upload.remember) saveUploadConfig();
+});
+
+// Recovering from an outage should not wait out the remaining backoff.
+window.addEventListener('online', () => {
+  state.upload.nextAttemptMs = 0;
+  updateUploadUI();
+});
+window.addEventListener('offline', updateUploadUI);
 
 // ========== Initialization ==========
 document.addEventListener('DOMContentLoaded', () => {
@@ -3071,6 +5028,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   } catch (_) {}
 
+  loadUploadConfig();
+  demo.rate = demoSliderToRate(parseInt($('demoRate').value) || 50);
+
   initCharts();
   applyLanguage();   // also renders apiWarning, ext grid, and all state-derived text
 
@@ -3078,6 +5038,9 @@ document.addEventListener('DOMContentLoaded', () => {
   setInterval(updateStatsBatch, STATS_UPDATE_INTERVAL);
   applyChartRefreshMode(chartRefreshMode);
   setInterval(flushAutoSave, 1000);
+  // Registered after auto-save so that within one tick the disk write is issued
+  // first: local storage is the record, the server is a mirror.
+  setInterval(flushUpload, UPLOAD_TICK_MS);
 });
 </script>
 </body>

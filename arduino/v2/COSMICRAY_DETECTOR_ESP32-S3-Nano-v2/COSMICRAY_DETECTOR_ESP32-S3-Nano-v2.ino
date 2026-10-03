@@ -60,6 +60,13 @@ const int COIN_OUT_PIN = 10;  // D7
 const int DIG_IN_PINS[3] = { 9, 8, 7 };    // D6, D5, D4
 const int ANA_IN_PINS[3] = { 2, 3, 13 };   // A1, A2, A6
 const int LED_PIN      = 6;   // D3 (検出表示LED)
+// 振動モーター (A7)。D13 は microSD の SCK なので使えない ── モーターを載せると
+// SPI 波形が潰れて SD ログが壊れ、逆に SD アクセスのたびにモーターが唸る。
+// v2 基板で未接続なヘッダピンは A3(GPIO4) と A7(GPIO14) の 2 本だけで、
+// A7 は ADC2 側なのでオシロモードが占有する ADC1 と一切干渉しない。
+// 注意: 1027 コイン型の定格電流(~75-90mA)は GPIO の絶対最大定格 40mA を超える。
+// トランジスタ/MOSFET + 還流ダイオードで駆動すること (MANUAL.html 参照)。
+const int VIB_PIN      = 14;  // A7 (振動モーター)
 static constexpr int SD_SPI_CS_PIN = 18;         // D9  / CS  -> microSD (J8, CS2)
 static constexpr int SD_SPI_UNUSED_CS_PIN = 21;  // D10 / CS1 (keep deasserted)
 static constexpr int SD_SPI_MOSI_PIN = 38;       // D11 / COPI
@@ -86,6 +93,16 @@ static constexpr int ADC_MAX  = (1 << ADC_BITS) - 1;   // 4095
 static constexpr int PWM_BITS = 8;
 static constexpr int PWM_MAX  = (1 << PWM_BITS) - 1;   // 255
 static constexpr uint32_t PWM_FREQ_HZ = 40000;
+// コンパレータしきい値(D2 PWM)の自動較正パラメータ（AUTO_PWM）。
+// duty を上げるとノイズ山を越えた所で comp_rate が急落する。最初に target 以下へ
+// 落ちる点（ニー）にマージンを足して採用する。DIGITAL/DUAL トリガで使う。
+static constexpr uint32_t AUTO_PWM_TARGET_DEFAULT = 50;   // [edges/s] これ以下なら「静か」
+static constexpr int      AUTO_PWM_STEP           = 8;    // duty 掃引の刻み
+static constexpr uint32_t AUTO_PWM_SETTLE_MS      = 80;   // PWM の RC 平滑待ち
+static constexpr uint32_t AUTO_PWM_WINDOW_MS      = 120;  // エッジ計数窓
+static constexpr int      AUTO_PWM_MARGIN_STEPS   = 2;    // ニーからの安全マージン
+static constexpr uint32_t AUTO_PWM_NOISE_FLOOR    = 500;  // [/s] 未満ならノイズ山が見えていない
+static constexpr int      PWM_DUTY_DEFAULT        = 96;   // 較正前フォールバック
 static constexpr int LEGACY_ADC_BITS = 10;
 static constexpr int LEGACY_ADC_MAX  = (1 << LEGACY_ADC_BITS) - 1;  // 1023
 // Display refresh interval.
@@ -124,6 +141,16 @@ unsigned int  beepFreqMaxHz = 4000;   // 波高=ADC最大時
 unsigned long beepMs = 25;             // 鳴動時間
 static constexpr unsigned int BEEP_FREQ_LIMIT_HZ = 20000;  // 設定上限
 static constexpr unsigned long LED_BLINK_MS = 20;
+
+// 振動モーター: 波高(エネルギー)に応じて「振動時間」を変える。
+// ブザーが音程を log(エネルギー) にマップしているのと同じ考え方で、
+// 触覚も刺激の対数に比例して感じる(Weber-Fechner)ため、線形マップだと
+// 大多数の低エネ事象が同じ長さに潰れて区別が付かない。幾何補間なら
+// 「エネルギー2倍 = 常に一定倍の振動時間」になり、大きい事象が手に伝わる。
+// SET_VIB_MS:<min>,<max> で調整でき Preferences に保存される。
+unsigned int vibMinMs = 20;    // 波高=しきい値時 ("こつっ")
+unsigned int vibMaxMs = 120;   // 波高=ADC最大時 ("ぶるっ")
+static constexpr unsigned int VIB_MS_LIMIT = 500;  // 設定上限
 
 enum TriggerMode : uint8_t {
   TRIGGER_MODE_DIGITAL_ONLY = 0,
@@ -180,8 +207,10 @@ bool sdEnabled   = true;
 bool extEnabled  = true;
 bool oledEnabled = true;
 bool buzzerEnabled = true;
+bool vibEnabled = true;
 unsigned long lastTempReadMs = 0;
 unsigned long ledOffMs = 0;
+unsigned long vibOffMs = 0;
 unsigned long coinOffUs = 0;
 
 // ==========================================
@@ -232,6 +261,7 @@ unsigned long scopeLastEmitMs = 0;
 
 // ISR フラグ
 volatile bool triggerFlag = false;
+volatile uint32_t compEdgeCount = 0;  // コンパレータ端の総数（onTriggerISR で加算、AUTO_PWM で使用）
 static bool triggerIsrAttached = false;  // tracks whether the TRIGGER_IN ISR is currently attached
 
 // BLEコマンドバッファ
@@ -257,13 +287,19 @@ void printTriggerMode();
 void printSdStatus();
 void printExtStatus();
 void printOledStatus();
+void printVibStatus();
+void printVibMs();
 void printBleName();
+void printBtAddr();
 void printAutoMargin();
 void applySdEnable();
 void applyOledEnable();
 void calibrateThreshold(int samples, int sigOffset);
 void applyThresholdPwm();
 void applyTriggerMode();
+uint32_t measureCompRate(uint32_t windowMs);
+int autoPwm(uint32_t targetRate);
+void printPwm();
 void updateBme();
 void updateDisplay();
 void OpeningScreen();
@@ -453,6 +489,7 @@ void printBootHeader() {
   printSdStatus();
   printExtStatus();
   printOledStatus();
+  printVibStatus();
 
   dualPrintln("### Event Time[us] ADC[0-4095] Deadtime[us] Temp[C] Hum[%%] Press[hPa] Dig1 Dig2 Dig3 Ana1 Ana2 Ana3");
   dualPrintln(hdr1);
@@ -474,6 +511,26 @@ void executeCommand(const char* cmd) {
     printThresholds();
   } else if (strcmp(cmd, "GET_THRESH") == 0) {
     printThresholds();
+  } else if (strncmp(cmd, "SET_PWM:", 8) == 0) {
+    // コンパレータしきい値の duty を直接設定（0..255）
+    int d;
+    if (sscanf(cmd + 8, "%d", &d) == 1) {
+      if (d < 0) d = 0;
+      if (d > PWM_MAX) d = PWM_MAX;
+      pwmDuty = d;
+      applyThresholdPwm();
+      saveThresholds();
+    }
+    printPwm();
+  } else if (strcmp(cmd, "GET_PWM") == 0) {
+    printPwm();
+  } else if (strncmp(cmd, "AUTO_PWM", 8) == 0) {
+    // コンパレータしきい値の自動較正。AUTO_PWM または AUTO_PWM:<target/s>
+    uint32_t target = AUTO_PWM_TARGET_DEFAULT;
+    if (cmd[8] == ':') { long t = atol(cmd + 9); if (t >= 0) target = (uint32_t)t; }
+    autoPwm(target);
+    saveThresholds();
+    printPwm();
   } else if (strcmp(cmd, "AUTO_THRESH") == 0) {
     dualPrintln("### Auto-calibrating threshold...");
     calibrateThreshold(100, autoMargin);
@@ -522,6 +579,9 @@ void executeCommand(const char* cmd) {
     saveThresholds();
     applyTriggerMode();
     printTriggerMode();
+    if (triggerMode != TRIGGER_MODE_ANALOG_ONLY) {
+      dualPrintln("### Tip: run AUTO_PWM to calibrate the comparator threshold for digital triggering.");
+    }
   } else if (strcmp(cmd, "GET_MODE") == 0) {
     printTriggerMode();
   } else if (strncmp(cmd, "SET_SD:", 7) == 0) {
@@ -566,6 +626,48 @@ void executeCommand(const char* cmd) {
     printBuzzerStatus();
   } else if (strcmp(cmd, "GET_BUZZER") == 0) {
     printBuzzerStatus();
+  } else if (strncmp(cmd, "SET_VIB:", 8) == 0) {
+    // "SET_VIB:" と "SET_VIB_MS:" は 8 文字目が ':' と '_' で分かれるので
+    // strncmp の判定順に依存しない。
+    if (strcmp(cmd + 8, "ON") == 0) {
+      vibEnabled = true;
+    } else if (strcmp(cmd + 8, "OFF") == 0) {
+      vibEnabled = false;
+      digitalWrite(VIB_PIN, LOW);  // 鳴動中に切られたら即止める
+      vibOffMs = 0;
+    }
+    saveThresholds();
+    printVibStatus();
+  } else if (strcmp(cmd, "GET_VIB") == 0) {
+    printVibStatus();
+  } else if (strncmp(cmd, "SET_VIB_MS:", 11) == 0) {
+    // SET_VIB_MS:<min_ms>,<max_ms>  波高→振動時間の対数レンジ
+    int vmin = 0, vmax = 0;
+    if (sscanf(cmd + 11, "%d,%d", &vmin, &vmax) == 2 &&
+        vmin >= 1 && vmax > vmin && vmax <= (int)VIB_MS_LIMIT) {
+      vibMinMs = (unsigned int)vmin;
+      vibMaxMs = (unsigned int)vmax;
+      saveThresholds();
+    }
+    printVibMs();
+  } else if (strcmp(cmd, "GET_VIB_MS") == 0) {
+    printVibMs();
+  } else if (strcmp(cmd, "VIB_TEST") == 0) {
+    // 短(min)→中(幾何中点)→長(max) を順に振動させて強弱を手で確認する。
+    // BEEP_TEST と違い tone() のようなキューが無いので delay() で待つ。
+    // 待った分は正直にデッドタイムへ計上する。
+    uint64_t t0 = micros64();
+    unsigned int mid = (unsigned int)(sqrtf((float)vibMinMs * (float)vibMaxMs) + 0.5f);
+    const unsigned int durs[3] = { vibMinMs, mid, vibMaxMs };
+    for (int i = 0; i < 3; i++) {
+      digitalWrite(VIB_PIN, HIGH);
+      delay(durs[i]);
+      digitalWrite(VIB_PIN, LOW);
+      delay(200);  // 区切りが分かるよう間を空ける
+    }
+    vibOffMs = 0;
+    total_deadtime_us += micros64() - t0;
+    printVibMs();
   } else if (strncmp(cmd, "SET_BEEP:", 9) == 0) {
     // SET_BEEP:<min_hz>,<max_hz>[,<ms>]  波高→音程の対数レンジと鳴動時間
     int fmin = 0, fmax = 0, ms = -1;
@@ -601,6 +703,8 @@ void executeCommand(const char* cmd) {
     printScopeRate();
   } else if (strcmp(cmd, "GET_BLENAME") == 0) {
     printBleName();
+  } else if (strcmp(cmd, "GET_BTADDR") == 0) {
+    printBtAddr();
   } else if (strncmp(cmd, "SET_BLENAME:", 12) == 0) {
     const char* newName = cmd + 12;
     size_t len = strlen(newName);
@@ -656,6 +760,10 @@ void loadThresholds() {
   extEnabled  = prefs.getUChar("ext_en",  1) != 0;
   oledEnabled = prefs.getUChar("oled_en", 1) != 0;
   buzzerEnabled = prefs.getUChar("buzz_en", 1) != 0;
+  vibEnabled  = prefs.getUChar("vib_en",  1) != 0;
+  pwmDuty = prefs.getInt("pwm_duty", PWM_DUTY_DEFAULT);
+  if (pwmDuty < 0) pwmDuty = 0;
+  if (pwmDuty > PWM_MAX) pwmDuty = PWM_MAX;
   beepFreqMinHz = prefs.getUInt("beep_fmin", beepFreqMinHz);
   beepFreqMaxHz = prefs.getUInt("beep_fmax", beepFreqMaxHz);
   beepMs        = prefs.getULong("beep_ms",  beepMs);
@@ -663,6 +771,10 @@ void loadThresholds() {
   if (beepFreqMinHz < 50 || beepFreqMinHz > BEEP_FREQ_LIMIT_HZ) beepFreqMinHz = 500;
   if (beepFreqMaxHz <= beepFreqMinHz || beepFreqMaxHz > BEEP_FREQ_LIMIT_HZ) beepFreqMaxHz = 4000;
   if (beepMs < 1 || beepMs > 500) beepMs = 25;
+  vibMinMs = prefs.getUInt("vib_min", vibMinMs);
+  vibMaxMs = prefs.getUInt("vib_max", vibMaxMs);
+  if (vibMinMs < 1 || vibMinMs > VIB_MS_LIMIT) vibMinMs = 20;
+  if (vibMaxMs <= vibMinMs || vibMaxMs > VIB_MS_LIMIT) vibMaxMs = 120;
   String storedBleName = prefs.getString("ble_name", "CosmicRay");
   strncpy(bleName, storedBleName.c_str(), BLE_NAME_MAX);
   bleName[BLE_NAME_MAX] = '\0';
@@ -688,9 +800,13 @@ void saveThresholds() {
   prefs.putUChar("ext_en",  extEnabled  ? 1 : 0);
   prefs.putUChar("oled_en", oledEnabled ? 1 : 0);
   prefs.putUChar("buzz_en", buzzerEnabled ? 1 : 0);
+  prefs.putUChar("vib_en",  vibEnabled  ? 1 : 0);
+  prefs.putInt("pwm_duty", pwmDuty);
   prefs.putUInt("beep_fmin", beepFreqMinHz);
   prefs.putUInt("beep_fmax", beepFreqMaxHz);
   prefs.putULong("beep_ms",  beepMs);
+  prefs.putUInt("vib_min", vibMinMs);
+  prefs.putUInt("vib_max", vibMaxMs);
   prefs.putString("ble_name", bleName);
   prefs.putInt("auto_margin", autoMargin);
   prefs.end();
@@ -728,6 +844,16 @@ void printBuzzerStatus() {
   dualPrintln(buzzerEnabled ? "BUZZER:ON" : "BUZZER:OFF");
 }
 
+void printVibStatus() {
+  dualPrintln(vibEnabled ? "VIB:ON" : "VIB:OFF");
+}
+
+void printVibMs() {
+  char buf[32];
+  snprintf(buf, sizeof(buf), "VIBMS:%u,%u", vibMinMs, vibMaxMs);
+  dualPrintln(buf);
+}
+
 void printBeep() {
   char buf[48];
   snprintf(buf, sizeof(buf), "BEEP:%u,%u,%lu",
@@ -738,6 +864,17 @@ void printBeep() {
 void printBleName() {
   char buf[48];
   snprintf(buf, sizeof(buf), "BLENAME:%s", bleName);
+  dualPrintln(buf);
+}
+
+// 自分の BLE アドレス（基板ごとに固有）を返す。BLE 接続時のアドレス表示に加え、
+// USB 接続でも同じ値が返るので「どの基板に繋がっているか」の判別に使える。
+// Web Serial は COM 番号を公開しないため、USB 側の識別子はこれが頼りになる。
+void printBtAddr() {
+  char buf[40];
+  // BLEAddress::toString() の戻り値はコアの版で std::string / String と異なるが、
+  // どちらも c_str() を持つのでこの書き方なら両対応できる。
+  snprintf(buf, sizeof(buf), "BTADDR:%s", BLEDevice::getAddress().toString().c_str());
   dualPrintln(buf);
 }
 
@@ -824,7 +961,12 @@ void calibrateThreshold(int samples, int margin) {
 }
 
 void applyThresholdPwm() {
-  pwmDuty = (SIGNAL_THRESHOLD * PWM_MAX * 2) / ADC_MAX;
+  // コンパレータしきい値(D2 PWM)を現在の pwmDuty で出力する。
+  // 以前は pwmDuty = SIGNAL_THRESHOLD*PWM_MAX*2/ADC_MAX と SIGNAL_THRESHOLD から
+  // 導いていたが、コンパレータ(アンプ出力を見る)と A0(ピークホールド)はスケールが
+  // 異なり、この換算はしきい値をノイズ帯へ落としていた（実測: ノイズ知は duty ~40、
+  // 換算だと threshold 90 -> duty 11 でノイズの中）。duty は AUTO_PWM / SET_PWM で
+  // SIGNAL_THRESHOLD とは独立に決める。
   if (pwmDuty < 0) pwmDuty = 0;
   if (pwmDuty > PWM_MAX) pwmDuty = PWM_MAX;
   analogWrite(PWM_THRESH, pwmDuty);
@@ -841,6 +983,94 @@ void applyTriggerMode() {
     attachInterrupt(digitalPinToInterrupt(TRIGGER_IN), onTriggerISR, RISING);
     triggerIsrAttached = true;
   }
+}
+
+// ==========================================
+// コンパレータしきい値(D2 PWM)の自動較正
+// ==========================================
+uint32_t measureCompRate(uint32_t windowMs) {
+  const uint32_t e0 = compEdgeCount;
+  delay(windowMs);
+  const uint32_t e1 = compEdgeCount;
+  return (uint32_t)(((uint64_t)(e1 - e0) * 1000ULL) / windowMs);
+}
+
+// duty を掃引してノイズ山を検出し、その上側で最初に comp_rate<=target になる点に
+// マージンを足して採用する。DIGITAL/DUAL トリガを使う前に一度実行する
+// （ANALOG_ONLY はコンパレータを使わないので影響なし）。
+int autoPwm(uint32_t targetRate) {
+  const uint64_t deadStart = micros64();
+  // 掃引中はトリガモードに関わらずエッジを数えたいので一時的に ISR を張る。
+  const bool wasAttached = triggerIsrAttached;
+  if (!wasAttached) {
+    attachInterrupt(digitalPinToInterrupt(TRIGGER_IN), onTriggerISR, RISING);
+    triggerIsrAttached = true;
+  }
+
+  int      dutyArr[40];
+  uint32_t rateArr[40];
+  int      n = 0;
+  uint32_t peakRate = 0;
+  int      peakIdx  = 0;
+
+  dualPrintln("### AUTO_PWM sweep: duty,comp_rate[/s]");
+  for (int d = 0; d <= PWM_MAX && n < 40; d += AUTO_PWM_STEP) {
+    pwmDuty = d;
+    analogWrite(PWM_THRESH, pwmDuty);
+    delay(AUTO_PWM_SETTLE_MS);
+    const uint32_t rate = measureCompRate(AUTO_PWM_WINDOW_MS);
+    dutyArr[n] = d;
+    rateArr[n] = rate;
+    if (rate > peakRate) { peakRate = rate; peakIdx = n; }
+    char b[48];
+    snprintf(b, sizeof(b), "### %3d,%lu", d, (unsigned long)rate);
+    dualPrintln(b);
+    n++;
+  }
+
+  int chosen = -1;
+  if (peakRate < AUTO_PWM_NOISE_FLOOR) {
+    // ノイズ山が立たない = コンパレータが一度もチャタらなかった。
+    // 入力未接続 or D2->コンパレータのしきい値経路を疑う。既定値へ。
+    dualPrintln("### AUTO_PWM: no noise ridge (comparator never chattered). "
+                "check D2->comparator path or input; using default duty.");
+    chosen = (PWM_DUTY_DEFAULT <= PWM_MAX) ? PWM_DUTY_DEFAULT : PWM_MAX;
+  } else {
+    for (int i = peakIdx; i < n; i++) {
+      if (rateArr[i] <= targetRate) { chosen = dutyArr[i]; break; }
+    }
+    if (chosen < 0) {
+      chosen = PWM_MAX;
+      dualPrintln("### AUTO_PWM: never dropped below target; using PWM_MAX.");
+    } else {
+      chosen += AUTO_PWM_MARGIN_STEPS * AUTO_PWM_STEP;
+      if (chosen > PWM_MAX) chosen = PWM_MAX;
+    }
+  }
+
+  pwmDuty = chosen;
+  analogWrite(PWM_THRESH, pwmDuty);
+  delay(AUTO_PWM_SETTLE_MS);
+  const uint32_t finalRate = measureCompRate(AUTO_PWM_WINDOW_MS);
+
+  char b[128];
+  snprintf(b, sizeof(b),
+           "### AUTO_PWM done: duty=%d comp_rate=%lu/s (noise peak=%lu/s, target<=%lu/s)",
+           chosen, (unsigned long)finalRate, (unsigned long)peakRate, (unsigned long)targetRate);
+  dualPrintln(b);
+
+  // トリガモードに応じた ISR 状態へ戻す（掃引で溜まった triggerFlag も落とす）
+  applyTriggerMode();
+  triggerFlag = false;
+  // 較正の所要時間はデッドタイムに計上して計数率を保つ
+  total_deadtime_us += micros64() - deadStart;
+  return chosen;
+}
+
+void printPwm() {
+  char buf[24];
+  snprintf(buf, sizeof(buf), "PWM:%d", pwmDuty);
+  dualPrintln(buf);
 }
 
 void updateBme() {
@@ -868,6 +1098,7 @@ int scaleAdcValue(int value, int fromBits, int toBits) {
 // ==========================================
 void IRAM_ATTR onTriggerISR() {
   triggerFlag = true;
+  compEdgeCount++;
 }
 
 // ==========================================
@@ -948,6 +1179,8 @@ void setup() {
   digitalWrite(BUZZER_PIN, LOW);
   pinMode(LED_PIN, OUTPUT);
   digitalWrite(LED_PIN, LOW);
+  pinMode(VIB_PIN, OUTPUT);
+  digitalWrite(VIB_PIN, LOW);
 
   for (int i = 0; i < 3; i++) {
     pinMode(DIG_IN_PINS[i], INPUT);
@@ -1001,6 +1234,11 @@ void loop() {
   if (ledOffMs && now >= ledOffMs) {
     digitalWrite(LED_PIN, LOW);
     ledOffMs = 0;
+  }
+
+  if (vibOffMs && (long)(now - vibOffMs) >= 0) {
+    digitalWrite(VIB_PIN, LOW);
+    vibOffMs = 0;
   }
 
   if (coinOffUs && (int32_t)(micros() - coinOffUs) >= 0) {
@@ -1337,17 +1575,39 @@ void handleTriggerEvent(bool fromDigitalTrigger) {
   //   f = fmin * (fmax/fmin)^x                          … 幾何補間
   // これで「エネルギーが r 倍 = 常に同じ音程差」になり、線形マップのように
   // 大多数の低エネ事象が最低音域へ潰れることがない。
-  unsigned int beepFreq = beepFreqMinHz;              // 退避値(しきい値時)
+  // 正規化した対数エネルギー x はブザー(音程)と振動モーター(時間)で共用する。
+  // logf() はイベント経路上にいるので二度計算しない。
   int thr = (SIGNAL_THRESHOLD > 1) ? SIGNAL_THRESHOLD : 1;
-  if (adc > thr && ADC_MAX > thr && beepFreqMaxHz > beepFreqMinHz) {
-    float x = (logf((float)adc) - logf((float)thr)) /
-              (logf((float)ADC_MAX) - logf((float)thr));
+  float x = 0.0f;                                     // 0=しきい値, 1=ADC最大
+  if (adc > thr && ADC_MAX > thr) {
+    x = (logf((float)adc) - logf((float)thr)) /
+        (logf((float)ADC_MAX) - logf((float)thr));
     if (x < 0.0f) x = 0.0f; else if (x > 1.0f) x = 1.0f;
+  }
+
+  unsigned int beepFreq = beepFreqMinHz;              // 退避値(しきい値時)
+  if (beepFreqMaxHz > beepFreqMinHz) {
     beepFreq = (unsigned int)(beepFreqMinHz *
                expf(x * logf((float)beepFreqMaxHz / (float)beepFreqMinHz)) + 0.5f);
   }
   if (buzzerEnabled) {
     tone(BUZZER_PIN, beepFreq, beepMs);
+  }
+
+  // 振動モーター: 同じ x を振動「時間」へ幾何補間する。ON にするだけで
+  // 停止は loop() に任せるノンブロッキング方式(LED 点滅と同型)なので、
+  // ブザーと同様に測定デッドタイムを増やさない。
+  if (vibEnabled) {
+    unsigned int vibDur = vibMinMs;
+    if (vibMaxMs > vibMinMs) {
+      vibDur = (unsigned int)(vibMinMs *
+               expf(x * logf((float)vibMaxMs / (float)vibMinMs)) + 0.5f);
+    }
+    digitalWrite(VIB_PIN, HIGH);
+    // 連発時は先に入っている停止予定を「縮めない」。短い事象が直前の
+    // 長い振動を途中で切ってしまうのを防ぐ。
+    unsigned long vibOff = millis() + vibDur;
+    if (!vibOffMs || (long)(vibOff - vibOffMs) > 0) vibOffMs = vibOff;
   }
 
   digitalWrite(TRIG_RESET, HIGH);
