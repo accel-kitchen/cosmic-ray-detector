@@ -1,0 +1,2629 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>宇宙線検出器 v2.1 マニュアル</title>
+<meta name="description" content="Accel Kitchen 宇宙線検出器 v2.1（SiPM＋プラスチックシンチレータ、Arduino Nano ESP32）の取扱説明書。図解とアニメーションつき。">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f5f7f9;
+  --surface: #ffffff;
+  --surface-2: #eef2f5;
+  --text: #1c2631;
+  --muted: #5b6a79;
+  --border: #d7dfe6;
+  --accent: #00808c;
+  --accent-2: #00a5b8;
+  --accent-soft: #e0f3f5;
+  --warn: #a65f00;
+  --warn-soft: #fff3df;
+  --danger: #c0392b;
+  --danger-soft: #fdeceb;
+  --ok: #2e7d32;
+  --ok-soft: #e7f4e8;
+  --c-muon: #d81b60;
+  --c-photon: #0288d1;
+  --c-sig: #1e88e5;
+  --c-amp: #8e24aa;
+  --c-hold: #e65100;
+  --c-trig: #2e7d32;
+  --c-reset: #d32f2f;
+  --c-coin: #6d4c41;
+  --c-noise: #90a4ae;
+  --grid: #e6ebf0;
+  --axis: #9aa8b5;
+  --code-bg: #101821;
+  --code-fg: #d5e2ee;
+  --pcb: #1f6b47;
+  --pcb-edge: #134a30;
+  --pcb-part: #e8eef2;
+  --pcb-part-stroke: #9fb1bf;
+  --pcb-sel: #ffd54f;
+  --shadow: 0 1px 2px rgba(16,24,33,.06), 0 4px 14px rgba(16,24,33,.05);
+  --radius: 10px;
+  --font: "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", Meiryo, system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0e1319; --surface: #151c24; --surface-2: #1b242e; --text: #e2e9ef; --muted: #93a2b1; --border: #2a3542;
+    --accent: #4fd0de; --accent-2: #80deea; --accent-soft: #0f2d33;
+    --warn: #ffb74d; --warn-soft: #2d2413; --danger: #ef6b5f; --danger-soft: #2f1716; --ok: #6cc070; --ok-soft: #14271a;
+    --c-muon: #f06292; --c-photon: #4fc3f7; --c-sig: #64b5f6; --c-amp: #ce93d8; --c-hold: #ffab40; --c-trig: #81c784; --c-reset: #ef9a9a; --c-coin: #bcaaa4; --c-noise: #78909c;
+    --grid: #222c37; --axis: #5f6f7f; --code-bg: #0a0f14; --code-fg: #d5e2ee;
+    --pcb: #1b5e3f; --pcb-edge: #0f3a26; --pcb-part: #2c3a46; --pcb-part-stroke: #6f8597; --pcb-sel: #ffca28;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 14px rgba(0,0,0,.25);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e1319; --surface: #151c24; --surface-2: #1b242e; --text: #e2e9ef; --muted: #93a2b1; --border: #2a3542;
+  --accent: #4fd0de; --accent-2: #80deea; --accent-soft: #0f2d33;
+  --warn: #ffb74d; --warn-soft: #2d2413; --danger: #ef6b5f; --danger-soft: #2f1716; --ok: #6cc070; --ok-soft: #14271a;
+  --c-muon: #f06292; --c-photon: #4fc3f7; --c-sig: #64b5f6; --c-amp: #ce93d8; --c-hold: #ffab40; --c-trig: #81c784; --c-reset: #ef9a9a; --c-coin: #bcaaa4; --c-noise: #78909c;
+  --grid: #222c37; --axis: #5f6f7f; --code-bg: #0a0f14; --code-fg: #d5e2ee;
+  --pcb: #1b5e3f; --pcb-edge: #0f3a26; --pcb-part: #2c3a46; --pcb-part-stroke: #6f8597; --pcb-sel: #ffca28;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 14px rgba(0,0,0,.25);
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; animation: none !important; } }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); line-height: 1.75; font-size: 16px; overflow-x: hidden; }
+a { color: var(--accent); text-underline-offset: 2px; }
+code, kbd, .mono { font-family: var(--mono); font-size: .88em; }
+code { background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 0 .35em; overflow-wrap: break-word; }
+pre { background: var(--code-bg); color: var(--code-fg); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font-family: var(--mono); font-size: .82rem; line-height: 1.55; margin: 12px 0; }
+pre code { background: none; border: 0; padding: 0; color: inherit; white-space: pre; font-size: inherit; }
+kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 .35em; background: var(--surface); }
+h1, h2, h3, h4 { line-height: 1.35; }
+h2 { font-size: 1.45rem; margin: 0 0 14px; display: flex; align-items: baseline; gap: 10px; }
+h2 .no { font-family: var(--mono); font-size: .95rem; color: var(--accent); border: 1.5px solid var(--accent); border-radius: 6px; padding: 0 7px; flex: none; }
+h3 { font-size: 1.1rem; margin: 26px 0 8px; }
+h4 { font-size: 1rem; margin: 18px 0 6px; }
+p { margin: 8px 0; }
+ul, ol { padding-left: 1.4em; margin: 8px 0; }
+li { margin: 3px 0; }
+small, .small { font-size: .84rem; }
+.muted { color: var(--muted); }
+.nowrap { white-space: nowrap; }
+sub, sup { line-height: 0; }
+
+/* ---------- hero ---------- */
+.hero { position: relative; color: #e8f4f8; background: radial-gradient(1200px 500px at 70% 0%, #12344a 0%, #08182a 55%, #050c15 100%); overflow: hidden; }
+.hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.hero-inner { position: relative; max-width: 1240px; margin: 0 auto; padding: 46px 20px 40px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; pointer-events: none; }
+.hero-inner > * { pointer-events: auto; }
+.hero .kicker { font-family: var(--mono); font-size: .8rem; letter-spacing: .12em; color: #7fdbe6; text-transform: uppercase; }
+.hero h1 { margin: 0; font-size: clamp(1.7rem, 4.2vw, 2.7rem); letter-spacing: .01em; text-shadow: 0 2px 18px rgba(0,0,0,.5); }
+.hero .lead { max-width: 640px; margin: 4px 0 6px; color: #c6dbe4; text-shadow: 0 1px 10px rgba(0,0,0,.6); }
+.hero .stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.hero .chip { font-size: .8rem; border: 1px solid rgba(127,219,230,.4); background: rgba(5,20,32,.55); color: #d4eef3; border-radius: 999px; padding: 3px 11px; backdrop-filter: blur(3px); }
+.hero .counter { position: absolute; right: 20px; bottom: 16px; font-family: var(--mono); font-size: .8rem; color: #9fd8e2; background: rgba(5,20,32,.6); border: 1px solid rgba(127,219,230,.3); border-radius: 8px; padding: 6px 10px; text-align: right; }
+.hero .counter b { font-size: 1.25rem; color: #fff; }
+.hero .heroctl { position: absolute; left: 20px; bottom: 14px; }
+.hero .heroctl button { background: rgba(5,20,32,.6); color: #cfe9ef; border-color: rgba(127,219,230,.4); }
+.hero-pad { height: 64px; }
+
+/* ---------- layout ---------- */
+.layout { max-width: 1240px; margin: 0 auto; padding: 0 20px; display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 32px; }
+nav.toc { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 22px 0 30px; font-size: .88rem; }
+nav.toc .toc-title { font-weight: 700; font-size: .78rem; letter-spacing: .08em; color: var(--muted); margin: 0 0 6px 10px; }
+nav.toc ol { list-style: none; padding: 0; margin: 0; counter-reset: toc; }
+nav.toc li { margin: 0; }
+nav.toc a { display: grid; grid-template-columns: 26px 1fr; gap: 2px; padding: 4px 10px; border-radius: 6px; color: var(--text); text-decoration: none; border-left: 3px solid transparent; }
+nav.toc a span { font-family: var(--mono); color: var(--muted); font-size: .8rem; padding-top: 1px; }
+nav.toc a:hover { background: var(--surface-2); }
+nav.toc a.active { background: var(--accent-soft); border-left-color: var(--accent); color: var(--accent); font-weight: 600; }
+nav.toc .tools { display: flex; gap: 6px; margin: 14px 10px 0; flex-wrap: wrap; }
+main { min-width: 0; padding: 22px 0 80px; }
+section.sec { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); padding: 26px 30px 30px; margin: 0 0 26px; scroll-margin-top: 14px; }
+.toc-mobile { display: none; }
+
+@media (max-width: 1000px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 12px; }
+  nav.toc { display: none; }
+  .toc-mobile { display: block; margin: 14px 0 0; }
+  .toc-mobile details { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px 14px; }
+  .toc-mobile summary { cursor: pointer; font-weight: 600; }
+  .toc-mobile ol { columns: 2; column-gap: 18px; font-size: .9rem; margin: 8px 0 4px; padding-left: 1.6em; }
+  section.sec { padding: 20px 16px 22px; border-radius: 12px; }
+  h2 { font-size: 1.25rem; }
+}
+@media (max-width: 520px) { .toc-mobile ol { columns: 1; } body { font-size: 15px; } .hero .counter { display: none; } }
+
+/* ---------- blocks ---------- */
+.callout { border-radius: 0 8px 8px 0; padding: 10px 14px; margin: 14px 0; border-left: 4px solid var(--accent); background: var(--accent-soft); }
+.callout.warn { border-color: var(--warn); background: var(--warn-soft); }
+.callout.danger { border-color: var(--danger); background: var(--danger-soft); }
+.callout.ok { border-color: var(--ok); background: var(--ok-soft); }
+.callout > b:first-child { display: block; margin-bottom: 2px; }
+.callout p:first-child { margin-top: 0; } .callout p:last-child { margin-bottom: 0; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 760px) { .grid2, .grid3 { grid-template-columns: minmax(0, 1fr); } }
+.card { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 15px; background: var(--surface); }
+.card h4 { margin: 0 0 4px; font-size: .98rem; display: flex; gap: 8px; align-items: center; }
+.card p { font-size: .92rem; margin: 4px 0; }
+.feature .ic { width: 30px; height: 30px; flex: none; color: var(--accent); }
+.scroll { overflow-x: auto; margin: 12px 0; -webkit-overflow-scrolling: touch; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { border-bottom: 1px solid var(--border); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: var(--surface-2); font-weight: 600; white-space: nowrap; border-top: 1px solid var(--border); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.hl td { background: var(--accent-soft); }
+.tag { display: inline-block; font-size: .72rem; line-height: 1.5; padding: 0 7px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; vertical-align: 1px; }
+.tag.ok { color: var(--ok); } .tag.warn { color: var(--warn); } .tag.bad { color: var(--danger); } .tag.info { color: var(--accent); } .tag.gray { color: var(--muted); }
+figure { margin: 14px 0; }
+figcaption { font-size: .84rem; color: var(--muted); margin-top: 6px; }
+.formula { font-family: var(--mono); font-size: .86rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 9px 13px; overflow-x: auto; white-space: pre; margin: 10px 0; }
+.steps { counter-reset: st; list-style: none; padding: 0; }
+.steps > li { counter-increment: st; position: relative; padding: 2px 0 10px 44px; margin: 0; }
+.steps > li::before { content: counter(st); position: absolute; left: 0; top: 2px; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: .9rem; }
+:root[data-theme="dark"] .steps > li::before { color: #0e1319; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .steps > li::before { color: #0e1319; } }
+.steps > li:not(:last-child)::after { content: ""; position: absolute; left: 14px; top: 36px; bottom: 0; width: 2px; background: var(--border); }
+
+/* ---------- interactive ---------- */
+.panel { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); padding: 14px 16px; margin: 14px 0; }
+.panel > :first-child { margin-top: 0; }
+.ctls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px 22px; align-items: start; margin-bottom: 10px; }
+.ctl label, .ctl .lbl { display: flex; justify-content: space-between; gap: 8px; font-size: .84rem; color: var(--muted); margin-bottom: 2px; }
+.ctl output, .ctl b { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 700; }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 4px 0; }
+input[type=number], input[type=text], select { font: inherit; font-size: .9rem; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); }
+input[type=number] { width: 6.5em; }
+button { font: inherit; font-size: .86rem; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); border-radius: 999px; padding: 4px 14px; cursor: pointer; line-height: 1.5; }
+button:hover { background: var(--accent-soft); }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); color: #fff; }
+:root[data-theme="dark"] button.primary { color: #071116; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) button.primary { color: #071116; } }
+button.primary:hover { filter: brightness(1.08); }
+button.small { font-size: .78rem; padding: 2px 10px; }
+button[disabled] { opacity: .5; cursor: default; }
+.btns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+.seg { display: inline-flex; border: 1px solid var(--accent); border-radius: 999px; overflow: hidden; flex-wrap: wrap; }
+.seg button { border: 0; border-radius: 0; padding: 4px 13px; }
+.seg button + button { border-left: 1px solid var(--accent); }
+.seg button.on { background: var(--accent); color: #fff; }
+:root[data-theme="dark"] .seg button.on { color: #071116; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .seg button.on { color: #071116; } }
+.readout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(148px, 100%), 1fr)); gap: 8px; margin: 10px 0; }
+.ro { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; background: var(--surface); }
+.ro .k { font-size: .74rem; color: var(--muted); }
+.ro .v { font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ro.alert { border-color: var(--danger); } .ro.alert .v { color: var(--danger); }
+.ro.good .v { color: var(--ok); }
+.ro.warn { border-color: var(--warn); } .ro.warn .v { color: var(--warn); }
+canvas.plot { width: 100%; display: block; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); touch-action: pan-y; }
+.legend { display: flex; flex-wrap: wrap; gap: 3px 16px; font-size: .8rem; color: var(--muted); margin: 6px 2px; }
+.legend i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.legend i.dash { background: repeating-linear-gradient(90deg, currentColor 0 5px, transparent 5px 9px) !important; height: 2px; }
+.legend i.dot { width: 9px; height: 9px; border-radius: 50%; }
+.info { min-height: 3.4em; font-size: .92rem; border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 8px 12px; border-radius: 0 8px 8px 0; margin: 10px 0; }
+.info b.ref { font-family: var(--mono); color: var(--accent); margin-right: 6px; }
+.note-sim { font-size: .8rem; color: var(--muted); }
+
+/* svg diagrams */
+svg.dia { width: 100%; height: auto; display: block; }
+svg.dia text { font-family: var(--font); fill: var(--text); }
+svg.dia .mono { font-family: var(--mono); }
+svg.dia .blk rect { fill: var(--surface); stroke: var(--border); stroke-width: 1.5; transition: fill .2s, stroke .2s; }
+svg.dia .blk { cursor: pointer; }
+svg.dia .blk:hover rect, svg.dia .blk.lit rect, svg.dia .blk.sel rect { stroke: var(--accent); fill: var(--accent-soft); }
+svg.dia .blk text { font-size: 13px; text-anchor: middle; }
+svg.dia .blk .sub { font-size: 10.5px; fill: var(--muted); }
+svg.dia .wire { stroke: var(--axis); stroke-width: 2; fill: none; }
+svg.dia .wire.hot { stroke: var(--accent); }
+svg.dia .tagtxt { font-size: 10.5px; fill: var(--accent); font-weight: 700; }
+svg.dia .dimtxt { font-size: 10.5px; fill: var(--muted); }
+
+/* board map */
+.boardwrap { perspective: 1400px; }
+#boardSvg { transition: transform .32s ease-in; transform-origin: 50% 50%; }
+#boardSvg.flip { transform: rotateY(90deg); }
+#boardSvg .pcb { fill: var(--pcb); stroke: var(--pcb-edge); stroke-width: .5; }
+#boardSvg .part { cursor: pointer; }
+#boardSvg .part .b { fill: var(--pcb-part); stroke: var(--pcb-part-stroke); stroke-width: .3; transition: fill .15s; }
+#boardSvg .part.conn .b { fill: #e9e3d3; }
+#boardSvg .part.ui .b { fill: #d9ecf7; }
+#boardSvg .part.mcu .b { fill: #2d3640; stroke: #11181f; }
+#boardSvg .part.test .b { fill: #d4b24a; stroke: #8a6d17; }
+#boardSvg .hole { fill: var(--bg); stroke: #c9a227; stroke-width: .6; }
+#boardSvg .part:hover .b, #boardSvg .part.sel .b { fill: var(--pcb-sel); stroke: #6d5200; }
+#boardSvg .part.dim { opacity: .28; }
+#boardSvg text { pointer-events: none; font-family: var(--mono); fill: #f2f6f8; }
+#boardSvg .part.conn text, #boardSvg .part.ui text, #boardSvg .part.test text, #boardSvg .part:not(.mcu) text { fill: #1b2630; }
+#boardSvg .part.mcu text { fill: #e8eef2; }
+#boardSvg .part.sel text, #boardSvg .part:hover text { fill: #1b2630; }
+#boardSvg .silk { fill: #e8f3ec; font-size: 2.2px; font-family: var(--mono); }
+#boardSvg .edgeLbl { fill: var(--muted); font-size: 2.4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.chips button { font-size: .78rem; padding: 2px 10px; }
+.chips button.on { background: var(--accent); color: #fff; }
+:root[data-theme="dark"] .chips button.on { color: #071116; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .chips button.on { color: #071116; } }
+
+/* assembly */
+#assySvg .layer { transition: transform .7s cubic-bezier(.3,.7,.2,1); }
+#assySvg .layer:hover .face { filter: brightness(1.08); }
+
+/* simulator */
+.sim { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; }
+@media (max-width: 820px) { .sim { grid-template-columns: minmax(0, 1fr); } }
+.device { background: linear-gradient(160deg, #1f6b47, #155236); border-radius: 12px; padding: 14px; color: #e9f4ee; box-shadow: inset 0 0 0 2px #0f3a26; }
+.device .oled { background: #02060a; border: 6px solid #0c1116; border-radius: 6px; padding: 4px; }
+.device canvas { width: 100%; display: block; image-rendering: pixelated; }
+.device .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: .78rem; font-family: var(--mono); }
+.led { width: 16px; height: 16px; border-radius: 50%; background: #3c2a2a; border: 2px solid #1a1212; display: inline-block; vertical-align: middle; transition: background .05s, box-shadow .05s; }
+.led.on { background: #ff5252; box-shadow: 0 0 12px 4px rgba(255,82,82,.75); }
+.bz { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #11181f; border: 2px solid #33414d; color: #9fb3c2; font-size: 13px; }
+.bz.on { color: #ffe082; border-color: #ffca28; box-shadow: 0 0 10px rgba(255,202,40,.6); }
+.vib { display: inline-block; width: 26px; height: 14px; border-radius: 7px; background: #9e9e9e; border: 2px solid #424242; }
+.vib.on { animation: shake .05s linear infinite; background: #bdbdbd; }
+@keyframes shake { 0% { transform: translateX(-1px); } 50% { transform: translateX(1px); } 100% { transform: translateX(-1px); } }
+.device button { background: #0f3a26; color: #d8efe2; border-color: #7fc8a0; }
+.device button:hover { background: #154c33; }
+.console { display: flex; flex-direction: column; min-height: 420px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--code-bg); }
+.console .out { flex: 1; overflow-y: auto; height: 340px; padding: 10px 12px; font-family: var(--mono); font-size: .76rem; line-height: 1.5; color: var(--code-fg); white-space: pre-wrap; word-break: break-all; }
+.console .out .ev { color: #a5d6a7; }
+.console .out .hd { color: #80cbc4; }
+.console .out .rs { color: #ffe082; }
+.console .out .tx { color: #90caf9; }
+.console .out .nt { color: #78909c; font-style: italic; }
+.console .in { display: flex; gap: 6px; padding: 8px; border-top: 1px solid #22303c; background: #0b1117; }
+.console .in input { flex: 1; min-width: 0; background: #101821; color: #e6eef5; border-color: #2c3b48; font-family: var(--mono); }
+.console .in button { background: #00808c; color: #fff; border-color: #00808c; }
+.quick { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 0; }
+.quick button { font-family: var(--mono); font-size: .74rem; padding: 1px 9px; }
+
+/* commands */
+.cmdtbl td:first-child { font-family: var(--mono); font-size: .82rem; white-space: nowrap; }
+.cmdtbl td.resp { font-family: var(--mono); font-size: .8rem; color: var(--muted); }
+.cmdtbl tr.hide { display: none; }
+.cmdtbl td .try { font-size: .72rem; padding: 0 8px; }
+
+/* log dissector */
+.tokens { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.tok { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface); min-width: 70px; cursor: default; transition: transform .12s; }
+.tok:hover, .tok.sel { transform: translateY(-2px); border-color: var(--accent); }
+.tok .k { font-size: .68rem; color: var(--muted); padding: 2px 8px; background: var(--surface-2); border-bottom: 1px solid var(--border); white-space: nowrap; }
+.tok .v { font-family: var(--mono); font-size: .9rem; padding: 3px 8px; font-weight: 700; }
+.tok.g1 .v { color: var(--c-sig); } .tok.g2 .v { color: var(--c-hold); } .tok.g3 .v { color: var(--ok); } .tok.g4 .v { color: var(--c-amp); }
+.tok.bad { border-color: var(--danger); }
+
+/* checklist */
+.check { list-style: none; padding: 0; }
+.check li { display: grid; grid-template-columns: 26px 1fr; gap: 6px; padding: 6px 0; border-bottom: 1px dashed var(--border); }
+.check li:last-child { border-bottom: 0; }
+.check input { width: 18px; height: 18px; margin-top: 4px; accent-color: var(--ok); }
+.check li.done .t { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--ok); }
+
+details.tr { border: 1px solid var(--border); border-radius: 8px; padding: 0 14px; margin: 8px 0; background: var(--surface); }
+details.tr summary { cursor: pointer; padding: 10px 0; font-weight: 600; list-style: none; display: flex; gap: 10px; align-items: center; }
+details.tr summary::-webkit-details-marker { display: none; }
+details.tr summary::before { content: "▸"; color: var(--accent); transition: transform .15s; }
+details.tr[open] summary::before { transform: rotate(90deg); }
+details.tr > div { padding: 0 0 12px; font-size: .93rem; }
+details.tr.hide { display: none; }
+
+.pinjack { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 760px) { .pinjack { grid-template-columns: minmax(0, 1fr); } }
+
+footer { text-align: center; color: var(--muted); font-size: .82rem; padding: 10px 20px 40px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media print {
+  .hero canvas, nav.toc, .toc-mobile, .btns, .ctls, .panel button, .console .in, .heroctl { display: none !important; }
+  .hero { background: none; color: #000; } .hero h1, .hero .lead { color: #000; text-shadow: none; }
+  section.sec { box-shadow: none; break-inside: avoid-page; }
+  .layout { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<header class="hero" id="top">
+  <canvas id="heroCv" aria-hidden="true"></canvas>
+  <div class="hero-inner">
+    <div class="kicker">Accel Kitchen · Cosmic Ray Detector v2.1</div>
+    <h1>宇宙線検出器 v2.1 マニュアル</h1>
+    <p class="lead">プラスチックシンチレータと SiPM で、宇宙線を 1 個ずつ数える検出器の取扱説明書です。しくみ、各部の名前、使い方、コマンド、複数台での同時計測までを、動く図で説明します。</p>
+    <div class="stats">
+      <span class="chip">SiPM MICROFC-60035</span>
+      <span class="chip">Arduino Nano ESP32</span>
+      <span class="chip">波高 12 bit</span>
+      <span class="chip">USB ・ BLE ・ microSD</span>
+      <span class="chip">最大 4 台で同時計測</span>
+    </div>
+    <div class="hero-pad"></div>
+  </div>
+  <div class="heroctl"><button class="small" id="heroToggle" type="button">❚❚ 一時停止</button></div>
+  <div class="counter" aria-live="off">降ってきたミューオン <b id="heroAll">0</b><br>検出器を通過 <b id="heroHit">0</b></div>
+</header>
+
+<div class="layout">
+<nav class="toc" aria-label="目次">
+  <div class="toc-title">目次</div>
+  <ol id="tocList">
+    <li><a href="#intro"><span>01</span>はじめに</a></li>
+    <li><a href="#physics"><span>02</span>宇宙線を数えるしくみ</a></li>
+    <li><a href="#parts"><span>03</span>各部の名前</a></li>
+    <li><a href="#signal"><span>04</span>信号の流れ</a></li>
+    <li><a href="#power"><span>05</span>電源と SiPM のバイアス</a></li>
+    <li><a href="#quickstart"><span>06</span>はじめての測定</a></li>
+    <li><a href="#sim"><span>07</span>仮想デバイスで試す</a></li>
+    <li><a href="#modes"><span>08</span>トリガーモード</a></li>
+    <li><a href="#threshold"><span>09</span>しきい値の決め方</a></li>
+    <li><a href="#feedback"><span>10</span>音・光・振動</a></li>
+    <li><a href="#coincidence"><span>11</span>複数台で同時計測</a></li>
+    <li><a href="#log"><span>12</span>ログの読み方</a></li>
+    <li><a href="#commands"><span>13</span>コマンド一覧</a></li>
+    <li><a href="#connect"><span>14</span>PC・スマホとつなぐ</a></li>
+    <li><a href="#firmware"><span>15</span>ファームウェアの書き込み</a></li>
+    <li><a href="#v21"><span>16</span>v2.1 基板とファームの対応</a></li>
+    <li><a href="#trouble"><span>17</span>困ったときは</a></li>
+    <li><a href="#specs"><span>18</span>仕様・ピン割り当て・用語</a></li>
+  </ol>
+  <div class="tools">
+    <button class="small" id="themeBtn" type="button" title="表示テーマを切り替え">テーマ: 自動</button>
+  </div>
+</nav>
+
+<main>
+<div class="toc-mobile">
+  <details>
+    <summary>目次</summary>
+    <ol id="tocMobile"></ol>
+    <div class="btns"><button class="small" id="themeBtn2" type="button">テーマ: 自動</button></div>
+  </details>
+</div>
+
+<!-- ============================================================ 01 -->
+<section class="sec" id="intro">
+<h2><span class="no">01</span>はじめに</h2>
+<p>この検出器は、宇宙から降ってくる放射線（地上ではほとんどがミューオン）がプラスチックシンチレータを通り抜けたときの、ごく弱い光を SiPM（シリコン光電子増倍素子）で受けて数えます。マイコン（Arduino Nano ESP32）はパルスの大きさ、時刻、温度・湿度・気圧を 1 イベントごとに 1 行で記録し、USB・Bluetooth・microSD に出します。</p>
+
+<div class="grid3" style="margin-top:14px">
+  <div class="card feature"><h4><svg class="ic" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 4 L22 28" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="4" y="13" width="24" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="13.5" cy="16.5" r="2.6" fill="currentColor"/></svg>1 個ずつ数える</h4><p>通過するたびにパルスが出て、カウントが 1 増えます。計数率は「デッドタイム」を引いた正味の時間で出します。</p></div>
+  <div class="card feature"><h4><svg class="ic" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 26 C 8 26 9 6 13 6 C 17 6 17 22 21 24 C 24 25.5 27 26 29 26" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M3 6 H29" stroke="currentColor" stroke-dasharray="2 3" stroke-width="1.5"/></svg>パルスの高さを測る</h4><p>ピークホールド回路で波高をつかみ、12 bit（0〜4095）で記録します。落としたエネルギーの目安になります。</p></div>
+  <div class="card feature"><h4><svg class="ic" viewBox="0 0 32 32" aria-hidden="true"><path d="M12 4 a4 4 0 0 1 8 0 v14 a7 7 0 1 1 -8 0z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="24" r="3.4" fill="currentColor"/></svg>環境も一緒に記録</h4><p>基板上の BME280 で温度・湿度・気圧を測ります。気圧が上がると計数率が下がる「気圧効果」を調べられます。</p></div>
+  <div class="card feature"><h4><svg class="ic" viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="4" width="14" height="24" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M22 10 c3 2 3 10 0 12 M25 7 c5 4 5 14 0 18" fill="none" stroke="currentColor" stroke-width="2"/></svg>3 つの記録先</h4><p>USB シリアル、Bluetooth LE（Nordic UART）、microSD に同じ行を出します。ブラウザのダッシュボードでグラフも見られます。</p></div>
+  <div class="card feature"><h4><svg class="ic" viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="5" width="24" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="4" y="21" width="24" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 2 L21 30" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>複数台で同時計測</h4><p>3.5 mm のミニジャックで最大 4 台をつなぎ、「ほぼ同時に光ったか」を記録します。上下に重ねれば、望遠鏡のように方向を絞れます。</p></div>
+  <div class="card feature"><h4><svg class="ic" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 12 h5 l7 -6 v20 l-7 -6 h-5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M21 11 c2 2 2 8 0 10 M24 8 c4 4 4 12 0 16" fill="none" stroke="currentColor" stroke-width="2"/></svg>音・光・振動</h4><p>イベントごとに LED が光り、ブザーが鳴り、振動モーターが震えます。大きなパルスほど高い音・長い振動になります。</p></div>
+</div>
+
+<h3>このマニュアルの対象</h3>
+<div class="scroll"><table>
+<tr><th>対象</th><th>ファイル</th><th>状態</th></tr>
+<tr><td>回路・基板</td><td><code>cosmic-ray-detector.kicad_sch</code> ／ <code>.kicad_pcb</code>（v2.1）</td><td>2026-10-05 時点の回路図から作図</td></tr>
+<tr><td>ファームウェア</td><td><code>arduino/v2/COSMICRAY_DETECTOR_ESP32-S3-Nano-v2/…-v2.ino</code></td><td>コマンドと出力形式はこのファイルに合わせています</td></tr>
+<tr><td>ダッシュボード</td><td><code>arduino/v2/index.html</code>（CosmicRay Recorder v2）</td><td>Chrome / Edge で使用</td></tr>
+<tr><td>アナログ前段の詳しい解説</td><td><a href="circuit.html"><code>circuit.html</code></a></td><td>アンプのゲインと帯域、ピークホールドの取りこぼしなど</td></tr>
+</table></div>
+
+<div class="callout warn">
+<b>v2.1 基板と現行ファームウェアの食い違い</b>
+v2.1 基板では、しきい値電圧が DAC（MCP4728）から出るようになり、ブザーは D2、外部アナログ入力 3 は A3 に移りました。いまのファーム（v2）はこれらに対応していないため、<b>v2.1 基板では ANALOG モードで使ってください</b>（起動時はいつも ANALOG です）。詳しくは <a href="#v21">16 章</a>にまとめました。
+</div>
+
+<h3>安全のために</h3>
+<ul>
+  <li>基板上で SiPM 用の約 28〜30 V を作っています。電流はごく小さいものの、通電中はセンサ子基板と J2 のまわりに触れず、<b>センサ子基板の抜き差しは USB を抜いてから</b>行ってください。</li>
+  <li>SiPM はわずかな光でも反応します。バイアスをかけたまま明るい光に当てると大きな電流が流れ、測定にもなりません。<b>シンチレータとセンサを遮光してから</b>電源を入れてください。</li>
+  <li>静電気に弱い部品（SiPM、オペアンプ、マイコン）があります。触る前に金属に触れて放電してください。</li>
+  <li>この装置は自然の宇宙線を数えるためのものです。放射線量の測定器（線量計）としての校正はしていません。</li>
+</ul>
+</section>
+
+<!-- ============================================================ 02 -->
+<section class="sec" id="physics">
+<h2><span class="no">02</span>宇宙線を数えるしくみ</h2>
+<p>宇宙から来る一次宇宙線（主に陽子）は、大気の上のほうで窒素や酸素の原子核とぶつかり、たくさんの二次粒子をつくります。地上まで届くのは、そのうち<b>ミューオン</b>（電子の約 200 倍重い粒子）がほとんどです。海抜 0 m で、水平な面 1 cm² あたり<b>毎分およそ 1 個</b>が通り抜けています。真上から来るものが多く、斜めになるほど少なくなります（天頂角 θ に対しておよそ cos²θ）。</p>
+<p>ミューオンは光速近くで飛び、物質をほとんど素通りしますが、通り道の分子を少しだけ励起します。プラスチックシンチレータでは、1 cm 通るとおよそ 2 MeV のエネルギーを落とし、その一部が青い光（波長 425 nm 前後）になります。この光を SiPM が電気のパルスに変えます。</p>
+
+<div class="panel">
+  <div class="btns" role="group" aria-label="しくみのステップ">
+    <button class="primary" id="mechPlay" type="button">▶ 最初から再生</button>
+    <span class="seg" id="mechSeg">
+      <button type="button" data-p="0">① 通過</button><button type="button" data-p="1">② 発光</button><button type="button" data-p="2">③ SiPM</button><button type="button" data-p="3">④ パルス</button><button type="button" data-p="4">⑤ 増幅・保持</button><button type="button" data-p="5">⑥ 記録</button>
+    </span>
+  </div>
+  <canvas class="plot" id="mechCv" height="330" aria-label="ミューオンが検出されるまでのアニメーション"></canvas>
+  <div class="info" id="mechInfo" aria-live="polite"></div>
+</div>
+
+<h3>どのくらい数えられるか</h3>
+<p>シンチレータの大きさから、1 分あたりの数と、測定時間ごとの統計のばらつきを見積もれます。数えた個数を N とすると、ばらつきはおよそ √N なので、相対誤差は 1/√N です。100 個で 10 %、1 万個で 1 % になります。</p>
+<div class="panel" id="rateCalc">
+  <div class="ctls">
+    <div class="ctl"><label for="rcW">幅 × 奥行き <output id="rcWo"></output></label><input type="range" id="rcW" min="1" max="30" step="0.5" value="5"></div>
+    <div class="ctl"><label for="rcT">厚さ <output id="rcTo"></output></label><input type="range" id="rcT" min="1" max="50" step="1" value="10"></div>
+    <div class="ctl"><label for="rcM">測定時間 <output id="rcMo"></output></label><input type="range" id="rcM" min="0" max="100" step="1" value="40"></div>
+  </div>
+  <div class="readout" id="rcOut"></div>
+  <canvas class="plot" id="rcCv" height="170" aria-label="測定時間と相対誤差のグラフ"></canvas>
+  <p class="note-sim">海抜 0 m・水平に置いた場合の目安（約 1 個／cm²／分）です。正方形の面を想定しています。実際の計数率は、しきい値・ノイズ・検出効率・建物の屋根や床（遮へい）・標高・気圧で変わります。光子数はプラスチックシンチレータの代表値（約 1 万個／MeV）で、SiPM に届くのはそのごく一部です。</p>
+</div>
+</section>
+
+<!-- ============================================================ 03 -->
+<section class="sec" id="parts">
+<h2><span class="no">03</span>各部の名前</h2>
+<p>検出器は、<b>読み出し基板</b>（63 × 67 mm）と、SiPM を載せた<b>センサ子基板</b>（40 × 40 mm）の 2 枚でできています。読み出し基板の裏に Arduino Nano ESP32 と microSD スロットがあり、表にジャック・OLED・ブザー・LED・リセットボタンがあります。部品をクリックすると説明が出ます。</p>
+
+<div class="panel">
+  <div class="btns">
+    <span class="seg" id="sideSeg"><button type="button" data-s="F" class="on">表（F 面）</button><button type="button" data-s="B">裏（B 面）</button></span>
+    <span class="muted small">裏は、基板を左右に裏返した向きで描いています。</span>
+  </div>
+  <div class="chips" id="catChips">
+    <button type="button" data-c="all" class="on">すべて</button>
+    <button type="button" data-c="conn">コネクタ</button>
+    <button type="button" data-c="analog">アナログ</button>
+    <button type="button" data-c="digital">デジタル</button>
+    <button type="button" data-c="power">電源</button>
+    <button type="button" data-c="ui">表示・操作</button>
+    <button type="button" data-c="test">テストポイント</button>
+  </div>
+  <div class="boardwrap"><svg class="dia" id="boardSvg" viewBox="33 30 123 75" role="img" aria-label="基板の部品配置図"></svg></div>
+  <div class="info" id="boardInfo" aria-live="polite">部品をクリックすると、名前と役割がここに出ます。</div>
+  <p class="note-sim">配置は KiCad の基板データ（cosmic-ray-detector.kicad_pcb）から取った座標です。部品の形は外形の目安で、細かい抵抗・コンデンサは省いています。</p>
+</div>
+
+<h3>組み立てたときの重なり</h3>
+<p>センサ子基板は J1 で読み出し基板の J2 に差し、M2 のスペーサで固定します。SiPM の受光面にシンチレータを密着させ、全体を光が入らないように覆います。</p>
+<div class="panel">
+  <div class="btns"><button class="primary" id="assyBtn" type="button">分解して見る</button><span class="muted small">層をクリックすると説明が出ます。</span></div>
+  <svg class="dia" id="assySvg" viewBox="0 0 760 470" role="img" aria-label="検出器の組み立て図"></svg>
+  <div class="info" id="assyInfo" aria-live="polite">シンチレータ → センサ子基板 → 読み出し基板 → Nano ESP32 の順に重なっています。</div>
+  <p class="note-sim">寸法は模式的です（シンチレータの大きさは使うものによります）。ケースの 3D データは <code>cad/</code> にあります。</p>
+</div>
+<figure>
+  <img src="cad/cosmic-ray-detector-v2.png" alt="v2 の CAD モデル。読み出し基板の上にセンサ子基板とシンチレータ（青）が重なり、側面に OLED が立っている" style="width:100%;max-width:720px;display:block;border:1px solid var(--border);border-radius:8px;background:#fff" loading="lazy" onerror="this.closest('figure').style.display='none'">
+  <figcaption>参考：v2 の CAD モデル（<code>cad/cosmic-ray-detector-v2.png</code>）。表（F 面）側にセンサ子基板とシンチレータ（青）が重なり、OLED は横に立てて付けます。v2.1 とは部品が一部違います。</figcaption>
+</figure>
+
+<h3>コネクタ一覧</h3>
+<div class="scroll"><table>
+<tr><th>記号</th><th>名前</th><th>中身</th></tr>
+<tr><td><code>U3</code> USB-C</td><td>電源・通信</td><td>Nano ESP32 の USB-C。5 V 給電と USB シリアル（9600 bps）を兼ねます。VIN ピンは使っていないので、<b>電源は USB から</b>入れてください。</td></tr>
+<tr><td><code>J2</code> ⇄ <code>J1</code></td><td>センサ接続（6 ピン）</td><td>1–2：SiPM バイアス（HV、約 28〜30 V）／ 3–4：GND ／ 5–6：SiPM 信号（R12 49.9 Ω の電圧）</td></tr>
+<tr><td><code>J3</code></td><td>OUT（同時計測の出力）</td><td>COIN_OUT（3.3 V のデジタルパルス、1 kΩ 経由）と ANA_EXT（自分のピークホールド電圧を U7 でバッファ、1 kΩ 経由）</td></tr>
+<tr><td><code>J5</code>・<code>J6</code>・<code>J7</code></td><td>IN1・IN2・IN3（外部検出器）</td><td>デジタル入力（シュミットトリガ経由で D6・D5・D4）とアナログ入力（保護つきで A1・A2・A3）</td></tr>
+<tr><td><code>J8</code></td><td>microSD</td><td>SPI 接続。FAT32 のカードを入れると <code>/LOG0001.TXT</code> から順にログを書きます。</td></tr>
+<tr><td><code>OLED1</code></td><td>OLED ヘッダ（4 ピン）</td><td>1：SDA ／ 2：SCL ／ 3：3.3 V ／ 4：GND。SSD1306（128 × 64、I²C 0x3C）を差します。</td></tr>
+<tr><td><code>J11</code></td><td>振動モーター</td><td>JST XH 2 ピン（1 = ＋、2 = −）。1027 型などのコイン形モーター用。</td></tr>
+<tr><td><code>J9</code> ／ <code>J10</code></td><td>ファスト出力（子基板）</td><td>SiPM のファスト出力をそのまま U.FL（J9）か同軸ケーブルの直付けパッド（J10）に出します。オシロスコープで速い波形を見るとき用。</td></tr>
+<tr><td><code>TP1</code>〜<code>TP4</code>、<code>GND1</code></td><td>テストポイント</td><td>TP1：AMP_IN（アンプ入力）／ TP2：Amplifier（アンプ出力）／ TP3：ANA_OUT（ピークホールド）／ TP4：R10 の電圧（裏）／ GND1：グラウンド</td></tr>
+</table></div>
+</section>
+
+<!-- ============================================================ 04 -->
+<section class="sec" id="signal">
+<h2><span class="no">04</span>信号の流れ</h2>
+<p>SiPM が光を受けると電流のパルスが流れ、子基板の R12（49.9 Ω）で電圧になります。ミューオン 1 個（MIP）で数 mV です。読み出し基板のアンプ U2A で ×5〜×105 に増幅したあと、信号は 2 つに分かれます。<b>ピークホールド</b>（U2B）はパルスの一番高いところを保持してマイコンの ADC に読ませ、<b>コンパレータ</b>（U5）は「しきい値を超えた瞬間」をマイコンの割り込みに知らせます。読み終わったら、マイコンが Q1 でピークホールドを空にします。</p>
+
+<svg class="dia" id="sigSvg" viewBox="0 0 980 330" role="img" aria-label="信号の流れのブロック図">
+  <path class="wire" id="sw0" d="M130,160 L175,160"/>
+  <path class="wire" id="sw1" d="M300,160 L345,160"/>
+  <path class="wire" id="sw2" d="M475,160 L505,160 L505,70 L535,70"/>
+  <path class="wire" id="sw3" d="M475,160 L505,160 L505,250 L535,250"/>
+  <path class="wire" id="sw4" d="M680,70 L840,70"/>
+  <path class="wire" id="sw5" d="M680,250 L840,250"/>
+  <path class="wire" id="sw6" d="M690,70 L690,150 L715,150"/>
+  <path class="wire" id="sw7" d="M840,200 L625,200 L625,110" style="stroke-dasharray:6 4"/>
+  <path class="wire" id="sw8" d="M70,200 L70,250"/>
+  <path class="wire" id="sw9" d="M840,282 L760,282 M700,300 L607,300 L607,290 M700,312 L237,312 L237,200" style="stroke-dasharray:3 4"/>
+  <text class="tagtxt" x="322" y="150" text-anchor="middle">TP1</text>
+  <text class="tagtxt" x="490" y="150" text-anchor="middle">TP2</text>
+  <text class="tagtxt" x="760" y="62" text-anchor="middle">ANA_OUT（TP3）→ A0</text>
+  <text class="tagtxt" x="760" y="242" text-anchor="middle">Trigger → D0</text>
+  <text class="tagtxt" x="735" y="215" text-anchor="middle">TriggerReset ← D8</text>
+  <text class="dimtxt" x="152" y="150" text-anchor="middle">J1→J2</text>
+  <g class="blk" data-k="sipm"><rect x="10" y="120" width="120" height="80" rx="8"/><text x="70" y="153">SiPM＋シンチ</text><text class="sub" x="70" y="172">子基板・R12 49.9 Ω</text></g>
+  <g class="blk" data-k="prot"><rect x="175" y="120" width="125" height="80" rx="8"/><text x="237" y="148">入力保護</text><text class="sub" x="237" y="166">R4 1 kΩ・D3 クランプ</text><text class="sub" x="237" y="182">オフセット ← DAC ch C</text></g>
+  <g class="blk" data-k="amp"><rect x="345" y="120" width="130" height="80" rx="8"/><text x="410" y="153">U2A アンプ</text><text class="sub" x="410" y="172">×5〜×105（R10）</text></g>
+  <g class="blk" data-k="hold"><rect x="535" y="30" width="145" height="80" rx="8"/><text x="607" y="63">U2B ピークホールド</text><text class="sub" x="607" y="82">C6 4.7 nF・Q1 で放電</text></g>
+  <g class="blk" data-k="comp"><rect x="535" y="210" width="145" height="80" rx="8"/><text x="607" y="243">U5 コンパレータ</text><text class="sub" x="607" y="262">VTH ← DAC ch A</text></g>
+  <g class="blk" data-k="buf"><rect x="715" y="122" width="100" height="56" rx="8"/><text x="765" y="147">U7 → J3</text><text class="sub" x="765" y="164">ANA_EXT 出力</text></g>
+  <g class="blk" data-k="mcu"><rect x="840" y="30" width="130" height="270" rx="8"/><text x="905" y="150">Nano ESP32</text><text class="sub" x="905" y="168">ESP32-S3</text><text class="sub" x="905" y="76">A0（ADC）</text><text class="sub" x="905" y="208">D8（出力）</text><text class="sub" x="905" y="256">D0（割り込み）</text></g>
+  <g class="blk" data-k="fast"><rect x="10" y="250" width="120" height="56" rx="8"/><text x="70" y="275">J9 U.FL</text><text class="sub" x="70" y="292">ファスト出力</text></g>
+  <g class="blk" data-k="dac"><rect x="700" y="272" width="60" height="48" rx="8"/><text x="730" y="292">U6</text><text class="sub" x="730" y="308">DAC</text></g>
+  <g id="sigDots"></g>
+</svg>
+<div class="info" id="sigInfo" aria-live="polite">ブロックをクリックすると説明が出ます。</div>
+
+<h3>1 イベントの波形を動かしてみる</h3>
+<p>ミューオンが落としたエネルギー（MIP の何倍か）、アンプのゲイン（R10）、コンパレータのしきい値 VTH を変えると、各テストポイントの波形と ADC の読みがどう変わるかが分かります。</p>
+<div class="panel">
+  <div class="ctls">
+    <div class="ctl"><label for="sgE">イベントの大きさ <output id="sgEo"></output></label><input type="range" id="sgE" min="0" max="1000" value="500"><div class="btns" style="margin:2px 0"><button class="small" type="button" data-e="1">MIP</button><button class="small" type="button" data-e="3">MIP × 3</button><button class="small" type="button" data-e="0.3">ノイズ程度</button></div></div>
+    <div class="ctl"><label for="sgR">R10（ゲイン）<output id="sgRo"></output></label><input type="range" id="sgR" min="0" max="10000" step="50" value="2500"></div>
+    <div class="ctl"><label for="sgV">VTH（コンパレータ）<output id="sgVo"></output></label><input type="range" id="sgV" min="10" max="1500" step="5" value="120"></div>
+  </div>
+  <div class="readout" id="sgRead"></div>
+  <div class="btns"><button class="primary" id="sgPlay" type="button">▶ 波形を流す</button><span class="muted small">上はナノ秒、下はマイクロ秒の時間軸です。</span></div>
+  <canvas class="plot" id="nsCv" height="250" aria-label="ナノ秒スケールの波形"></canvas>
+  <div class="legend">
+    <span><i style="background:var(--c-sig)"></i>TP1 × ゲイン（AMP_IN を拡大）</span>
+    <span><i style="background:var(--c-amp)"></i>TP2 Amplifier</span>
+    <span><i style="background:var(--c-hold)"></i>TP3 ANA_OUT（ピークホールド）</span>
+    <span><i class="dash" style="color:var(--c-reset)"></i>VTH</span>
+    <span><i style="background:var(--c-trig)"></i>D0 Trigger</span>
+  </div>
+  <canvas class="plot" id="usCv" height="270" aria-label="マイクロ秒スケールのマイコンの処理"></canvas>
+  <div class="legend">
+    <span><i style="background:var(--c-hold)"></i>ANA_OUT</span>
+    <span><i style="background:var(--c-trig)"></i>D0 Trigger</span>
+    <span><i style="background:var(--c-coin)"></i>D7 COIN_OUT</span>
+    <span><i style="background:var(--c-reset)"></i>D8 TriggerReset</span>
+    <span><i class="dot" style="background:var(--c-sig)"></i>読み取りの瞬間</span>
+  </div>
+  <p class="note-sim">波形は <a href="circuit.html">circuit.html</a> と同じモデル（60035＋プラスチックの実測：MIP で R12 に約 5.2 mV）で計算した目安です。ADC は ESP32-S3 の 12 dB 減衰で約 3.1 V がフルスケールとして近似しています。下のグラフの時刻はファームの待ち時間（<code>COIN_SYNC_DELAY_US</code> = 50 µs、<code>ADC_SAMPLE_DELAY_US</code> = 5 µs、<code>TRIG_RESET_PULSE_US</code> = 20 µs）から描いた目安です。</p>
+</div>
+<div class="callout">
+<b>ピークホールドの値は少しずつ下がる</b>
+ホールドした電圧は C6 × (R7 ∥ R24) ≈ 427 µs の時定数でゆっくり下がります。ファームはトリガーから約 55〜60 µs 後に A0 を読むので、読んだ値はピークより 1 割強小さくなります。毎回ほぼ同じ時刻に読むので、比べるぶんには問題ありません。
+</div>
+</section>
+
+<!-- ============================================================ 05 -->
+<section class="sec" id="power">
+<h2><span class="no">05</span>電源と SiPM のバイアス</h2>
+<p>電源は Nano ESP32 の USB-C から入る 5 V だけです。そこから 3 系統をつくります。</p>
+<svg class="dia" id="pwrSvg" viewBox="0 0 900 300" role="img" aria-label="電源の系統図">
+  <path class="wire" d="M120,150 L170,150"/>
+  <path class="wire" d="M170,150 L170,50 L230,50"/>
+  <path class="wire" d="M170,150 L230,150"/>
+  <path class="wire" d="M170,150 L170,250 L230,250"/>
+  <path class="wire" d="M370,50 L430,50"/>
+  <path class="wire" d="M370,150 L430,150"/>
+  <path class="wire" d="M370,250 L430,250"/>
+  <path class="wire" d="M610,250 L660,250"/>
+  <path class="wire" d="M790,250 L820,250"/>
+  <path class="wire" d="M700,150 L700,225" style="stroke-dasharray:3 4"/>
+  <g class="blk"><rect x="10" y="115" width="110" height="70" rx="8"/><text x="65" y="145">USB-C</text><text class="sub" x="65" y="163">5 V（VUSB）</text></g>
+  <g class="blk"><rect x="230" y="20" width="140" height="60" rx="8"/><text x="300" y="46">Nano の 3.3 V</text><text class="sub" x="300" y="64">マイコン内蔵レギュレータ</text></g>
+  <g class="blk"><rect x="230" y="120" width="140" height="60" rx="8"/><text x="300" y="146">L3 フェライト</text><text class="sub" x="300" y="164">5 V → 5VA（アナログ用）</text></g>
+  <g class="blk"><rect x="230" y="220" width="140" height="60" rx="8"/><text x="300" y="246">U1 LT3461A</text><text class="sub" x="300" y="264">昇圧 5 V → HV</text></g>
+  <g class="blk"><rect x="430" y="20" width="440" height="60" rx="8"/><text x="650" y="46">DAC・BME280・OLED・microSD・U5 出力段・U8〜U10</text><text class="sub" x="650" y="64">I²C は 4.7 kΩ でプルアップ</text></g>
+  <g class="blk"><rect x="430" y="120" width="440" height="60" rx="8"/><text x="650" y="146">U2 LT1807（アンプ・ピークホールド）・U5 入力段・D3</text><text class="sub" x="650" y="164">デジタルのノイズを分けるため、5 V から L3＋C23/C24 で分離</text></g>
+  <g class="blk"><rect x="430" y="220" width="180" height="60" rx="8"/><text x="520" y="246">L2＋C18 フィルタ</text><text class="sub" x="520" y="264">HV のリップル除去</text></g>
+  <g class="blk"><rect x="660" y="220" width="130" height="60" rx="8"/><text x="725" y="246">J2 → 子基板</text><text class="sub" x="725" y="264">R13・C11・R11・C8〜C10</text></g>
+  <g class="blk"><rect x="820" y="220" width="70" height="60" rx="8"/><text x="855" y="246">SiPM</text><text class="sub" x="855" y="264">カソード</text></g>
+  <text class="dimtxt" x="706" y="200">DAC ch B → R37 → FB（HV の微調整）</text>
+  <text class="dimtxt" x="125" y="140">5 V</text>
+  <text class="dimtxt" x="395" y="240">約 28〜30 V</text>
+</svg>
+<p class="small muted">ほかに、5 V から直接：U7（ANA_EXT バッファ）と、R49 18 Ω 経由で振動モーター（J11）。</p>
+
+<h3>SiPM のバイアス電圧（HV）</h3>
+<p>SiPM は、降伏電圧 V<sub>br</sub>（60035 で 24.2〜24.7 V）より少し高い電圧をかけて使います。超えたぶんを<b>過電圧</b>と呼び、これが大きいほど 1 個の光子で出るパルスが大きく、光を捉える確率（PDE）も上がりますが、暗いときのノイズ（ダークカウント）も増えます。</p>
+<p>U1（LT3461A）は、FB ピンが 1.255 V になるように出力を調整します。R2（221 kΩ）と R1（10 kΩ）で分圧しているので、それだけなら約 29.0 V です。v2.1 では DAC ch B から R37（330 kΩ）を通して FB に電流を足し引きでき、HV を約 27.6〜29.8 V の範囲で変えられます。</p>
+<div class="formula">HV = 1.255 + R2 × ( 1.255 / R1 + (1.255 − V_DAC) / R37 )
+   = 1.255 + 221k × ( 1.255 / 10k + (1.255 − V_DAC) / 330k )
+   → V_DAC = 0 V で約 29.8 V、1.255 V で約 29.0 V、3.3 V で約 27.6 V（−0.67 V/V）</div>
+<div class="panel">
+  <div class="ctls">
+    <div class="ctl"><label for="hvD">DAC ch B の電圧 <output id="hvDo"></output></label><input type="range" id="hvD" min="0" max="3.3" step="0.01" value="1.26"></div>
+    <div class="ctl"><label for="hvT">センサの温度 <output id="hvTo"></output></label><input type="range" id="hvT" min="-5" max="40" step="0.5" value="21"></div>
+    <div class="ctl"><label for="hvB"><span>V<sub>br</sub>（21 °C、個体差）</span> <output id="hvBo"></output></label><input type="range" id="hvB" min="24.2" max="24.7" step="0.05" value="24.45"></div>
+  </div>
+  <div class="readout" id="hvRead"></div>
+  <canvas class="plot" id="hvCv" height="150" aria-label="バイアス電圧と降伏電圧の関係"></canvas>
+  <p class="note-sim">抵抗の誤差や LT3461A の FB 電圧のばらつき（±1 % 程度）で、実際の HV は数百 mV ずれます。V<sub>br</sub> は温度が 1 °C 上がると約 21.5 mV 上がる（onsemi C シリーズの代表値）ので、HV が一定でも夏と冬で過電圧が変わり、波高や計数率がずれます。温度を一緒に記録しているのはそのためです。推奨範囲（V<sub>br</sub> + 1〜5 V）はデータシートの値です。いまのファームは DAC に書き込まないので、16 章も見てください。</p>
+</div>
+</section>
+
+<!-- ============================================================ 06 -->
+<section class="sec" id="quickstart">
+<h2><span class="no">06</span>はじめての測定</h2>
+<p>ファームウェアがすでに書き込まれている前提の手順です（書き込みは <a href="#firmware">15 章</a>）。チェックはこのブラウザに残ります。</p>
+<ul class="check" id="qsList">
+  <li><input type="checkbox" id="qs1"><label class="t" for="qs1"><b>センサ子基板を取り付ける。</b>USB を抜いた状態で、子基板の J1 を読み出し基板の J2 に差し、スペーサで固定します。</label></li>
+  <li><input type="checkbox" id="qs2"><label class="t" for="qs2"><b>シンチレータを SiPM に密着させ、遮光する。</b>反射材（テフロンテープやアルミ蒸着シート）で包み、さらに黒いテープや黒い袋・ケースで光をふさぎます。すき間があると、蛍光灯の光でカウントが跳ね上がります。</label></li>
+  <li><input type="checkbox" id="qs3"><label class="t" for="qs3"><b>microSD を入れる（任意）。</b>FAT32 でフォーマットしたカードを J8 に入れます。入れなくても USB と BLE には出ます。</label></li>
+  <li><input type="checkbox" id="qs4"><label class="t" for="qs4"><b>USB-C で PC かモバイルバッテリーにつなぐ。</b>起動すると約 1 秒かけてしきい値を自動で決め、OLED に起動画面が 2 秒出てから計測が始まります。<b>起動中は遮光した状態のまま、動かさないでください</b>（ここでノイズを測っています）。</label></li>
+  <li><input type="checkbox" id="qs5"><label class="t" for="qs5"><b>OLED と LED を見る。</b>数秒〜数十秒に 1 回、LED が光ってブザーが鳴れば動いています。OLED の Rate が計数率（回/秒）です。</label></li>
+  <li><input type="checkbox" id="qs6"><label class="t" for="qs6"><b>記録を見る。</b>PC なら Chrome / Edge で <code>arduino/v2/index.html</code> を開いて「Connect USB」。スマホなら BLE で <code>CosmicRay</code> に接続します（<a href="#connect">14 章</a>）。</label></li>
+  <li><input type="checkbox" id="qs7"><label class="t" for="qs7"><b>しばらく置いておく。</b>1 時間で数百〜数千イベントたまり、計数率の誤差が数 % になります。止めるときは USB を抜くだけで、microSD のログは 1 行ごとに保存済みです。</label></li>
+</ul>
+<div class="btns"><button class="small" id="qsReset" type="button">チェックを外す</button></div>
+
+<h3>OLED の見かた</h3>
+<div class="grid2">
+  <div class="device" style="max-width:340px"><div class="oled"><canvas id="oledDemo" width="128" height="64" aria-label="OLED の表示例"></canvas></div></div>
+  <div>
+    <ol class="small" style="margin-top:0">
+      <li><b>Accel Kitchen v2</b>：タイトル</li>
+      <li><b>Cnt</b>：数えたイベント数　<b>T</b>：経過時間（時:分:秒）</li>
+      <li><b>Rate</b>：計数率［回/秒］± 統計誤差（√Cnt ÷ 正味時間）</li>
+      <li><b>Thr</b>：ソフトのしきい値（0〜4095）　<b>Duty</b>：コンパレータしきい値の設定値</li>
+      <li><b>T / %</b>：温度［°C］と湿度［%］</li>
+      <li><b>hPa</b>：気圧</li>
+    </ol>
+    <p class="small muted">2 秒ごとに書き換わります。書き換えにかかった時間はデッドタイムに足されるので、Rate はずれません。<code>SET_OLED:OFF</code> で消せます。</p>
+  </div>
+</div>
+</section>
+
+<!-- ============================================================ 07 -->
+<section class="sec" id="sim">
+<h2><span class="no">07</span>仮想デバイスで試す</h2>
+<p>ブラウザの中で動く、検出器のまねをするシミュレータです。電源を入れると起動メッセージが流れ、ランダムにイベントが起きます。下の入力欄に<a href="#commands">コマンド</a>を打つと、ファームと同じ形式で返事をします。実機につなぐ前の練習に使ってください。</p>
+<div class="sim">
+  <div>
+    <div class="device">
+      <div class="oled"><canvas id="simOled" width="128" height="64" aria-label="仮想デバイスの OLED"></canvas></div>
+      <div class="row"><span>LED <span class="led" id="simLed"></span></span><span>ブザー <span class="bz" id="simBz">♪</span></span><span>振動 <span class="vib" id="simVib"></span></span></div>
+      <div class="row"><button type="button" id="simPower">電源を入れる</button><button type="button" id="simReset" disabled>RESET ボタン</button></div>
+    </div>
+    <div class="ctl" style="margin-top:12px"><label for="simRate">宇宙線の来る頻度 <output id="simRateO"></output></label><input type="range" id="simRate" min="0" max="100" value="45"></div>
+    <div class="ctl"><label for="simSpeed">時間の速さ <output id="simSpeedO"></output></label><input type="range" id="simSpeed" min="0" max="3" step="1" value="0"></div>
+    <div class="ctl"><label for="simBoard">基板</label><select id="simBoard" style="width:100%"><option value="v21" selected>v2.1（この基板）＋ 現行ファーム</option><option value="v2">v2（ファームが想定している配線）</option></select></div>
+    <label class="small" style="display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" id="simSound"> ブザーの音を鳴らす（音量小）</label>
+    <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="simBle"> BLE 接続中として扱う</label>
+  </div>
+  <div class="console">
+    <div class="out" id="simOut" role="log" aria-live="polite" aria-label="シリアル出力"></div>
+    <form class="in" id="simForm" autocomplete="off"><input type="text" id="simIn" placeholder="コマンドを入力（例：GET_THRESH）" aria-label="コマンド" spellcheck="false"><button type="submit">送信</button></form>
+  </div>
+</div>
+<div class="quick" id="simQuick" aria-label="よく使うコマンド">
+  <button type="button">GET_THRESH</button><button type="button">AUTO_THRESH</button><button type="button">GET_MODE</button><button type="button">SET_MODE:DUAL</button><button type="button">SET_MODE:ANALOG</button><button type="button">AUTO_PWM</button><button type="button">GET_BEEP</button><button type="button">BEEP_TEST</button><button type="button">VIB_TEST</button><button type="button">SET_SCOPE:ON</button><button type="button">SET_SCOPE:OFF</button><button type="button">GET_BTADDR</button><button type="button">RESET</button>
+</div>
+<p class="note-sim">「v2.1」を選ぶと、いまのファームを v2.1 基板で動かしたときの状態（ブザーが鳴らない、DIGITAL / DUAL で数えない、Ana3 が意味のない値）をまねます。実機の動きを再現するためのものですが、数値（ノイズの大きさ、デッドタイム、波高の分布）は説明用に作ったものです。<span class="mono">→</span> は送ったコマンド、灰色の斜体はシミュレータの注記で、実機は出しません。</p>
+</section>
+
+<!-- ============================================================ 08 -->
+<section class="sec" id="modes">
+<h2><span class="no">08</span>トリガーモード</h2>
+<p>「いつ 1 イベントと数えるか」を決める方法が 3 つあります。<code>SET_MODE:&lt;名前&gt;</code> で切り替えます。</p>
+<div class="scroll"><table>
+<tr><th>モード</th><th>きっかけ</th><th>しきい値</th><th>特徴</th></tr>
+<tr><td><b>ANALOG</b><br><span class="tag ok">起動時はこれ</span></td><td>マイコンが A0（ピークホールド出力）を繰り返し読み、しきい値以上になったら</td><td>ソフトのしきい値 <code>SIGNAL_THRESHOLD</code>（0〜4095）</td><td>コンパレータを使いません。ピークホールドが値を数百 µs 保つので、読み逃しは少なめです。v2.1 基板と現行ファームの組み合わせで使えるのはこのモードです。</td></tr>
+<tr><td><b>DIGITAL</b></td><td>コンパレータ出力（D0）の立ち上がりで割り込み</td><td>コンパレータのしきい値 VTH</td><td>VTH を超えたものはすべて数えます。反応が速く、同時計測のタイミングがそろいます。VTH が低すぎるとノイズも数えます。</td></tr>
+<tr><td><b>DUAL</b></td><td>D0 の割り込みのあと、A0 を読み直す</td><td>VTH と <code>SIGNAL_THRESHOLD</code> の両方</td><td>A0 がソフトのしきい値に届かなければ捨てます（捨てるのにかかった時間はデッドタイムに入ります）。誤トリガーを減らせます。</td></tr>
+</table></div>
+<div class="callout"><b>モードは起動するたびに ANALOG に戻ります</b>
+<code>SET_MODE</code> の値は保存されますが、起動時には読み込まず、いつも ANALOG で始まります。DIGITAL / DUAL を使うときは、起動後に毎回切り替えてください。</div>
+
+<h3>3 つのモードの違いを見る</h3>
+<p>パルスの高さが違うイベントが右から流れてきます。本物の信号（ミューオン）と、小さなノイズが混ざっています。しきい値とモードを変えて、どれが数えられるかを見てください。</p>
+<div class="panel">
+  <div class="btns">
+    <span class="seg" id="modeSeg"><button type="button" data-m="ANALOG" class="on">ANALOG</button><button type="button" data-m="DIGITAL">DIGITAL</button><button type="button" data-m="DUAL">DUAL</button></span>
+    <button type="button" id="modePause">❚❚ 一時停止</button>
+    <button type="button" id="modeClear">集計をリセット</button>
+  </div>
+  <div class="ctls">
+    <div class="ctl"><label for="mdVth">VTH（コンパレータ） <output id="mdVtho"></output></label><input type="range" id="mdVth" min="2" max="90" value="18"></div>
+    <div class="ctl"><label for="mdThr">SIGNAL_THRESHOLD（ソフト） <output id="mdThro"></output></label><input type="range" id="mdThr" min="2" max="90" value="30"></div>
+  </div>
+  <canvas class="plot" id="modeCv" height="280" aria-label="トリガーモードのアニメーション"></canvas>
+  <div class="legend">
+    <span><i class="dot" style="background:var(--c-sig)"></i>本物の信号</span>
+    <span><i class="dot" style="background:var(--c-noise)"></i>ノイズ</span>
+    <span><i class="dash" style="color:var(--c-reset)"></i>VTH</span>
+    <span><i class="dash" style="color:var(--c-hold)"></i>SIGNAL_THRESHOLD</span>
+    <span>✓ 数えた　✕ 捨てた（DUAL）</span>
+  </div>
+  <div class="readout" id="modeRead"></div>
+  <p class="note-sim">説明のため、VTH（アンプ出力の電圧）と SIGNAL_THRESHOLD（A0 の ADC 値）を同じ縦軸に描いています。実機では単位も大きさも違うので、それぞれ別に決めます（<a href="#threshold">9 章</a>）。</p>
+</div>
+</section>
+
+<!-- ============================================================ 09 -->
+<section class="sec" id="threshold">
+<h2><span class="no">09</span>しきい値の決め方</h2>
+<p>しきい値は 2 種類あります。</p>
+<div class="grid2">
+  <div class="card"><h4>ソフトのしきい値 <code>SIGNAL_THRESHOLD</code></h4><p>A0（ピークホールド）の ADC 値（0〜4095）と比べます。ANALOG と DUAL で使います。<code>AUTO_THRESH</code> で自動、<code>SET_THRESH:&lt;n&gt;</code> で手動で決めます。</p></div>
+  <div class="card"><h4>コンパレータのしきい値 VTH</h4><p>アンプ出力と比べる電圧です。DIGITAL と DUAL で使います。ファーム v2 では D2 の PWM の Duty（0〜255）で決め、<code>AUTO_PWM</code> で自動、<code>SET_PWM:&lt;d&gt;</code> で手動です。v2.1 基板では VTH は DAC ch A から出ます（<a href="#v21">16 章</a>）。</p></div>
+</div>
+
+<h3>AUTO_THRESH：ノイズの上にマージンを足す</h3>
+<p>ピークホールドを一度空にしてから、A0 を 10 ms おきに 100 回（約 1 秒）読み、<b>いちばん大きかった値 ＋ マージン</b>をしきい値にします。マージンの初期値は 50 で、<code>SET_AUTO_MARGIN:&lt;n&gt;</code> か <code>AUTO_THRESH:&lt;n&gt;</code> で変えられ、保存されます。</p>
+<div class="callout warn"><b>しきい値は起動のたびに測り直される</b>
+起動時に必ず AUTO_THRESH と同じ校正をするので、<code>SET_THRESH</code> で決めた値は再起動で上書きされます（保存されて残るのはマージンです）。起動時に光が漏れていたり、たまたま大きなパルスが入ったりすると、しきい値が高くなりすぎます。そのときは遮光を確かめてから <code>AUTO_THRESH</code> をもう一度送ってください。</div>
+<div class="panel">
+  <div class="ctls">
+    <div class="ctl"><label for="atM">マージン <output id="atMo"></output></label><input type="range" id="atM" min="0" max="200" step="5" value="50"></div>
+    <div class="ctl"><label for="atN">ノイズの大きさ <output id="atNo"></output></label><input type="range" id="atN" min="2" max="40" value="10"></div>
+  </div>
+  <div class="btns"><button class="primary" type="button" id="atPlay">▶ AUTO_THRESH を実行</button></div>
+  <canvas class="plot" id="atCv" height="220" aria-label="AUTO_THRESH のアニメーション"></canvas>
+  <div class="readout" id="atRead"></div>
+</div>
+
+<h3>AUTO_PWM：ノイズの山を越えたところを探す</h3>
+<p>コンパレータのしきい値を 0 から 8 刻みで上げながら、それぞれ 120 ms のあいだにコンパレータが何回反応したか（エッジ数／秒）を数えます。しきい値がアンプ出力の基線（ノイズの中心）に近いと反応が激増し、そこを越えると急に減ります。この「ノイズの山」を越えて、目標（初期値 50 回/秒）以下に初めて下がった Duty に、さらに 2 刻み（16）を足して採用します。約 6.5 秒かかり、その間はデッドタイムとして扱われます。</p>
+<div class="panel">
+  <div class="ctls">
+    <div class="ctl"><label for="apT">目標（AUTO_PWM:&lt;n&gt;） <output id="apTo"></output></label><input type="range" id="apT" min="1" max="500" value="50"></div>
+    <div class="ctl"><label for="apB">基線の位置（Duty 換算） <output id="apBo"></output></label><input type="range" id="apB" min="10" max="120" value="40"></div>
+  </div>
+  <div class="btns"><button class="primary" type="button" id="apPlay">▶ AUTO_PWM を実行</button><label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="apV21"> v2.1 基板＋現行ファームの場合</label></div>
+  <canvas class="plot" id="apCv" height="250" aria-label="AUTO_PWM の掃引のアニメーション"></canvas>
+  <div class="readout" id="apRead"></div>
+  <p class="note-sim">山が 500 回/秒に届かないときは「no noise ridge」と出して初期値 96 を使い、最後まで目標を下回らないときは 255 を使います。基線の位置は、v2 の実測でノイズの山が Duty 40 付近にあったことに合わせた例です。</p>
+</div>
+
+<h3>手で詰めるときの目安</h3>
+<ul>
+  <li>ダッシュボードの ADC ヒストグラムを見ます。ミューオンは山（すそが右に長いランダウ分布）になります。しきい値は、左端のノイズの壁と、ミューオンの山のあいだに置きます。</li>
+  <li>しきい値を下げても計数率がほとんど変わらない範囲（プラトー）があれば、そこがいちばん安定です。</li>
+  <li>山が左に寄りすぎているときは R10 でゲインを上げます（<a href="#signal">4 章</a>）。上げすぎると大きなパルスが ADC の上限（4095）に張りつきます。</li>
+</ul>
+</section>
+
+<!-- ============================================================ 10 -->
+<section class="sec" id="feedback">
+<h2><span class="no">10</span>音・光・振動</h2>
+<p>イベントごとに、LED が 20 ms 光り、ブザーが鳴り、振動モーターが震えます。どれもマイコンの処理を止めない（ノンブロッキングの）方法で動かすので、計測のデッドタイムはほとんど増えません。</p>
+<p>ブザーの音の高さと振動の長さは、<b>パルスの高さ（ADC 値）の対数</b>で決まります。人の耳は音の高さを比（オクターブ＝2 倍）で感じるので、エネルギーが 2 倍になるたびに同じだけ音が上がるようにしています。</p>
+<div class="formula">x = ( ln ADC − ln THR ) / ( ln 4095 − ln THR )      … しきい値で 0、ADC 最大で 1
+音の高さ  f = f_min × ( f_max / f_min )^x            初期値 500〜4000 Hz、25 ms
+振動時間  t = t_min × ( t_max / t_min )^x            初期値 20〜120 ms</div>
+<div class="panel">
+  <div class="ctls">
+    <div class="ctl"><label for="fbA">パルスの高さ（ADC） <output id="fbAo"></output></label><input type="range" id="fbA" min="0" max="1000" value="400"></div>
+    <div class="ctl"><span class="lbl">ブザー（SET_BEEP）</span><div class="btns" style="margin:0"><input type="number" id="fbF1" value="500" min="50" max="20000" aria-label="最低周波数 Hz"> 〜 <input type="number" id="fbF2" value="4000" min="51" max="20000" aria-label="最高周波数 Hz"> Hz、<input type="number" id="fbMs" value="25" min="1" max="500" aria-label="鳴動時間 ms"> ms</div></div>
+    <div class="ctl"><span class="lbl">振動（SET_VIB_MS）</span><div class="btns" style="margin:0"><input type="number" id="fbV1" value="20" min="1" max="499" aria-label="最短 ms"> 〜 <input type="number" id="fbV2" value="120" min="2" max="500" aria-label="最長 ms"> ms</div></div>
+  </div>
+  <div class="btns"><button class="primary" type="button" id="fbPlay">♪ この高さで鳴らす</button><button type="button" id="fbRand">♪ ランダムに 12 発</button><button type="button" id="fbTest">♪ BEEP_TEST（低・中・高）</button><span class="muted small">音が出ます（音量小）。</span><span class="muted small" style="margin-left:auto;display:inline-flex;gap:6px;align-items:center">振動 <span class="vib" id="fbVib" aria-hidden="true"></span></span></div>
+  <div class="readout" id="fbRead"></div>
+  <canvas class="plot" id="fbCv" height="230" aria-label="ADC 値と音の高さ・振動時間の関係"></canvas>
+  <div class="legend"><span><i style="background:var(--c-amp)"></i>音の高さ（左軸、対数）</span><span><i style="background:var(--c-hold)"></i>振動時間（右軸）</span><span><i class="dash" style="color:var(--muted)"></i>しきい値（THR = 120 として計算）</span></div>
+</div>
+<ul>
+  <li><b>ブザー</b>：<code>SET_BEEP:&lt;最低Hz&gt;,&lt;最高Hz&gt;[,&lt;ms&gt;]</code>（最低 ≥ 50、最高 ≤ 20000、1〜500 ms）。<code>BEEP_TEST</code> で低・中・高を順に鳴らします。<code>SET_BUZZER:OFF</code> で消音。鳴動時間が 25 ms なら毎秒 40 回くらいまでは聞き分けられます。それ以上は音が詰まります。</li>
+  <li><b>振動</b>：<code>SET_VIB_MS:&lt;最短&gt;,&lt;最長&gt;</code>（1〜500 ms）。<code>VIB_TEST</code> で短・中・長を順に震わせます（このときだけ処理が止まり、その時間はデッドタイムに入ります）。<code>SET_VIB:OFF</code> で止めます。</li>
+  <li><b>振動モーターのつなぎ方</b>：J11 に 1027 型などのコイン形モーター（定格 3 V、80 mA 程度）を、＋を 1 番、−を 2 番にしてつなぎます。基板上の Q2（AO3400A）が駆動し、R49（18 Ω）で約 3.1〜3.7 V に下げ、D11 が逆起電力を逃がします。マイコンのピンに直接つながないでください。</li>
+</ul>
+<div class="callout warn"><b>v2.1 基板では、いまのファームだとブザーが鳴りません</b>ブザーは D2 につながっていますが、ファーム v2 は D1 に音を出します。<a href="#v21">16 章</a>を見てください。</div>
+</section>
+
+<!-- ============================================================ 11 -->
+<section class="sec" id="coincidence">
+<h2><span class="no">11</span>複数台で同時計測（コインシデンス）</h2>
+<p>2 台の検出器を上下に重ねると、ミューオンは光速近くで飛ぶので、両方をほぼ同時（ナノ秒の差）に通ります。一方、SiPM のノイズや環境放射線は 1 台だけで起きることがほとんどです。<b>「両方がほぼ同時に反応した」イベントだけを選ぶ</b>と、ミューオンをより確実に選べます。上下の間隔を広げると、真上に近い方向から来たものだけが両方を通るので、到来方向も絞れます（ミューオン望遠鏡）。</p>
+<div class="panel">
+  <div class="ctls">
+    <div class="ctl"><label for="telG">上下の間隔 <output id="telGo"></output></label><input type="range" id="telG" min="0" max="40" step="1" value="10"></div>
+    <div class="ctl"><label for="telW">検出器の幅 <output id="telWo"></output></label><input type="range" id="telW" min="3" max="30" step="1" value="10"></div>
+  </div>
+  <div class="btns"><button type="button" id="telPause">❚❚ 一時停止</button><button type="button" id="telClear">集計をリセット</button></div>
+  <canvas class="plot" id="telCv" height="330" aria-label="2 台を重ねたミューオン望遠鏡のアニメーション"></canvas>
+  <div class="readout" id="telRead"></div>
+  <p class="note-sim">断面で考えた 2 次元の簡単なモデルです（角度分布は cos²θ に水平面の分の cosθ をかけたもの）。期待値は同じモデルを数値積分した値です。</p>
+</div>
+
+<h3>つなぎ方</h3>
+<p>各基板には OUT（J3）が 1 つ、IN（J5・J6・J7）が 3 つあります。<b>相手の OUT を自分の IN につなぐ</b>と、自分がイベントを記録するときに「その瞬間に相手も反応していたか」が Dig1〜3 列に、相手のピークホールド電圧が Ana1〜3 列に入ります。ケーブルは 3.5 mm 4 極（TRRS）のオス–オスで、両端の同じ極どうしがつながっているもの（ストレート）を使います。</p>
+<div class="panel">
+  <div class="btns"><span class="seg" id="topoSeg"><button type="button" data-t="pair" class="on">2 台で相互に</button><button type="button" data-t="star">1 台に集める（最大 4 台）</button></span><button type="button" id="coinFire">▶ ミューオンを通す</button></div>
+  <svg class="dia" id="coinSvg" viewBox="0 0 860 300" role="img" aria-label="同時計測の配線図"></svg>
+  <div class="info" id="coinInfo" aria-live="polite"></div>
+</div>
+
+<h3>ジャックの中身</h3>
+<div class="pinjack">
+<figure>
+<svg class="dia" viewBox="0 0 420 224" role="img" aria-label="OUT ジャック J3 の回路">
+  <text x="10" y="18" style="font-weight:700">OUT（J3）</text>
+  <rect x="330" y="30" width="80" height="170" rx="10" fill="none" stroke="var(--axis)" stroke-width="1.5"/>
+  <text x="370" y="48" text-anchor="middle" class="dimtxt">J3</text>
+  <text x="340" y="64" class="mono" style="font-size:11px">3・6</text>
+  <text x="340" y="154" class="mono" style="font-size:11px">4</text>
+  <text x="340" y="188" class="mono" style="font-size:11px">1</text>
+  <text x="8" y="64" class="mono" style="font-size:11px;fill:var(--c-coin)">D7</text>
+  <path class="wire" d="M36,60 L120,60"/><rect x="120" y="52" width="40" height="16" rx="2" fill="var(--surface)" stroke="var(--text)"/><text x="140" y="46" text-anchor="middle" class="dimtxt">R15 1k</text>
+  <path class="wire" d="M160,60 L330,60"/><circle cx="250" cy="60" r="3" fill="var(--axis)"/>
+  <path class="wire" d="M250,60 L250,74"/><rect x="242" y="74" width="16" height="24" rx="2" fill="var(--surface)" stroke="var(--text)"/><path class="wire" d="M250,98 L250,106"/>
+  <text x="264" y="90" class="dimtxt">R16 100k</text><text x="238" y="120" class="dimtxt">GND</text>
+  <text x="36" y="82" class="dimtxt">COIN_OUT（3.3 V のパルス）</text>
+  <text x="2" y="146" class="mono" style="font-size:10px;fill:var(--c-hold)">ANA</text><text x="2" y="158" class="mono" style="font-size:10px;fill:var(--c-hold)">_OUT</text>
+  <path class="wire" d="M36,150 L90,150"/><polygon points="90,132 90,168 130,150" fill="var(--surface)" stroke="var(--text)"/><text x="96" y="154" class="mono" style="font-size:10px">U7</text>
+  <path class="wire" d="M130,150 L170,150"/><rect x="170" y="142" width="40" height="16" rx="2" fill="var(--surface)" stroke="var(--text)"/><text x="190" y="136" text-anchor="middle" class="dimtxt">R39 1k</text>
+  <path class="wire" d="M210,150 L330,150"/><text x="222" y="170" class="dimtxt">ANA_EXT（×1 のバッファ）</text>
+  <path class="wire" d="M300,184 L330,184"/><text x="262" y="188" class="dimtxt">GND</text>
+  <text x="10" y="216" class="dimtxt">2 番は未接続（旧版にあった 5 V はなくしました）</text>
+</svg>
+<figcaption>OUT：自分がイベントを処理しているあいだ 3.3 V のパルスを出し、ピークホールドの電圧もそのまま出します。</figcaption>
+</figure>
+<figure>
+<svg class="dia" viewBox="0 0 420 224" role="img" aria-label="IN ジャック J5〜J7 の回路">
+  <text x="10" y="18" style="font-weight:700">IN1〜IN3（J5・J6・J7）</text>
+  <rect x="10" y="30" width="80" height="170" rx="10" fill="none" stroke="var(--axis)" stroke-width="1.5"/>
+  <text x="50" y="48" text-anchor="middle" class="dimtxt">J5〜J7</text>
+  <text x="20" y="64" class="mono" style="font-size:11px">3・6</text>
+  <text x="20" y="154" class="mono" style="font-size:11px">4</text>
+  <text x="20" y="188" class="mono" style="font-size:11px">1</text>
+  <path class="wire" d="M90,60 L120,60"/><rect x="120" y="52" width="40" height="16" rx="2" fill="var(--surface)" stroke="var(--text)"/><text x="140" y="46" text-anchor="middle" class="dimtxt">R14 1k</text>
+  <path class="wire" d="M160,60 L252,60"/><circle cx="200" cy="60" r="3" fill="var(--axis)"/>
+  <path class="wire" d="M200,60 L200,74"/><rect x="192" y="74" width="16" height="24" rx="2" fill="var(--surface)" stroke="var(--text)"/><path class="wire" d="M200,98 L200,106"/>
+  <text x="212" y="90" class="dimtxt">100k</text><text x="188" y="120" class="dimtxt">GND</text>
+  <polygon points="252,44 252,76 287,60" fill="var(--surface)" stroke="var(--text)"/><text x="256" y="64" class="mono" style="font-size:9px">U8</text>
+  <text x="270" y="36" text-anchor="middle" class="dimtxt">シュミットトリガ</text>
+  <path class="wire" d="M287,60 L340,60"/><text x="344" y="64" class="mono" style="font-size:11px;fill:var(--c-trig)">D6/D5/D4</text>
+  <path class="wire" d="M90,150 L150,150"/><circle cx="120" cy="150" r="3" fill="var(--axis)"/><path class="wire" d="M120,150 L120,166"/><text x="126" y="176" class="dimtxt">ESD 保護</text>
+  <rect x="150" y="142" width="40" height="16" rx="2" fill="var(--surface)" stroke="var(--text)"/><text x="170" y="136" text-anchor="middle" class="dimtxt">R32 1k</text>
+  <path class="wire" d="M190,150 L340,150"/><circle cx="250" cy="150" r="3" fill="var(--axis)"/><path class="wire" d="M250,150 L250,166"/><text x="222" y="178" class="dimtxt">クランプ（0〜3.3 V）</text>
+  <text x="344" y="154" class="mono" style="font-size:11px;fill:var(--c-hold)">A1/A2/A3</text>
+  <path class="wire" d="M90,190 L120,190"/><text x="126" y="194" class="dimtxt">GND</text>
+  <text x="10" y="216" class="dimtxt">2 番は未接続</text>
+</svg>
+<figcaption>IN：デジタルは 1 kΩ とシュミットトリガで波形を整えてから D6・D5・D4 へ（100 kΩ でプルダウン、未接続なら 0）。アナログは ESD 保護・1 kΩ・クランプを通って A1・A2・A3 へ。</figcaption>
+</figure>
+</div>
+
+<h3>「同時」の判定のしかた</h3>
+<p>ファームは、自分がトリガーしたときに次の順で動きます（<code>SET_EXT:ON</code> のとき。初期値は ON）。</p>
+<ol class="steps">
+  <li>OUT の COIN_OUT を High にする（最短 100 µs。実際はそのイベントの処理が終わるまで High のまま）。</li>
+  <li>相手も同じように COIN_OUT を上げるのを <b>50 µs 待つ</b>。</li>
+  <li>IN1〜IN3 のデジタル値を読む。相手の COIN_OUT が High なら 1。これが Dig1〜Dig3 列になります。</li>
+  <li>自分の A0 を読み、続けて IN1〜IN3 のアナログ値（相手のピークホールド電圧）を読む。これが Ana1〜Ana3 列です。相手がすでにピークホールドを空にしていたら小さい値になります。</li>
+</ol>
+<p>つまり、相手のトリガーが自分より<b>ほぼ ±50 µs 以内</b>なら Dig = 1 になります。ナノ秒単位の厳密な同時判定ではなく、「同じミューオンかどうかを見分けるには十分短い窓」です。</p>
+<div class="panel">
+  <div class="ctls">
+    <div class="ctl"><label for="ctD">B のトリガー − A のトリガー <output id="ctDo"></output></label><input type="range" id="ctD" min="-200" max="200" step="1" value="12"></div>
+    <div class="ctl"><span class="lbl">COIN_OUT が High の長さ</span><span class="seg" id="ctW"><button type="button" data-w="100" class="on">100 µs</button><button type="button" data-w="250">250 µs</button><button type="button" data-w="1000">1 ms</button></span></div>
+  </div>
+  <canvas class="plot" id="coinCv" height="240" aria-label="2 台のタイミング図"></canvas>
+  <div class="readout" id="ctRead"></div>
+</div>
+
+<h3>偶然の同時（バックグラウンド）</h3>
+<p>関係のない 2 つのイベントが、たまたま窓の中に入ることもあります。その頻度は、それぞれの計数率 R<sub>1</sub>、R<sub>2</sub> と窓の幅 2τ から R<sub>1</sub> × R<sub>2</sub> × 2τ で見積もれます。</p>
+<div class="panel">
+  <div class="ctls">
+    <div class="ctl"><label for="accR1"><span>R<sub>1</sub>［回/秒］</span></label><input type="number" id="accR1" value="0.5" min="0" step="0.1"></div>
+    <div class="ctl"><label for="accR2"><span>R<sub>2</sub>［回/秒］</span></label><input type="number" id="accR2" value="0.5" min="0" step="0.1"></div>
+    <div class="ctl"><label for="accW">窓の幅 2τ［µs］</label><input type="number" id="accW" value="100" min="1" step="10"></div>
+  </div>
+  <div class="readout" id="accRead"></div>
+</div>
+</section>
+
+<!-- ============================================================ 12 -->
+<section class="sec" id="log">
+<h2><span class="no">12</span>ログの読み方</h2>
+<p>起動すると、最初にヘッダーが出ます。<code>###</code> で始まる行は情報、<code>MODE:</code> などは設定の状態です。そのあと、1 イベントごとに半角スペース区切りの 13 列の行が続きます。</p>
+<pre><code>##########################################################################################
+### Accel Kitchen
+### https://accel-kitchen.com/
+### info@accel-kitchen.com
+### SD log file: /LOG0003.TXT
+### Signal threshold: 135 (Duty 96)
+MODE:ANALOG
+SD:ON
+EXT:ON
+OLED:ON
+VIB:ON
+### Event Time[us] ADC[0-4095] Deadtime[us] Temp[C] Hum[%%] Press[hPa] Dig1 Dig2 Dig3 Ana1 Ana2 Ana3
+##########################################################################################
+1 2841733 912 27180 24.3 47.9 1013.2 0 0 0 0 0 0
+2 4103552 1406 56891 24.3 47.9 1013.2 0 0 0 0 0 0</code></pre>
+<p class="small muted">ヘッダーの <code>Hum[%%]</code> は、ファームがそのまま <code>%%</code> と出しています（中身は湿度 %）。</p>
+
+<h3>1 行を分解してみる</h3>
+<p>下の欄の行を書き換えると、各列の意味と、そこから計算した計数率が出ます。実機のログを貼り付けても使えます。</p>
+<div class="panel">
+  <input type="text" id="logIn" value="1480 3611205874 1406 52873442 24.6 51.2 1008.7 1 0 0 1288 3 0" style="width:100%;font-family:var(--mono)" aria-label="イベント行" spellcheck="false">
+  <div class="tokens" id="logTok"></div>
+  <div class="info" id="logInfo" aria-live="polite"></div>
+  <div class="readout" id="logRead"></div>
+</div>
+
+<div class="scroll"><table>
+<tr><th>列</th><th>名前</th><th>単位・範囲</th><th>説明</th></tr>
+<tr><td class="num">1</td><td>Event</td><td>1, 2, 3 …</td><td>起動（または <code>RESET</code>）からの通し番号</td></tr>
+<tr><td class="num">2</td><td>Time</td><td>µs</td><td>起動（または <code>RESET</code>）からの経過時間。64 bit なので桁あふれしません</td></tr>
+<tr><td class="num">3</td><td>ADC</td><td>0〜4095</td><td>自分のピークホールド電圧（A0）。パルスの高さ＝落としたエネルギーの目安</td></tr>
+<tr><td class="num">4</td><td>Deadtime</td><td>µs</td><td>それまでに測定できなかった時間の合計（イベント処理、OLED 書き換え、校正、オシロ表示など）</td></tr>
+<tr><td class="num">5〜7</td><td>Temp ／ Hum ／ Press</td><td>°C ／ % ／ hPa</td><td>BME280 の値（2 秒ごとに更新）。センサが見つからないと <code>nan</code></td></tr>
+<tr><td class="num">8〜10</td><td>Dig1〜Dig3</td><td>0 ／ 1</td><td>IN1〜IN3 の相手が同時に反応していたか（<a href="#coincidence">11 章</a>）。<code>SET_EXT:OFF</code> なら常に 0</td></tr>
+<tr><td class="num">11〜13</td><td>Ana1〜Ana3</td><td>0〜4095</td><td>IN1〜IN3 のアナログ値（相手のピークホールド電圧）</td></tr>
+</table></div>
+
+<h3>計数率の出しかた</h3>
+<div class="formula">正味の時間 [s] = ( Time − Deadtime ) / 1,000,000
+計数率 [回/s]  = Event / 正味の時間
+統計誤差      = √Event / 正味の時間</div>
+<p>途中の 2 行から、その区間の計数率も出せます：(Event₂ − Event₁) ÷ ((Time₂ − Time₁) − (Deadtime₂ − Deadtime₁)) × 10⁶。</p>
+<details class="tr"><summary>Python で読み込む例</summary><div>
+<pre><code>import pandas as pd
+
+cols = ["event", "time_us", "adc", "dead_us", "temp", "hum", "press",
+        "dig1", "dig2", "dig3", "ana1", "ana2", "ana3"]
+rows = []
+with open("LOG0003.TXT") as f:
+    for line in f:
+        t = line.split()
+        if len(t) == 13 and t[0].isdigit():      # イベント行だけ拾う
+            rows.append(t)
+df = pd.DataFrame(rows, columns=cols).apply(pd.to_numeric, errors="coerce")
+
+live_s = (df.time_us.iloc[-1] - df.dead_us.iloc[-1]) / 1e6
+print(f"rate = {len(df) / live_s:.3f} ± {len(df) ** 0.5 / live_s:.3f} /s")
+df.adc.hist(bins=128)                             # 波高分布
+coinc = df[df.dig1 == 1]                          # IN1 と同時だったイベント</code></pre>
+</div></details>
+
+<h3>microSD のファイル</h3>
+<ul>
+  <li>起動するたびに、まだ使われていない番号で <code>/LOG0001.TXT</code>〜<code>/LOG9999.TXT</code> を新しく作ります。</li>
+  <li>USB や BLE に出るのと同じ行（ヘッダー、イベント、コマンドの返事）が入ります。<code>Booting v2...</code> など起動直後の一部のメッセージと、オシロモードの波形（<code>WF,</code> 行）は入りません。</li>
+  <li>1 行ごとに書き込みを確定（flush）しているので、電源を抜いても直前の行まで残ります。</li>
+  <li>書き込みに失敗すると <code>SD: write failed</code> と出て記録を止めます。カードを確かめてから <code>SET_SD:ON</code> を送るか再起動すると、新しいファイルで再開します。</li>
+</ul>
+</section>
+
+<!-- ============================================================ 13 -->
+<section class="sec" id="commands">
+<h2><span class="no">13</span>コマンド一覧</h2>
+<p>USB シリアル（9600 bps）か BLE の RX に、文字列＋改行（LF か CR）を送ります。</p>
+<ul>
+  <li>大文字・小文字を区別します。1 行は <b>31 文字まで</b>で、それより長いぶんは捨てられます。</li>
+  <li>知らないコマンドには何も返しません。</li>
+  <li>返事は「いまの値」を表す行です（例：<code>SET_MODE:DUAL</code> に <code>MODE:DUAL</code>）。アプリを作るときは、送ったあとこの行が来てから画面を更新してください。</li>
+  <li>「保存」に印のある設定は ESP32 の不揮発メモリ（Preferences、名前空間 <code>cosmic</code>）に残り、電源を切っても消えません。</li>
+</ul>
+<div class="btns">
+  <input type="text" id="cmdFilter" placeholder="絞り込み（例：BEEP、保存、しきい値）" aria-label="コマンドの絞り込み" style="flex:1;min-width:200px">
+</div>
+<div class="chips" id="cmdCats"></div>
+<div class="scroll"><table class="cmdtbl" id="cmdTbl">
+<thead><tr><th>コマンド</th><th>返事</th><th>保存</th><th>説明</th><th></th></tr></thead>
+<tbody></tbody>
+</table></div>
+<p class="note-sim">「試す」を押すと <a href="#sim">7 章</a>の仮想デバイスに送ります（電源が入っていなければ先に入れます）。</p>
+</section>
+
+<!-- ============================================================ 14 -->
+<section class="sec" id="connect">
+<h2><span class="no">14</span>PC・スマホとつなぐ</h2>
+<div class="grid2">
+<div class="card">
+<h4>USB（PC）</h4>
+<ul class="small">
+  <li>Chrome か Edge で <code>arduino/v2/index.html</code>（CosmicRay Recorder v2）を開き、「Connect USB」を押してポートを選びます（Web Serial、9600 bps）。</li>
+  <li>ヒストグラム、計数率の推移、トリガーモード・しきい値・ブザー・振動・機能スイッチの操作、自動保存（.dat / .csv）、オシロ表示ができます。</li>
+  <li>Arduino IDE のシリアルモニタや TeraTerm でも読めます。改行コードを LF か CR にしてコマンドを送ってください。</li>
+</ul>
+</div>
+<div class="card">
+<h4>Bluetooth LE（スマホ・PC）</h4>
+<ul class="small">
+  <li>名前 <code>CosmicRay</code> で広告しています。同時に 1 台だけ接続できます。</li>
+  <li>スマホは汎用の BLE ターミナル（iOS：Bluefruit Connect、Android：Serial Bluetooth Terminal や nRF Connect）で UART として接続します。</li>
+  <li>ダッシュボードの「Connect Bluetooth」は Web Bluetooth を使うので、ページを <code>https://</code> か <code>http://localhost</code> で開く必要があります。<code>arduino/v2/</code> で <code>python -m http.server 8000</code> を実行し、<code>http://localhost:8000/index.html</code> を開くのが手軽です。</li>
+</ul>
+</div>
+</div>
+<div class="scroll"><table>
+<tr><th>BLE（Nordic UART Service）</th><th>UUID</th><th>向き</th></tr>
+<tr><td>Service</td><td class="mono">6E400001-B5A3-F393-E0A9-E50E24DCCA9E</td><td></td></tr>
+<tr><td>RX（コマンド送信）</td><td class="mono">6E400002-B5A3-F393-E0A9-E50E24DCCA9E</td><td>アプリ → 検出器（Write / Write without response）</td></tr>
+<tr><td>TX（ログ受信）</td><td class="mono">6E400003-B5A3-F393-E0A9-E50E24DCCA9E</td><td>検出器 → アプリ（Notify）</td></tr>
+</table></div>
+<ul>
+  <li>TX は 20 バイトずつに分けて、3 ms あけて送られます。受け取る側は改行が来るまでつなげてから 1 行として扱ってください。この待ち時間のぶん、BLE 接続中は 1 イベントのデッドタイムが数 ms 増えます。</li>
+  <li>名前は <code>SET_BLENAME:&lt;名前&gt;</code> で変えられ、保存して再起動します。ファームの上限は 24 文字ですが、コマンドが 31 文字までなので、送れるのは <b>19 文字まで</b>です。複数台を使うときは <code>CR-A</code>、<code>CR-B</code> のように付け分けると便利です。</li>
+  <li><code>GET_BTADDR</code> で基板ごとに違う Bluetooth アドレスが返ります。USB でつないだときに、どの基板かを見分けるのにも使えます。</li>
+</ul>
+
+<h3>オシロスコープモード</h3>
+<p><code>SET_SCOPE:ON</code> を送ると、<b>計数を止めて</b> A0 の波形を 12 µs 間隔で切り出して送ります（しきい値を超えた点の前 32 点・後 128 点、計 161 点）。ダッシュボードの「Oscilloscope」タブで見られます。止めるまでの時間はデッドタイムに入るので、計数率は狂いません。再起動すると必ず OFF に戻ります。</p>
+<pre><code>WF,&lt;番号&gt;,&lt;ON からの ms&gt;,U,&lt;トリガー前の点数 32&gt;,&lt;全点数 161&gt;,&lt;間隔 ns 12000&gt;,v0,v1,…,v160</code></pre>
+<p class="small muted">A0 はピークホールドの出力なので、アンプの生のパルスではなく「立ち上がって保持され、Q1 で放電される」形が見えます。生のパルスは TP2 か J9（ファスト出力）をオシロスコープで見てください。BLE だと 1 波形が何十回もの Notify に分かれるので、毎秒数回（<code>SET_SCOPE_RATE:&lt;1〜20&gt;</code>、初期値 3）にとどめてください。</p>
+
+<h3>ほかのツール</h3>
+<ul>
+  <li><code>arduino/plotter.html</code>：保存したデータの解析（ヒストグラム、時間変化）。</li>
+  <li><code>arduino/wave_plotter.html</code>：波形取得用ファーム（<code>COSMICRAY_WAVEFORM_ESP32-S3-Nano-v2</code>）と組み合わせる波形ビューア。</li>
+  <li>測定サーバーへの送信：ダッシュボードの「Server Upload」。手順は <code>arduino/MANUAL.html</code> の 10 章にあります。</li>
+</ul>
+</section>
+
+<!-- ============================================================ 15 -->
+<section class="sec" id="firmware">
+<h2><span class="no">15</span>ファームウェアの書き込み</h2>
+<ol class="steps">
+  <li><b>Arduino IDE 2.x</b> を入れます。</li>
+  <li>ボードマネージャで <b>esp32 by Espressif Systems（3.x）</b> を入れます。ファームは 3.x の機能（ADC の DMA 連続読み出し）を使うので、2.x ではコンパイルエラーになります。</li>
+  <li>ライブラリマネージャで <b>Adafruit SSD1306</b>、<b>Adafruit GFX Library</b>、<b>Adafruit BME280 Library</b>、<b>Adafruit Unified Sensor</b> を入れます。BLE と Preferences はボードパッケージに含まれています。</li>
+  <li>ツールメニューで次のように設定します。
+    <div class="scroll"><table>
+      <tr><th>項目</th><th>設定</th></tr>
+      <tr><td>ボード</td><td>Arduino Nano ESP32</td></tr>
+      <tr class="hl"><td>Pin Numbering</td><td><b>By GPIO number (legacy)</b>　← ファームのピン番号は GPIO 番号（D0 = 44 など）で書いてあります。既定の「By Arduino pin」のままだと、ピンが全部ずれて動きません。</td></tr>
+      <tr><td>USB CDC On Boot</td><td>Enabled</td></tr>
+      <tr><td>ポート</td><td>Nano ESP32 の COM ポート</td></tr>
+    </table></div>
+  </li>
+  <li><code>arduino/v2/COSMICRAY_DETECTOR_ESP32-S3-Nano-v2/COSMICRAY_DETECTOR_ESP32-S3-Nano-v2.ino</code> を開き、書き込みます。</li>
+  <li>シリアルモニタを 9600 bps で開き、<code>Booting v2...</code> から始まるメッセージが出れば成功です。</li>
+</ol>
+<div class="callout"><b>書き込めないとき</b>リセットボタン（RESET1）を素早く 2 回押すと、Nano ESP32 が書き込み待ちの状態になります。ポートを選び直してから書き込んでください。</div>
+<p>起動時に Preferences から読み込む設定（マージン、PWM Duty、ブザー・振動の設定、各機能の ON/OFF、BLE 名）は、ファームを書き換えても残ります。</p>
+</section>
+
+<!-- ============================================================ 16 -->
+<section class="sec" id="v21">
+<h2><span class="no">16</span>v2.1 基板とファームの対応状況</h2>
+<p>v2.1 では、レビューで見つかった問題を直すために回路を変えました（しきい値やバイアスを DAC で決める、ブザーのピンを移す、外部入力を保護する、など）。<b>ファームはまだ v2 基板用のまま</b>なので、回路図（ネットリスト）とファームのピン定義を突き合わせた結果を下にまとめます。</p>
+<div class="scroll"><table>
+<tr><th>機能</th><th>v2.1 基板</th><th>ファーム v2</th><th>状態</th><th>いま起きること</th></tr>
+<tr><td>コンパレータのしきい値 VTH</td><td>DAC（MCP4728）ch A → R25/C12</td><td>D2 に PWM（<code>analogWrite</code>）</td><td><span class="tag bad">未対応</span></td><td>ファームが DAC に書かないので、VTH は DAC が電源投入時に出す値のまま（未設定の新品なら 0 V）。DIGITAL / DUAL と AUTO_PWM は正しく動きません。</td></tr>
+<tr><td>ブザー</td><td>D2（GPIO5）</td><td>D1（GPIO43）に <code>tone()</code></td><td><span class="tag bad">未対応</span></td><td>イベントで鳴りません。代わりに、しきい値用の 40 kHz PWM が D2 からブザーにかかり続けます（耳には聞こえません）。</td></tr>
+<tr><td>外部アナログ入力 3</td><td>A3（GPIO4）</td><td>A6（GPIO13）を読む</td><td><span class="tag bad">未対応</span></td><td>Ana3 列は何もつながっていないピンの値になります。</td></tr>
+<tr><td>SiPM バイアスの調整</td><td>DAC ch B → R37 → FB</td><td>なし</td><td><span class="tag warn">機能なし</span></td><td>ch B が 0 V なら HV は約 29.8 V（過電圧 約 5.3 V）で、推奨範囲の上限付近です（<a href="#power">5 章</a>）。</td></tr>
+<tr><td>アンプ入力のオフセット</td><td>DAC ch C → R38（100 kΩ）</td><td>なし</td><td><span class="tag gray">影響小</span></td><td>0 V ならオフセットなしで動きます。</td></tr>
+<tr><td>振動モーター</td><td>A7 → Q2 → J11（基板に実装）</td><td>A7（GPIO14）</td><td><span class="tag ok">そのまま</span></td><td>動きます。ファームのコメントにある「後付け配線」は v2.1 では不要です。</td></tr>
+<tr><td>外部デジタル入力</td><td>74LVC1G17 経由で D6・D5・D4</td><td>D6・D5・D4</td><td><span class="tag ok">そのまま</span></td><td>動きます。</td></tr>
+<tr><td>ANA_EXT 出力（J3）</td><td>U7 でバッファ</td><td>（回路だけ）</td><td><span class="tag ok">そのまま</span></td><td>動きます。</td></tr>
+<tr><td>Trigger・リセット・LED・COIN_OUT・SD・I²C</td><td>D0・D8・D3・D7・D9/D11–13・A4/A5</td><td>同じ</td><td><span class="tag ok">そのまま</span></td><td>動きます。</td></tr>
+</table></div>
+<div class="callout ok"><b>いまの使い方</b>v2.1 基板では ANALOG モード（起動時の状態）で使ってください。計数、波高、温湿度・気圧、同時計測の Dig1〜Dig3・Ana1〜Ana2、microSD、BLE、OLED、LED、振動は動きます。</div>
+<h3>ファームを v2.1 に合わせるときにやること</h3>
+<ol>
+  <li><code>BUZZER_PIN</code> を 5（D2）にし、D2 への <code>analogWrite</code> をやめる。</li>
+  <li>MCP4728（I²C 0x60、LDAC は GND 固定）を制御する：ch A を VTH にして <code>SET_PWM</code> / <code>AUTO_PWM</code> を DAC のコード（12 bit）で置き換える。ch B は v2 と同じ 29.0 V になる 1.255 V 付近を初期値にし、温度補償にも使える。ch C はオフセット。電源投入時の値は EEPROM に書いておける。</li>
+  <li><code>ANA_IN_PINS[2]</code> を 4（A3）にする。A3 は ADC1 なので、オシロモードの開始時（<code>scopeAdcStart()</code>）に <code>perimanClearPinBus()</code> で外すピンにも加える（いまのコメントは「A6 は ADC2 なので無関係」の前提）。</li>
+  <li>振動モーターのコメントを v2.1 の回路（Q2・R49・D11 が基板上）に合わせる。</li>
+</ol>
+</section>
+
+<!-- ============================================================ 17 -->
+<section class="sec" id="trouble">
+<h2><span class="no">17</span>困ったときは</h2>
+<div class="btns"><input type="text" id="trFilter" placeholder="症状で絞り込み（例：OLED、多い、SD）" aria-label="症状の絞り込み" style="flex:1;min-width:200px"></div>
+<div id="trList">
+<details class="tr"><summary>シリアルモニタに何も出ない</summary><div><ul>
+  <li>ボードが「Arduino Nano ESP32」、<b>Pin Numbering が「By GPIO number (legacy)」</b>になっているか（<a href="#firmware">15 章</a>）。</li>
+  <li>通信速度が 9600 bps か。USB ケーブルが充電専用でないか。</li>
+  <li>リセットボタンを 2 回素早く押して書き込み待ちにし、書き込み直す。</li>
+</ul></div></details>
+<details class="tr"><summary>カウントが異常に多い（毎秒何十回も）</summary><div><ul>
+  <li><b>光漏れ</b>がいちばん多い原因です。部屋の明かりを消して計数率が下がるなら、遮光が足りません。</li>
+  <li>しきい値が低すぎないか。遮光した状態で <code>AUTO_THRESH</code> を送る。マージンを上げる（<code>AUTO_THRESH:80</code> など）。</li>
+  <li>温度が高いと SiPM のダークカウントが増えます。</li>
+</ul></div></details>
+<details class="tr"><summary>カウントがまったく増えない</summary><div><ul>
+  <li><code>GET_SCOPE</code> で <code>SCOPE:ON</code> になっていないか（オシロ中は数えません）。</li>
+  <li>v2.1 基板で DIGITAL / DUAL にしていないか。いまのファームではコンパレータのしきい値が決まらないので、正しく数えません。<code>SET_MODE:ANALOG</code> に戻すか、再起動します。</li>
+  <li>しきい値が高すぎないか（<code>GET_THRESH</code>）。起動時に光が入ったり動かしたりすると高くなります。<code>AUTO_THRESH</code> をやり直す。</li>
+  <li>センサ子基板の J1 が J2 にきちんと刺さっているか。</li>
+  <li>ゲイン（R10）が低すぎて、ミューオンの信号がノイズに埋もれていないか。TP2 をオシロスコープで見る。</li>
+</ul></div></details>
+<details class="tr"><summary>OLED が真っ暗</summary><div><ul>
+  <li><code>GET_OLED</code> が <code>OLED:OFF</code> なら <code>SET_OLED:ON</code>（設定は保存されています）。</li>
+  <li>OLED の差す向き（1 番が SDA）と、モジュールのアドレスが 0x3C か。</li>
+  <li>起動メッセージに <code>OLED Error: display.begin failed.</code> が出ていないか。</li>
+</ul></div></details>
+<details class="tr"><summary>SD: init failed ／ SD: write failed と出る</summary><div><ul>
+  <li>カードが FAT32 でフォーマットされているか。32 GB 以下の SDHC が無難です。</li>
+  <li>ファームは 4 MHz → 1 MHz → 400 kHz の順に試します。全部失敗すると <code>SD: init failed (CS=18 …)</code>。</li>
+  <li>書き込み失敗のあとは記録を止めます。カードを入れ直して <code>SET_SD:ON</code> か再起動。</li>
+  <li><code>GET_SD</code> が <code>SD:OFF</code> なら <code>SET_SD:ON</code>。</li>
+</ul></div></details>
+<details class="tr"><summary>温度・湿度・気圧が nan になる（BME280: not found）</summary><div><ul>
+  <li>U4（BME280）のはんだ付けを確かめる。とても小さい部品で、裏に端子があります。</li>
+  <li>I²C（SDA = A4、SCL = A5）が OLED と共通なので、OLED を外して切り分ける。</li>
+</ul></div></details>
+<details class="tr"><summary>ブザーが鳴らない</summary><div><ul>
+  <li>v2.1 基板と現行ファームの組み合わせでは鳴りません（<a href="#v21">16 章</a>）。</li>
+  <li><code>GET_BUZZER</code> が <code>BUZZER:OFF</code> なら <code>SET_BUZZER:ON</code>。</li>
+</ul></div></details>
+<details class="tr"><summary>Dig1〜Dig3 がいつも 0</summary><div><ul>
+  <li><code>GET_EXT</code> が <code>EXT:ON</code> か（OFF だと読みません）。</li>
+  <li>ケーブルが 4 極（TRRS）のストレートか。3 極のステレオケーブルでは極がずれることがあります。</li>
+  <li>つないだ相手の OUT が自分の IN に来ているか。相手もトリガーしないと COIN_OUT は出ません。</li>
+  <li>2 台のしきい値がそろっているか。片方だけ高いと、その台はトリガーしません。</li>
+</ul></div></details>
+<details class="tr"><summary>Ana3 の値がおかしい</summary><div><ul><li>v2.1 基板では IN3 のアナログが A3 につながっていますが、ファームは A6 を読んでいます（<a href="#v21">16 章</a>）。</li></ul></div></details>
+<details class="tr"><summary>AUTO_PWM で「no noise ridge」と出る</summary><div><ul>
+  <li>v2.1 基板では、D2 の PWM がしきい値ではなくブザーにつながっているので、こうなります。</li>
+  <li>v2 基板では、D2 → コンパレータのしきい値の経路か、センサの接続を確かめてください。</li>
+</ul></div></details>
+<details class="tr"><summary>BLE で見つからない ／ つながらない</summary><div><ul>
+  <li>名前を変えていないか。USB でつないで <code>GET_BLENAME</code> を送る。</li>
+  <li>ほかのスマホや PC がすでに接続していないか（同時に 1 台）。切断後 0.5 秒で広告を再開します。</li>
+  <li>ダッシュボードから使うときは、ページを <code>https://</code> か <code>http://localhost</code> で開く。</li>
+</ul></div></details>
+<details class="tr"><summary>計数率が日によって変わる</summary><div><ul>
+  <li>気圧が 1 hPa 上がると、ミューオンの数は約 0.1〜0.2 % 減ります（大気の層が厚くなるため）。ログの気圧と比べてみてください。</li>
+  <li>温度で SiPM の降伏電圧が変わり（約 21.5 mV/°C）、波高が変わります。しきい値の近くにイベントが多いと、計数率も動きます。</li>
+</ul></div></details>
+</div>
+</section>
+
+<!-- ============================================================ 18 -->
+<section class="sec" id="specs">
+<h2><span class="no">18</span>仕様・ピン割り当て・用語</h2>
+<h3>おもな仕様</h3>
+<div class="scroll"><table>
+<tr><th>項目</th><th>内容</th></tr>
+<tr><td>検出のしかた</td><td>プラスチックシンチレータ ＋ SiPM（onsemi MICROFC-60035-SMT：受光 6 × 6 mm、マイクロセル 35 µm、V<sub>br</sub> 24.2〜24.7 V）</td></tr>
+<tr><td>SiPM バイアス</td><td>LT3461A 昇圧、約 27.6〜29.8 V（DAC ch B で調整。R37 がなければ 29.0 V）</td></tr>
+<tr><td>アンプ</td><td>LT1807（U2A）非反転、×5.0〜×105（R3 100 Ω、R5 402 Ω、R10 0〜10 kΩ、C7 2.2 pF）</td></tr>
+<tr><td>ピークホールド</td><td>LT1807（U2B）、C6 4.7 nF C0G、保持の時定数 約 427 µs、Q1（2N7002）で放電</td></tr>
+<tr><td>コンパレータ</td><td>LTC6752-4（入力 5VA ／ 出力 3.3 V）、ヒステリシス 約 22 mV（R35 100 Ω、R36 15 kΩ）</td></tr>
+<tr><td>DAC</td><td>MCP4728（4 ch、12 bit、I²C 0x60）：A = VTH、B = バイアス調整、C = オフセット、D = 未使用</td></tr>
+<tr><td>マイコン</td><td>Arduino Nano ESP32（ESP32-S3、BLE）</td></tr>
+<tr><td>波高</td><td>12 bit ADC（0〜4095）</td></tr>
+<tr><td>環境センサ</td><td>BME280（温度・湿度・気圧、I²C 0x76）</td></tr>
+<tr><td>表示・通知</td><td>OLED SSD1306 128 × 64（I²C 0x3C）、LED、ブザー、振動モーター（J11）</td></tr>
+<tr><td>記録・通信</td><td>USB シリアル 9600 bps、BLE（Nordic UART）、microSD（FAT32）</td></tr>
+<tr><td>外部入出力</td><td>OUT × 1（COIN_OUT・ANA_EXT）、IN × 3（デジタル・アナログ）、ファスト出力（U.FL）</td></tr>
+<tr><td>電源</td><td>USB-C 5 V</td></tr>
+<tr><td>大きさ</td><td>読み出し基板 63 × 67 mm、センサ子基板 40 × 40 mm（どちらも M2 穴）</td></tr>
+</table></div>
+
+<h3>Nano ESP32 のピン</h3>
+<div class="scroll"><table>
+<tr><th>ピン</th><th class="num">GPIO</th><th>v2.1 基板のネット</th><th>役割</th><th>ファーム v2</th></tr>
+<tr><td>D0</td><td class="num">44</td><td>Trigger</td><td>コンパレータ出力（割り込み）</td><td><span class="tag ok">一致</span></td></tr>
+<tr><td>D1</td><td class="num">43</td><td>—</td><td>未接続</td><td><span class="tag bad">ブザーとして使用</span></td></tr>
+<tr><td>D2</td><td class="num">5</td><td>BZ1</td><td>ブザー</td><td><span class="tag bad">しきい値の PWM</span></td></tr>
+<tr><td>D3</td><td class="num">6</td><td>LED1（R8 330 Ω）</td><td>検出表示 LED</td><td><span class="tag ok">一致</span></td></tr>
+<tr><td>D4 ／ D5 ／ D6</td><td class="num">7 ／ 8 ／ 9</td><td>DIG_IN3 ／ DIG_IN2 ／ DIG_IN1</td><td>外部デジタル入力（U10 ／ U9 ／ U8 経由）</td><td><span class="tag ok">一致</span></td></tr>
+<tr><td>D7</td><td class="num">10</td><td>COIN_OUT</td><td>同時計測の出力（J3）</td><td><span class="tag ok">一致</span></td></tr>
+<tr><td>D8</td><td class="num">17</td><td>TriggerReset</td><td>ピークホールドの放電（Q1）</td><td><span class="tag ok">一致</span></td></tr>
+<tr><td>D9</td><td class="num">18</td><td>CS2</td><td>microSD の CS</td><td><span class="tag ok">一致</span></td></tr>
+<tr><td>D10</td><td class="num">21</td><td>—</td><td>未接続</td><td><span class="tag gray">High に固定するだけ</span></td></tr>
+<tr><td>D11 ／ D12 ／ D13</td><td class="num">38 ／ 47 ／ 48</td><td>MOSI ／ MISO ／ SCLK</td><td>microSD（SPI）</td><td><span class="tag ok">一致</span></td></tr>
+<tr><td>A0</td><td class="num">1</td><td>ADC0 ← ANA_OUT</td><td>自分のピークホールド（R31 1 kΩ、D4 クランプ）</td><td><span class="tag ok">一致</span></td></tr>
+<tr><td>A1 ／ A2</td><td class="num">2 ／ 3</td><td>ADC1 ／ ADC2</td><td>外部アナログ入力 1 ／ 2</td><td><span class="tag ok">一致</span></td></tr>
+<tr><td>A3</td><td class="num">4</td><td>ADC3</td><td>外部アナログ入力 3</td><td><span class="tag bad">A6 を読んでいる</span></td></tr>
+<tr><td>A4 ／ A5</td><td class="num">11 ／ 12</td><td>SDA ／ SCL</td><td>I²C（OLED・BME280・DAC）</td><td><span class="tag ok">一致</span></td></tr>
+<tr><td>A6</td><td class="num">13</td><td>—</td><td>未接続</td><td><span class="tag bad">Ana3 として使用</span></td></tr>
+<tr><td>A7</td><td class="num">14</td><td>VIB_GATE</td><td>振動モーター（Q2）</td><td><span class="tag ok">一致</span></td></tr>
+<tr><td>B0</td><td class="num">46</td><td>R17（未実装）</td><td>起動モードのピン。3.3 V にはつないでいません</td><td>—</td></tr>
+<tr><td>RST ／ 3V3 ／ VUSB ／ GND</td><td class="num">—</td><td>RST ／ 3V ／ 5V ／ GND</td><td>リセットボタン ／ 3.3 V 電源 ／ 5 V 電源</td><td>—</td></tr>
+</table></div>
+
+<h3>用語</h3>
+<div class="scroll"><table>
+<tr><th>用語</th><th>意味</th></tr>
+<tr><td>ミューオン（µ）</td><td>電子の約 200 倍の質量をもつ粒子。地上に届く宇宙線の大半。寿命は 2.2 µs ですが、光速近くで飛ぶので相対論の効果で地上まで届きます。</td></tr>
+<tr><td>MIP</td><td>Minimum Ionizing Particle。物質中でいちばんエネルギーを落としにくい速さの荷電粒子。地上のミューオンはほぼこれで、プラスチック 1 cm で約 2 MeV 落とします。</td></tr>
+<tr><td>シンチレータ</td><td>放射線が通ると光る物質。この検出器ではプラスチック（光の減衰時間 約 2 ns）。</td></tr>
+<tr><td>SiPM</td><td>Silicon Photomultiplier。小さなフォトダイオード（マイクロセル）をたくさん並べ、それぞれを降伏電圧より上で使って、光子 1 個でも大きなパルスを出す素子。</td></tr>
+<tr><td>降伏電圧・過電圧</td><td>SiPM が増倍を始める電圧が降伏電圧（V<sub>br</sub>）、それを超えたぶんが過電圧。過電圧で利得・検出効率・ノイズが決まります。</td></tr>
+<tr><td>ダークカウント</td><td>光がなくても熱で起きる SiPM のパルス。温度が高いほど、過電圧が大きいほど増えます。</td></tr>
+<tr><td>ピークホールド</td><td>パルスの最大値を保持する回路。速いパルスの高さを、遅い ADC でも読めるようにします。</td></tr>
+<tr><td>コンパレータ・ヒステリシス</td><td>電圧がしきい値を超えたかを判定する回路。いったん反応したらしきい値を少し下げて、ノイズで出力がばたつくのを防ぐのがヒステリシス。</td></tr>
+<tr><td>デッドタイム</td><td>イベントの処理などで、次のイベントを受けられない時間。計数率は「経過時間 − デッドタイム」で割って出します。</td></tr>
+<tr><td>コインシデンス</td><td>複数の検出器がほぼ同時に反応すること。偶然の同時（アクシデンタル）は R<sub>1</sub>R<sub>2</sub>·2τ で見積もります。</td></tr>
+<tr><td>ランダウ分布</td><td>薄い物質を通った荷電粒子が落とすエネルギーの分布。山が 1 つで、高いほうにすそが長く伸びます。</td></tr>
+<tr><td>NUS</td><td>Nordic UART Service。BLE でシリアル通信のように文字を送り合うための決まった形式。</td></tr>
+<tr><td>Preferences</td><td>ESP32 の不揮発メモリに設定を保存するしくみ。電源を切っても残ります。</td></tr>
+</table></div>
+</section>
+
+</main>
+</div>
+
+<footer>Accel Kitchen — Cosmic Ray Detector v2.1 / manual.html<br>回路は <code>cosmic-ray-detector.kicad_sch</code>（2026-10-05 時点）、ファームは <code>COSMICRAY_DETECTOR_ESP32-S3-Nano-v2.ino</code> に基づいています。</footer>
+
+<script>
+"use strict";
+// ============================================================ helpers
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const reduced = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const FONT = '"Segoe UI", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif';
+const MONO = '"Cascadia Mono", Consolas, Menlo, monospace';
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } },
+};
+function seeded(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }; }
+function gauss(r = Math.random) { let u = 0, v = 0; while (u === 0) u = r(); while (v === 0) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+// Moyal distribution (Landau-like): X = -ln(Z^2), mode at 0, long tail to the right
+function moyal(r = Math.random) { const z = gauss(r); return -Math.log(Math.max(1e-12, z * z)); }
+function poisson(l, r = Math.random) { if (l > 50) return Math.max(0, Math.round(l + Math.sqrt(l) * gauss(r))); let k = 0, p = 1; const L = Math.exp(-l); do { k++; p *= r(); } while (p > L); return k - 1; }
+// zenith angle sampled from cos^3 (cos^2 intensity x cos for a horizontal surface), |theta| < 80 deg
+function zenith(r = Math.random) { for (;;) { const t = (r() * 2 - 1) * 1.396; if (r() < Math.pow(Math.cos(t), 3)) return t; } }
+const fmt = (v, d = 0) => Number(v).toLocaleString("ja-JP", { minimumFractionDigits: d, maximumFractionDigits: d });
+function fmtDur(s) {
+  if (s < 60) return fmt(s, s < 10 ? 1 : 0) + " 秒";
+  if (s < 3600) return fmt(s / 60, s < 600 ? 1 : 0) + " 分";
+  if (s < 86400) return fmt(s / 3600, s < 36000 ? 1 : 0) + " 時間";
+  return fmt(s / 86400, s < 864000 ? 1 : 0) + " 日";
+}
+function fmtV(v) { const a = Math.abs(v); return a >= 1 ? v.toFixed(2) + " V" : (v * 1000).toFixed(a < 0.01 ? 1 : 0) + " mV"; }
+function ro(k, v, cls) { return `<div class="ro ${cls || ""}"><div class="k">${k}</div><div class="v">${v}</div></div>`; }
+
+function cv2d(cv) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(200, cv.clientWidth || 600), h = +cv.getAttribute("height");
+  const W = Math.round(w * dpr), H = Math.round(h * dpr);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  cv.style.height = h + "px";
+  const g = cv.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  g.font = "11px " + FONT;
+  g.lineJoin = "round"; g.lineCap = "round";
+  return { g, w, h };
+}
+function niceTicks(a, b, n) {
+  const span = b - a; if (span <= 0) return [a];
+  const raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => span / s <= n) || mag * 10;
+  const out = []; for (let t = Math.ceil(a / step - 1e-9) * step; t <= b + 1e-9; t += step) out.push(+t.toFixed(10)); return out;
+}
+// axes: o = {x0,x1,y0,y1, L,R,T,B, xt, yt, xf, yf, xl, yl, logx, logy}
+function axes(c, o) {
+  const { g, w, h } = c, L = o.L ?? 48, R = o.R ?? 14, T = o.T ?? 12, B = o.B ?? 28;
+  const tx = v => o.logx ? Math.log10(v) : v, ty = v => o.logy ? Math.log10(v) : v;
+  const X = v => L + (tx(v) - tx(o.x0)) / (tx(o.x1) - tx(o.x0)) * (w - L - R);
+  const Y = v => h - B - (ty(v) - ty(o.y0)) / (ty(o.y1) - ty(o.y0)) * (h - T - B);
+  g.lineWidth = 1; g.strokeStyle = cssv("--grid"); g.fillStyle = cssv("--muted"); g.font = "11px " + FONT;
+  for (const t of (o.xt || [])) { const x = X(t); g.beginPath(); g.moveTo(x, T); g.lineTo(x, h - B); g.stroke(); g.textAlign = "center"; g.fillText(o.xf ? o.xf(t) : t, x, h - B + 14); }
+  for (const t of (o.yt || [])) { const y = Y(t); g.beginPath(); g.moveTo(L, y); g.lineTo(w - R, y); g.stroke(); g.textAlign = "right"; g.fillText(o.yf ? o.yf(t) : t, L - 5, y + 4); }
+  g.strokeStyle = cssv("--axis"); g.strokeRect(L + .5, T + .5, w - L - R - 1, h - T - B - 1);
+  if (o.xl) { g.textAlign = "right"; g.fillText(o.xl, w - R, h - 3); }
+  if (o.yl) { g.save(); g.textAlign = "left"; g.fillText(o.yl, L + 4, T + 12); g.restore(); }
+  return { X, Y, L, R, T, B, w, h };
+}
+function polyline(g, pts, color, width = 2, dash) {
+  if (pts.length < 2) return;
+  g.save(); g.strokeStyle = color; g.lineWidth = width; if (dash) g.setLineDash(dash);
+  g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.stroke(); g.restore();
+}
+function hline(g, ax, y, color, dash, label) {
+  const yy = ax.Y(y); g.save(); g.strokeStyle = color; g.lineWidth = 1.5; if (dash) g.setLineDash(dash);
+  g.beginPath(); g.moveTo(ax.L, yy); g.lineTo(ax.w - ax.R, yy); g.stroke();
+  if (label) { g.setLineDash([]); g.fillStyle = color; g.textAlign = "right"; g.font = "bold 11px " + FONT; g.fillText(label, ax.w - ax.R - 4, yy - 4); }
+  g.restore();
+}
+// rAF loop that only runs while the element is on screen and the tab is visible
+function animLoop(el, step) {
+  let running = false, visible = false, raf = 0, last = 0;
+  const tick = now => { const dt = Math.min(80, now - last); last = now; step(dt, now); if (raf) raf = requestAnimationFrame(tick); };
+  const upd = () => {
+    const want = running && visible && !document.hidden;
+    if (want && !raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
+    else if (!want && raf) { cancelAnimationFrame(raf); raf = 0; }
+  };
+  if ("IntersectionObserver" in window) new IntersectionObserver(es => { visible = es[es.length - 1].isIntersecting; upd(); }, { rootMargin: "80px" }).observe(el);
+  else visible = true;
+  document.addEventListener("visibilitychange", upd);
+  return { start() { running = true; upd(); }, stop() { running = false; upd(); }, get running() { return running; } };
+}
+// one-shot timed animation (progress 0..1)
+function tween(dur, draw, done) {
+  if (reduced) { draw(1); if (done) done(); return () => {}; }
+  const t0 = performance.now(); let raf = 0, alive = true;
+  const st = now => { if (!alive) return; const f = Math.min(1, (now - t0) / dur); draw(f); if (f < 1) raf = requestAnimationFrame(st); else if (done) done(); };
+  raf = requestAnimationFrame(st);
+  return () => { alive = false; cancelAnimationFrame(raf); };
+}
+const redrawers = [];
+function onRedraw(fn) { redrawers.push(fn); }
+let rzT = 0;
+window.addEventListener("resize", () => { clearTimeout(rzT); rzT = setTimeout(() => redrawers.forEach(f => f()), 120); });
+window.addEventListener("redraw", () => redrawers.forEach(f => f()));
+
+// ============================================================ theme
+(function theme() {
+  const btns = [$("#themeBtn"), $("#themeBtn2")].filter(Boolean);
+  const names = { auto: "自動", light: "ライト", dark: "ダーク" };
+  let cur = store.get("crd.theme", "auto");
+  function apply() {
+    if (cur === "auto") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", cur);
+    btns.forEach(b => b.textContent = "テーマ: " + names[cur]);
+    window.dispatchEvent(new Event("redraw"));
+  }
+  btns.forEach(b => b.addEventListener("click", () => { cur = { auto: "light", light: "dark", dark: "auto" }[cur]; store.set("crd.theme", cur); apply(); }));
+  if (window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => window.dispatchEvent(new Event("redraw")));
+  apply();
+})();
+
+// ============================================================ table of contents
+(function toc() {
+  const links = $$("#tocList a"), mob = $("#tocMobile");
+  links.forEach(a => { const li = document.createElement("li"); const b = a.cloneNode(true); b.querySelector("span")?.remove(); li.appendChild(b); mob.appendChild(li); });
+  mob.addEventListener("click", e => { if (e.target.closest("a")) mob.closest("details").open = false; });
+  if (!("IntersectionObserver" in window)) return;
+  const map = new Map(links.map(a => [a.getAttribute("href").slice(1), a]));
+  const vis = new Set();
+  const io = new IntersectionObserver(es => {
+    es.forEach(e => e.isIntersecting ? vis.add(e.target.id) : vis.delete(e.target.id));
+    const first = $$("section.sec").find(s => vis.has(s.id));
+    links.forEach(a => a.classList.toggle("active", !!first && a === map.get(first.id)));
+  }, { rootMargin: "-10% 0px -70% 0px" });
+  $$("section.sec").forEach(s => io.observe(s));
+})();
+
+// ============================================================ hero: muons falling through a slab
+(function hero() {
+  const cv = $("#heroCv"), host = $(".hero"), btn = $("#heroToggle");
+  const nAll = $("#heroAll"), nHit = $("#heroHit");
+  let w = 0, h = 0, g = null, stars = [], muons = [], sparks = [], flash = 0, all = 0, hit = 0, spawnAcc = 0;
+  const r = Math.random;
+  function size() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = host.clientWidth; h = host.clientHeight;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const rs = seeded(7); stars = Array.from({ length: Math.round(w * h / 2600) }, () => [rs() * w, rs() * h, rs() * 1.2 + 0.2, rs()]);
+  }
+  function slab() {
+    if (w < 760) return { x0: w * 0.1, x1: w * 0.9, y0: h - 46, y1: h - 30 };
+    return { x0: w * 0.6, x1: w * 0.93, y0: h * 0.62, y1: h * 0.62 + 18 };
+  }
+  function spawn() {
+    const th = zenith(r), sp = 0.75 + r() * 0.25;
+    const x = r() * (w + h * 0.6) - h * 0.3;
+    muons.push({ x, y: -20, dx: Math.sin(th) * sp, dy: Math.cos(th) * sp, len: 140 + r() * 60, hitDone: false, life: 0 });
+    all++;
+  }
+  function draw(dt) {
+    g.clearRect(0, 0, w, h);
+    for (const s of stars) { g.globalAlpha = 0.25 + 0.5 * s[3]; g.fillStyle = "#cfe8ff"; g.fillRect(s[0], s[1], s[2], s[2]); }
+    g.globalAlpha = 1;
+    const sl = slab();
+    // slab
+    const glow = flash;
+    g.save();
+    g.fillStyle = `rgba(77,208,225,${0.16 + 0.35 * glow})`; g.strokeStyle = `rgba(160,236,245,${0.55 + 0.4 * glow})`; g.lineWidth = 1.2;
+    if (glow > 0.02) { g.shadowColor = "rgba(120,220,255,0.9)"; g.shadowBlur = 30 * glow; }
+    g.beginPath(); g.roundRect ? g.roundRect(sl.x0, sl.y0, sl.x1 - sl.x0, sl.y1 - sl.y0, 3) : g.rect(sl.x0, sl.y0, sl.x1 - sl.x0, sl.y1 - sl.y0); g.fill(); g.stroke();
+    g.restore();
+    g.fillStyle = "rgba(190,230,240,0.75)"; g.font = "11px " + FONT; g.textAlign = "left";
+    g.fillText("シンチレータ＋SiPM", sl.x0, sl.y1 + 14);
+    // muons
+    for (const m of muons) {
+      m.x += m.dx * dt; m.y += m.dy * dt; m.life += dt;
+      const tx = m.x - m.dx / Math.hypot(m.dx, m.dy) * m.len, ty = m.y - m.dy / Math.hypot(m.dx, m.dy) * m.len;
+      const grd = g.createLinearGradient(tx, ty, m.x, m.y);
+      grd.addColorStop(0, "rgba(255,111,168,0)"); grd.addColorStop(1, "rgba(255,140,190,0.95)");
+      g.strokeStyle = grd; g.lineWidth = 1.6; g.beginPath(); g.moveTo(tx, ty); g.lineTo(m.x, m.y); g.stroke();
+      g.fillStyle = "#ffd1e4"; g.beginPath(); g.arc(m.x, m.y, 1.8, 0, 7); g.fill();
+      if (!m.hitDone && m.y >= sl.y0 && m.y <= sl.y1 + 10 && m.x >= sl.x0 && m.x <= sl.x1) {
+        m.hitDone = true; hit++; flash = 1;
+        for (let i = 0; i < 14; i++) { const a = r() * Math.PI * 2, v = 0.05 + r() * 0.12; sparks.push({ x: m.x, y: (sl.y0 + sl.y1) / 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.5, t: 0 }); }
+      }
+    }
+    muons = muons.filter(m => m.y - m.len < h + 20 && m.x > -300 && m.x < w + 300);
+    for (const s of sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.t += dt; g.fillStyle = `rgba(120,215,255,${Math.max(0, 1 - s.t / 500)})`; g.fillRect(s.x - 1, s.y - 1, 2, 2); }
+    sparks = sparks.filter(s => s.t < 500);
+    flash = Math.max(0, flash - dt / 420);
+    nAll.textContent = all; nHit.textContent = hit;
+  }
+  size();
+  const lp = animLoop(host, dt => { spawnAcc += dt * 0.0055; while (spawnAcc > 1) { spawn(); spawnAcc -= 1; } draw(dt); });
+  function setRun(on) { if (on) { lp.start(); btn.textContent = "❚❚ 一時停止"; } else { lp.stop(); btn.textContent = "▶ 再生"; } }
+  btn.addEventListener("click", () => setRun(!lp.running));
+  onRedraw(() => { size(); if (!lp.running) draw(0); });
+  if (reduced) { for (let i = 0; i < 9; i++) { spawn(); const m = muons[i]; m.y = h * (0.2 + 0.08 * i); m.x = w * (0.15 + 0.09 * i); } draw(0); setRun(false); }
+  else setRun(true);
+})();
+
+// ============================================================ 02 mechanism stepper
+(function mechanism() {
+  const cv = $("#mechCv"), info = $("#mechInfo"), seg = $("#mechSeg");
+  const PH = [0, 1.6, 2.5, 4.2, 5.6, 7.2, 9.0];   // phase start times (s); last = end
+  const CAP = [
+    "<b>① 通過</b>　ミューオンがシンチレータを通り抜けます。光速に近いので、厚さ 1 cm を約 0.03 ns で横切ります。通り道に 1 cm あたり約 2 MeV のエネルギーを落とします。",
+    "<b>② 発光</b>　落としたエネルギーの一部が、青い光（約 1 万個／MeV）になって四方に飛びます。シンチレータを反射材で包み、光を中に閉じこめて SiPM まで導きます。",
+    "<b>③ SiPM</b>　SiPM に届いた光子は、マイクロセル（60035 では約 1 万 9 千個）を 1 個ずつ「点火」させます。点火したセルは、光子 1 個でも百万倍以上の電荷のなだれを起こします。",
+    "<b>④ パルス</b>　点火したセルの電流が足し合わされ、子基板の R12（49.9 Ω）で数 mV のパルスになります。点火したセルの数が多いほど、パルスは高くなります。幅は 0.3 µs ほどです。",
+    "<b>⑤ 増幅・保持</b>　アンプで数十倍にしたあと、ピークホールドが最大値をつかみ、コンパレータがしきい値を超えたことをマイコンに知らせます。",
+    "<b>⑥ 記録</b>　マイコンが波高・時刻・デッドタイム・温湿度・気圧を 1 行にまとめ、USB・BLE・microSD に出します。LED が光り、ブザーが鳴ります。最後にピークホールドを空にして、次のイベントを待ちます。",
+  ];
+  // --- precompute photon paths (unit square = scintillator), deterministic
+  const rs = seeded(42), FR = 60, DT = 1 / FR;
+  const track = { x0: 0.30, y0: -0.25, x1: 0.62, y1: 1.25 };
+  const trackX = y => track.x0 + (track.x1 - track.x0) * (y - track.y0) / (track.y1 - track.y0);
+  const S0 = 0.39, S1 = 0.61;           // SiPM span on the bottom face
+  const NC = 10;                        // cells per side (magnified view)
+  const photons = [], hits = [];
+  for (let i = 0; i < 90; i++) {
+    const te = PH[1] + rs() * 0.35, y = 0.05 + rs() * 0.9, x = trackX(y), a = rs() * Math.PI * 2, v = 0.9 + rs() * 0.4;
+    const p = { te, path: [], end: null, hit: false };
+    let px = x, py = y, vx = Math.cos(a) * v, vy = Math.sin(a) * v, t = te;
+    for (let k = 0; k < FR * 3.5; k++) {
+      p.path.push([px, py]); px += vx * DT; py += vy * DT; t += DT;
+      if (px < 0) { px = -px; vx = -vx; if (rs() < 0.07) break; }
+      if (px > 1) { px = 2 - px; vx = -vx; if (rs() < 0.07) break; }
+      if (py < 0) { py = -py; vy = -vy; if (rs() < 0.07) break; }
+      if (py > 1) {
+        if (px >= S0 && px <= S1 && rs() < 0.8) { p.hit = true; p.end = t; hits.push({ t, col: clamp(Math.floor((px - S0) / (S1 - S0) * NC), 0, NC - 1), row: Math.floor(rs() * NC) }); break; }
+        py = 2 - py; vy = -vy; if (rs() < 0.07) break;
+      }
+    }
+    if (!p.end) p.end = te + p.path.length * DT;
+    photons.push(p);
+  }
+  hits.sort((a, b) => a.t - b.t);
+  // pulse shape from hits: each fired cell contributes exp decay, smoothed rise
+  const pulseN = 220, pulse = new Float64Array(pulseN);
+  hits.forEach((hh, i) => { const t0 = 20 + i * 0.9; for (let k = 0; k < pulseN; k++) { const d = k - t0; if (d > 0) pulse[k] += (1 - Math.exp(-d / 6)) * Math.exp(-d / 45); } });
+  let pmax = 0; pulse.forEach(v => pmax = Math.max(pmax, v));
+  for (let k = 0; k < pulseN; k++) pulse[k] /= pmax;
+
+  let t = 0, playing = false, stopAt = PH[6];
+  function phaseOf(tt) { let p = 0; for (let i = 0; i < 6; i++) if (tt >= PH[i]) p = i; return p; }
+  function draw() {
+    const c = cv2d(cv), { g, w, h } = c;
+    const muon = cssv("--c-muon"), photon = cssv("--c-photon"), text = cssv("--text"), muted = cssv("--muted"), border = cssv("--border");
+    const narrow = w < 640;
+    const bw = narrow ? w - 40 : w * 0.52, bx = 20, by = 40, bh = narrow ? 120 : 170;
+    const P = (x, y) => [bx + x * bw, by + y * bh];
+    const ph = phaseOf(t);
+    // scintillator block
+    g.fillStyle = "rgba(41,182,246,0.10)"; g.strokeStyle = cssv("--axis"); g.lineWidth = 1.5;
+    g.fillRect(bx, by, bw, bh); g.strokeRect(bx, by, bw, bh);
+    g.fillStyle = muted; g.font = "12px " + FONT; g.textAlign = "left";
+    g.fillText("シンチレータ（反射材で包む）", bx, by - 10);
+    // SiPM
+    const [sx0, sy] = P(S0, 1), [sx1] = P(S1, 1);
+    g.fillStyle = "#263238"; g.fillRect(sx0, sy, sx1 - sx0, 12);
+    g.fillStyle = muted; g.textAlign = "center"; g.fillText("SiPM", (sx0 + sx1) / 2, sy + 28);
+    // muon track
+    if (t > 0) {
+      const f = clamp(t / PH[1], 0, 1);
+      const yEnd = lerp(track.y0, track.y1, f);
+      const a = P(trackX(track.y0), track.y0), b = P(trackX(yEnd), yEnd);
+      g.save(); g.strokeStyle = muon; g.lineWidth = 2.5; g.shadowColor = muon; g.shadowBlur = 8;
+      g.beginPath(); g.moveTo(a[0], Math.max(4, a[1])); g.lineTo(b[0], Math.min(h - 4, b[1])); g.stroke(); g.restore();
+      g.fillStyle = muon; g.font = "bold 12px " + FONT; g.textAlign = "left";
+      const lab = P(trackX(-0.12), -0.12); g.fillText("µ", lab[0] + 8, Math.max(14, lab[1]));
+      // ionisation glow along the track while emitting
+      if (t > PH[1] - 0.2 && t < PH[2] + 0.6) {
+        const k = 1 - Math.abs((t - (PH[1] + 0.4)) / 1.2);
+        if (k > 0) { g.save(); g.strokeStyle = `rgba(41,182,246,${0.5 * k})`; g.lineWidth = 10; const p0 = P(trackX(0), 0), p1 = P(trackX(1), 1); g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.stroke(); g.restore(); }
+      }
+    }
+    // photons
+    for (const p of photons) {
+      if (t < p.te || t > p.end + 0.25) continue;
+      const k = Math.min(p.path.length - 1, Math.floor((t - p.te) * FR));
+      const [ux, uy] = p.path[Math.max(0, k)];
+      const fade = t > p.end ? 1 - (t - p.end) / 0.25 : 1;
+      const [x, y] = P(ux, uy);
+      g.globalAlpha = clamp(fade, 0, 1); g.fillStyle = photon; g.beginPath(); g.arc(x, y, 2.4, 0, 7); g.fill();
+      // short tail
+      const k2 = Math.max(0, k - 5), [qx, qy] = P(p.path[k2][0], p.path[k2][1]);
+      g.strokeStyle = photon; g.lineWidth = 1; g.globalAlpha *= 0.5; g.beginPath(); g.moveTo(qx, qy); g.lineTo(x, y); g.stroke();
+      g.globalAlpha = 1;
+    }
+    // right column: magnified SiPM cells + pulse
+    const rx = narrow ? 20 : w * 0.6, rw = narrow ? w - 40 : w * 0.4 - 20;
+    const gy = narrow ? by + bh + 46 : 30;
+    const cs = Math.min(13, (narrow ? 100 : 130) / NC);
+    if (!narrow || h > 0) {
+      g.fillStyle = muted; g.textAlign = "left"; g.font = "12px " + FONT;
+      g.fillText("SiPM のマイクロセル（拡大）", rx, gy - 8);
+      const fired = new Map(); let nFired = 0;
+      for (const hh of hits) { if (hh.t <= t) { fired.set(hh.row * NC + hh.col, hh.t); } }
+      nFired = fired.size;
+      for (let i = 0; i < NC; i++) for (let j = 0; j < NC; j++) {
+        const ft = fired.get(i * NC + j), x = rx + j * cs, y = gy + i * cs;
+        let col = cssv("--surface-2");
+        if (ft !== undefined) { const age = t - ft; col = age < 0.5 ? `rgba(255,213,79,${1 - age})` : "rgba(255,193,7,0.35)"; }
+        g.fillStyle = col; g.fillRect(x + 1, y + 1, cs - 2, cs - 2);
+        g.strokeStyle = border; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, cs - 1, cs - 1);
+      }
+      g.fillStyle = text; g.font = "bold 12px " + MONO; g.textAlign = "left";
+      g.fillText(`点火したセル ${nFired} 個`, rx + NC * cs + 12, gy + 16);
+      g.fillStyle = muted; g.font = "11px " + FONT;
+      g.fillText("（拡大図はごく一部）", rx + NC * cs + 12, gy + 34);
+    }
+    // pulse graph
+    const py0 = narrow ? gy + NC * cs + 26 : 190, ph_ = narrow ? 110 : h - py0 - 30;
+    if (ph >= 3 || t >= PH[3]) {
+      const gx0 = rx, gx1 = rx + rw, gyb = py0 + ph_;
+      g.strokeStyle = cssv("--axis"); g.lineWidth = 1; g.beginPath(); g.moveTo(gx0, py0); g.lineTo(gx0, gyb); g.lineTo(gx1, gyb); g.stroke();
+      g.fillStyle = muted; g.font = "11px " + FONT; g.textAlign = "right"; g.fillText("時間 →", gx1, gyb + 14);
+      const fr = clamp((t - PH[3]) / (PH[4] - PH[3]), 0, 1);
+      const nShow = Math.floor(pulseN * fr);
+      const X = k => gx0 + k / pulseN * (gx1 - gx0);
+      const amp1 = ph_ * 0.18, amp2 = ph_ * 0.85;
+      const pts = []; for (let k = 0; k < nShow; k++) pts.push([X(k), gyb - pulse[k] * amp1]);
+      polyline(g, pts, cssv("--c-sig"), 2);
+      g.fillStyle = cssv("--c-sig"); g.textAlign = "left"; g.fillText("R12 の電圧（数 mV）", gx0 + 6, gyb - amp1 - 8);
+      if (t >= PH[4]) {
+        const f2 = clamp((t - PH[4]) / (PH[5] - PH[4]), 0, 1), n2 = Math.floor(pulseN * f2);
+        const pa = []; let hold = 0; const ph2 = [];
+        for (let k = 0; k < n2; k++) { const v = pulse[k]; pa.push([X(k), gyb - v * amp2]); hold = Math.max(hold, v); ph2.push([X(k), gyb - hold * amp2]); }
+        polyline(g, pa, cssv("--c-amp"), 2);
+        polyline(g, ph2, cssv("--c-hold"), 2.5);
+        const vth = 0.35; g.save(); g.setLineDash([5, 4]); g.strokeStyle = cssv("--c-reset"); g.beginPath(); g.moveTo(gx0, gyb - vth * amp2); g.lineTo(gx1, gyb - vth * amp2); g.stroke(); g.restore();
+        g.fillStyle = cssv("--c-reset"); g.textAlign = "right"; g.fillText("しきい値", gx1, gyb - vth * amp2 - 4);
+        g.fillStyle = cssv("--c-amp"); g.textAlign = "left"; g.fillText("増幅後", X(70), gyb - 0.75 * amp2);
+        g.fillStyle = cssv("--c-hold"); g.fillText("ピークホールド", X(120), gyb - amp2 - 4);
+        // trigger marker
+        let kt = -1; for (let k = 0; k < n2; k++) if (pulse[k] >= vth) { kt = k; break; }
+        if (kt >= 0) { g.fillStyle = cssv("--c-trig"); g.beginPath(); g.moveTo(X(kt), gyb + 2); g.lineTo(X(kt) - 5, gyb + 10); g.lineTo(X(kt) + 5, gyb + 10); g.fill(); g.textAlign = "center"; g.font = "bold 11px " + FONT; g.fillText("トリガー", X(kt), gyb + 22); }
+      }
+    }
+    // record line
+    if (t >= PH[5]) {
+      const line = "1481 3611205874 1406 49873442 24.6 51.2 1008.7 0 0 0 0 0 0";
+      const f = clamp((t - PH[5]) / 1.2, 0, 1), s = line.slice(0, Math.floor(line.length * f));
+      const yy = narrow ? h - 38 : by + bh + 60;
+      g.fillStyle = cssv("--code-bg"); const bxw = narrow ? w - 40 : bw;
+      g.fillRect(bx, yy - 18, bxw, 26);
+      g.fillStyle = "#a5d6a7"; g.font = (narrow ? "10px " : "12px ") + MONO; g.textAlign = "left"; g.fillText(s, bx + 8, yy);
+      if (f >= 1) { g.fillStyle = cssv("--ok"); g.font = "bold 14px " + FONT; g.fillText("カウント +1", bx, yy - 26); }
+    }
+    g.fillStyle = muted; g.font = "11px " + FONT; g.textAlign = "right";
+    g.fillText("※ 実際は 1 µs もかからない出来事を、ゆっくり再生しています", w - 10, h - 6);
+    if (ph !== lastPh) { lastPh = ph; info.innerHTML = CAP[ph]; $$("button", seg).forEach((b, i) => b.classList.toggle("on", i === ph)); }
+  }
+  let lastPh = -1;
+  cv.setAttribute("height", cv.clientWidth < 640 ? 520 : 330);
+  const lp = animLoop(cv, dt => { if (!playing) return; t += dt / 1000; if (t >= stopAt) { t = stopAt; playing = false; lp.stop(); } draw(); });
+  function play(from, to) { t = from; stopAt = to; if (reduced) { t = to - 0.001; draw(); return; } playing = true; lp.start(); }
+  $("#mechPlay").addEventListener("click", () => play(0, PH[6]));
+  seg.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const p = +b.dataset.p; play(PH[p], PH[p + 1] - 0.001); });
+  onRedraw(() => { cv.setAttribute("height", cv.clientWidth < 640 ? 520 : 330); draw(); });
+  t = reduced ? PH[6] - 0.001 : 0; draw();
+  // autoplay once when first scrolled into view
+  if (!reduced && "IntersectionObserver" in window) { const io = new IntersectionObserver(es => { if (es[0].isIntersecting) { io.disconnect(); setTimeout(() => play(0, PH[6]), 300); } }, { threshold: 0.5 }); io.observe(cv); }
+})();
+
+// ============================================================ 02 rate calculator
+(function rateCalc() {
+  const W = $("#rcW"), T = $("#rcT"), M = $("#rcM"), out = $("#rcOut"), cv = $("#rcCv");
+  const minutes = () => Math.pow(10, lerp(0, Math.log10(14400), M.value / 100));   // 1 min .. 10 days
+  function update() {
+    const s = +W.value, area = s * s, tmm = +T.value, tmin = minutes();
+    $("#rcWo").textContent = `${s} cm × ${s} cm`; $("#rcTo").textContent = `${tmm} mm`; $("#rcMo").textContent = fmtDur(tmin * 60);
+    const perMin = area * 1.0, perS = perMin / 60, N = perMin * tmin, rel = 1 / Math.sqrt(Math.max(N, 1e-9));
+    const mev = 0.2 * tmm, photons = mev * 1e4;
+    out.innerHTML = ro("面積", fmt(area, area < 10 ? 1 : 0) + " cm²") + ro("計数率の目安", fmt(perS, perS < 1 ? 2 : 1) + " 回/秒") +
+      ro("平均の間隔", fmtDur(1 / perS)) + ro("測定中の個数 N", fmt(N, 0) + " 個") + ro("相対誤差 1/√N", fmt(rel * 100, rel < 0.01 ? 2 : 1) + " %", rel <= 0.01 ? "good" : "") +
+      ro("落とすエネルギー（垂直）", fmt(mev, 1) + " MeV") + ro("生まれる光子", "約 " + fmt(photons, 0) + " 個");
+    // chart: relative error vs time
+    const c = cv2d(cv), ax = axes(c, { x0: 1, x1: 14400, y0: 0.001, y1: 1, logx: true, logy: true, L: 52, B: 30,
+      xt: [1, 10, 60, 600, 1440, 14400], xf: v => ({ 1: "1分", 10: "10分", 60: "1時間", 600: "10時間", 1440: "1日", 14400: "10日" })[v],
+      yt: [0.001, 0.01, 0.1, 1], yf: v => (v * 100) + " %", yl: "相対誤差" });
+    const pts = []; for (let i = 0; i <= 120; i++) { const tm = Math.pow(10, i / 120 * Math.log10(14400)); const n = perMin * tm; pts.push([ax.X(tm), ax.Y(clamp(1 / Math.sqrt(Math.max(n, 1e-9)), 0.001, 1))]); }
+    polyline(c.g, pts, cssv("--accent"), 2.2);
+    const x = ax.X(tmin), y = ax.Y(clamp(rel, 0.001, 1));
+    c.g.fillStyle = cssv("--c-hold"); c.g.beginPath(); c.g.arc(x, y, 5, 0, 7); c.g.fill();
+    c.g.fillStyle = cssv("--text"); c.g.font = "bold 11px " + FONT; c.g.textAlign = x > c.w - 120 ? "right" : "left";
+    c.g.fillText(fmt(rel * 100, rel < 0.01 ? 2 : 1) + " %", x + (x > c.w - 120 ? -8 : 8), y - 8);
+  }
+  [W, T, M].forEach(e => e.addEventListener("input", update));
+  onRedraw(update); update();
+})();
+
+// ============================================================ 03 board map
+(function boardMap() {
+  const svg = $("#boardSvg"), info = $("#boardInfo");
+  // [ref, side(F/B/FB), cat, shape, geometry, label, name, description]
+  const P = [
+    // ---- main board, front
+    ["J3", "F", "conn", "r", [45.3, 84, 52.7, 101], "OUT", "J3：OUT ジャック", "同時計測の出力（3.5 mm 4 極）。COIN_OUT（D7 → R15 1 kΩ、3.3 V のパルス）と、自分のピークホールド電圧を U7 でバッファした ANA_EXT（R39 1 kΩ）を出します。ほかの検出器の IN につなぎます。"],
+    ["J5", "F", "conn", "r", [56.3, 84, 63.7, 101], "IN1", "J5：IN1 ジャック", "外部検出器 1 の入力。デジタル（R14 → U8 シュミットトリガ → D6）とアナログ（D8 ESD 保護 → R32 → D5 クランプ → A1）。ログの Dig1・Ana1 になります。"],
+    ["J6", "F", "conn", "r", [67.3, 84, 74.7, 101], "IN2", "J6：IN2 ジャック", "外部検出器 2 の入力。デジタルは U9 経由で D5、アナログは A2。ログの Dig2・Ana2。"],
+    ["J7", "F", "conn", "r", [78.3, 84, 85.7, 101], "IN3", "J7：IN3 ジャック", "外部検出器 3 の入力。デジタルは U10 経由で D4、アナログは A3（現行ファームは A6 を読んでいるので、16 章を参照）。ログの Dig3・Ana3。"],
+    ["J2", "F", "conn", "r", [67.1, 64.9, 73.0, 73.0], "J2", "J2：センサ接続", "センサ子基板の J1 を差す 6 ピンのコネクタ。1–2：HV（SiPM バイアス、約 28〜30 V）、3–4：GND、5–6：SiPM の信号。通電中は抜き差ししないでください。"],
+    ["OLED1", "F", "ui", "r", [96.4, 65.4, 98.8, 75.4], "OLED", "OLED1：OLED ヘッダ", "SSD1306 128 × 64 の OLED モジュールを差す 4 ピン。1：SDA、2：SCL、3：3.3 V、4：GND（I²C アドレス 0x3C）。"],
+    ["LED1", "F", "ui", "c", [101, 50.45, 1.7], "LED", "LED1：検出表示 LED", "イベントごとに 20 ms 光ります。D3 から R8（330 Ω）経由。"],
+    ["RESET1", "F", "ui", "r", [96.6, 37.6, 103.6, 46.4], "RESET", "RESET1：リセットボタン", "Nano ESP32 の RST につながっています。押すと再起動し、しきい値の自動校正もやり直します。素早く 2 回押すと書き込み待ちになります。"],
+    ["BZ1", "F", "ui", "r", [69, 42.6, 84, 51.4], "BZ1", "BZ1：ブザー", "イベントごとに、パルスの高さに応じた高さの音で鳴ります（10 章）。v2.1 では D2 につながっています。"],
+    ["J11", "F", "conn", "r", [84.8, 44.6, 92.8, 50.9], "VIB", "J11：振動モーター", "JST XH 2 ピン（1 = ＋、2 = −）。コイン形振動モーターをつなぎます。裏の Q2（AO3400A）が A7 の信号で駆動し、R49（18 Ω）で電圧を下げ、D11 が逆起電力を逃がします。"],
+    ["U4", "F", "digital", "r", [62.4, 46.3, 65.7, 49.6], "U4", "U4：BME280", "温度・湿度・気圧センサ（I²C 0x76）。2 秒ごとに読み、イベント行の 5〜7 列に入ります。"],
+    ["U5", "F", "analog", "r", [78.3, 62.4, 81.7, 65.4], "U5", "U5：コンパレータ LTC6752-4", "アンプ出力が VTH（DAC ch A）を超えると D0（Trigger）を High にします。R36 による約 22 mV のヒステリシスつき。入力側は 5VA、出力側は 3.3 V で動きます。"],
+    ["Q1", "F", "analog", "r", [53.7, 48.1, 57.1, 52.4], "Q1", "Q1：リセット用 MOSFET（2N7002）", "D8（TriggerReset）が 20 µs High になると、ピークホールドの C6 を R26（1 kΩ）経由で放電します。"],
+    ["TP1", "FB", "test", "c", [102, 99, 1.4], "TP1", "TP1：AMP_IN", "アンプの入力（R4 のあと）。SiPM のパルスがそのまま見えます（MIP で数 mV）。"],
+    ["TP2", "FB", "test", "c", [102, 94.3, 1.4], "TP2", "TP2：Amplifier", "アンプの出力。ゲインを合わせるときはここを見ます。コンパレータとピークホールドの入力でもあります。"],
+    ["TP3", "FB", "test", "c", [102, 89.6, 1.4], "TP3", "TP3：ANA_OUT", "ピークホールドの出力（C6 の電圧）。A0 とジャック J3 の ANA_EXT にも出ています。"],
+    ["GND1", "FB", "test", "c", [102, 84.9, 1.4], "GND", "GND1：グラウンド", "オシロスコープのプローブのグラウンドをここにつなぎます。"],
+    // ---- main board, back
+    ["U3", "B", "power", "m", [39.6, 38.2, 84.5, 55.4], "Nano ESP32", "U3：Arduino Nano ESP32", "マイコン（ESP32-S3）。USB-C から給電し、USB シリアルと BLE で通信します。3.3 V を基板に供給しています。USB-C は基板の端から少し出ています。"],
+    ["USB", "B", "conn", "r", [38.2, 42.6, 44.2, 50.8], "USB-C", "USB-C コネクタ（Nano ESP32）", "電源（5 V）と通信。電源はここからだけ入れます（VIN は未接続）。"],
+    ["J8", "B", "conn", "r", [36, 82.6, 59.2, 98], "microSD", "J8：microSD スロット", "SPI 接続（CS = D9、MOSI = D11、MISO = D12、SCK = D13）。FAT32 のカードを入れると /LOG0001.TXT から順にログを書きます。カードは基板の端から差し込みます。"],
+    ["R10", "B", "analog", "r", [58.3, 66, 65.7, 73.1], "R10", "R10：ゲイン調整トリマ", "アンプのゲインを ×5.0〜×105 で調整します（G = 1 + (R5 + R10) / R3）。TP2 の波形か、ダッシュボードの ADC ヒストグラムを見ながら回します。TP4 で R10 の電圧も見られます。"],
+    ["U2", "B", "analog", "r", [76, 73.8, 83.4, 79.3], "U2", "U2：オペアンプ LT1807", "2 回路入り。U2A が非反転アンプ（×5〜×105）、U2B がピークホールド。5VA で動きます。"],
+    ["HOLD", "B", "analog", "r", [87, 62.6, 91.4, 79.2], "D1/C6", "ピークホールドの部品（D1・D2・C6・R7・R24）", "D1 を通して C6（4.7 nF C0G）を充電し、パルスの最大値を保持します。保持した電圧は R7 ∥ R24 を通して約 427 µs の時定数でゆっくり下がります。"],
+    ["U6", "B", "analog", "r", [86.3, 59, 92.7, 62.5], "U6", "U6：DAC MCP4728", "4 ch・12 bit の DAC（I²C 0x60）。ch A = コンパレータのしきい値 VTH、ch B = SiPM バイアスの微調整、ch C = アンプ入力のオフセット。現行ファームはまだ使っていません。"],
+    ["U1", "B", "power", "r", [74, 66.2, 78, 69.6], "U1", "U1：昇圧 IC LT3461A", "5 V から SiPM のバイアス（約 28〜30 V）をつくります。L1 とセットで動きます。"],
+    ["L1", "B", "power", "r", [73.7, 70.3, 78.2, 73.5], "L1", "L1：昇圧用インダクタ（47 µH）", "U1 の昇圧回路のコイル。"],
+    ["L2", "B", "power", "r", [73.6, 62.9, 75.4, 65], "L2", "L2：HV のフィルタ", "フェライトビーズと C18 で、昇圧回路のリップルを SiPM に入れないようにします。"],
+    ["L3", "B", "power", "r", [78.4, 70, 80.1, 73.5], "L3", "L3：5VA の分離", "フェライトビーズ。デジタル側のノイズがアナログ回路（アンプ・コンパレータ）の 5 V に入らないようにします。"],
+    ["Q2", "B", "digital", "r", [86.7, 41.6, 90.5, 45], "Q2", "Q2：振動モーター駆動（AO3400A）", "A7 の信号でモーターの電流を入り切りします。R48（100 kΩ）でゲートをプルダウン。"],
+    ["TP4", "B", "test", "c", [44, 58.2, 1.4], "TP4", "TP4：R10 の電圧", "ゲイントリマ R10 の端の電圧。ゲインの確認に使います。"],
+    // ---- sensor board
+    ["SiPM1", "F", "analog", "r", [122.6, 52.6, 129.4, 59.4], "SiPM", "SiPM1：MICROFC-60035", "onsemi の SiPM。受光面 6 × 6 mm、マイクロセル 35 µm（約 1 万 9 千個）、降伏電圧 24.2〜24.7 V。この面にシンチレータを密着させます。"],
+    ["J1", "B", "conn", "r", [110.6, 51.7, 120.7, 61.3], "J1", "J1：読み出し基板への接続", "読み出し基板の J2 に差す 6 ピン。HV を受け取り、SiPM の信号を送ります。"],
+    ["FILT", "B", "power", "r", [121.4, 44, 130.6, 51.4], "HV フィルタ", "HV フィルタ（R11・R13・C11・C8〜C10）", "49.9 Ω と 100 nF、4.7 µF × 3 で HV をきれいにしてから SiPM のカソードに入れます。C8〜C10 はパルスの電荷を供給するコンデンサでもあります。"],
+    ["R12", "B", "analog", "r", [125, 60.6, 126.8, 63], "R12", "R12：信号の負荷抵抗（49.9 Ω）", "SiPM のアノード電流をここで電圧に変えます。MIP で数 mV。"],
+    ["J9", "B", "conn", "r", [139.5, 50.2, 143.8, 55.2], "U.FL", "J9：ファスト出力（U.FL）", "SiPM のファスト出力。数 ns の速い波形をオシロスコープで見るときに使います。R45（49.9 Ω、未実装）で終端できます。"],
+    ["J10", "B", "conn", "r", [138.3, 55.6, 145.7, 61.1], "J10", "J10：同軸ケーブル直付けパッド", "J9 と同じファスト出力。U.FL を使わずに、細い同軸ケーブルを直接はんだ付けするためのパッドです。"],
+  ];
+  const HOLES = [[62.5, 63], [90, 54], [90, 84], [91, 39], [91, 96], [111, 41], [136, 41], [141, 41], [111, 71], [136, 71], [141, 71]];
+  let side = "F", cat = "all", sel = null;
+  // the sensor board is drawn 6 mm further right than in the panel so the two boards read as separate
+  const mirror = x => { const xs = x > 105 ? x + 6 : x; return side === "F" ? xs : (x <= 105 ? 145 - xs : 264 - xs); };
+  const rectAttr = g => { const a = mirror(g[0]), b = mirror(g[2]); return { x: Math.min(a, b), y: g[1], w: Math.abs(b - a), h: g[3] - g[1] }; };
+  function render() {
+    let s = `<rect class="pcb" x="41" y="34" width="63" height="67" rx="1.5"/><rect class="pcb" x="112" y="36" width="40" height="40" rx="1.5"/>`;
+    if (side === "F") s += `<text class="silk" x="49.5" y="57.5">Accel Kitchen LLC</text><text class="silk" x="49.5" y="60">Cosmicray Detector</text>`;
+    s += `<text class="edgeLbl" x="72.5" y="104" text-anchor="middle">読み出し基板（${side === "F" ? "表" : "裏"}）63×67 mm</text><text class="edgeLbl" x="132" y="79.5" text-anchor="middle">センサ子基板（${side === "F" ? "SiPM 面" : "裏"}）</text>`;
+    for (const [x, y] of HOLES) s += `<circle class="hole" cx="${mirror(x)}" cy="${y}" r="1.1"/>`;
+    for (const p of P) {
+      const [ref, sd, ct, sh, geo, lab, name] = p;
+      if (!sd.includes(side)) continue;
+      const dim = cat !== "all" && ct !== cat ? " dim" : "";
+      const cls = `part ${sh === "m" ? "mcu" : ct}${ref === sel ? " sel" : ""}${dim}`;
+      let body, tx, ty, fs;
+      if (sh === "c") { body = `<circle class="b" cx="${mirror(geo[0])}" cy="${geo[1]}" r="${geo[2]}"/>`; tx = mirror(geo[0]); ty = geo[1] + 0.7; fs = 1.5; }
+      else { const r = rectAttr(geo); body = `<rect class="b" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="${sh === "m" ? 1 : 0.5}"/>`; tx = r.x + r.w / 2; ty = r.y + r.h / 2 + 0.8; const em = [...lab].reduce((n, ch) => n + (ch.charCodeAt(0) > 255 ? 1.05 : 0.62), 0); fs = clamp(Math.min(r.w * 0.92 / em, r.h * 0.55), 1.3, 3.2); }
+      if (sh === "c") { // label beside the pad
+        s += `<g class="${cls}" data-ref="${ref}" tabindex="0" role="button" aria-label="${name}"><title>${name}</title>${body}<text x="${tx > 72.5 ? tx - 2.2 : tx + 2.2}" y="${ty}" font-size="1.9" text-anchor="${tx > 72.5 ? "end" : "start"}" style="fill:#e8f3ec">${lab}</text></g>`;
+      } else s += `<g class="${cls}" data-ref="${ref}" tabindex="0" role="button" aria-label="${name}"><title>${name}</title>${body}<text x="${tx}" y="${ty}" font-size="${fs}" text-anchor="middle">${lab}</text></g>`;
+    }
+    svg.innerHTML = s;
+  }
+  function pick(ref) {
+    sel = ref; const p = P.find(q => q[0] === ref); if (!p) return;
+    info.innerHTML = `<b class="ref">${ref}</b><b>${p[6].replace(/^[^：]*：/, "")}</b>　${p[7]}`;
+    render();
+  }
+  svg.addEventListener("click", e => { const gp = e.target.closest(".part[data-ref]"); if (gp) pick(gp.dataset.ref); });
+  svg.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { const gp = e.target.closest(".part[data-ref]"); if (gp) { e.preventDefault(); pick(gp.dataset.ref); } } });
+  $("#sideSeg").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b || b.dataset.s === side) return;
+    $$("#sideSeg button").forEach(x => x.classList.toggle("on", x === b));
+    const next = b.dataset.s;
+    if (reduced) { side = next; render(); return; }
+    svg.classList.add("flip");
+    setTimeout(() => { side = next; render(); svg.style.transition = "none"; svg.classList.remove("flip"); svg.style.transform = "rotateY(-90deg)"; svg.getBoundingClientRect(); svg.style.transition = ""; svg.style.transform = ""; }, 320);
+  });
+  $("#catChips").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; cat = b.dataset.c; $$("#catChips button").forEach(x => x.classList.toggle("on", x === b)); render(); });
+  render();
+})();
+
+// ============================================================ 03 assembly (isometric, explode)
+(function assembly() {
+  const svg = $("#assySvg"), btn = $("#assyBtn"), info = $("#assyInfo");
+  const S = 3.3, OX = 300, OY = 240, C30 = Math.cos(Math.PI / 6), S30 = 0.5;
+  const iso = (x, y, z) => [OX + (x - y) * C30 * S, OY + (x + y) * S30 * S - z * S];
+  const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16); const f = c => clamp(Math.round(c * k), 0, 255); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
+  // layer: id, name, z-offset when exploded, boxes [x0,y0,z0,x1,y1,z1,color,alpha]
+  const L = [
+    { id: "nano", name: "Arduino Nano ESP32（裏）", dz: -22, boxes: [[-1.4, 4.2, -10, 43.5, 21.6, -8.4, "#2d3640", 1], [-3, 9, -10, 3, 17, -6.8, "#b0bec5", 1], [3, 4.6, -8.4, 40, 5.6, -1.6, "#37474f", 1], [3, 20.2, -8.4, 40, 21.2, -1.6, "#37474f", 1]],
+      txt: "マイコン。読み出し基板の裏側に、ピンソケットで差します。USB-C は基板の端から少し出ています。" },
+    { id: "sd", name: "microSD（裏）", dz: -10, boxes: [[-5, 48.6, -1.8, 18, 64, 0, "#cfd8dc", 1]], txt: "microSD スロットも読み出し基板の裏にあり、基板の端からカードを差します。" },
+    { id: "main", name: "読み出し基板（表）", dz: 0, boxes: [[0, 0, 0, 63, 67, 1.6, "#1f6b47", 1], [4.3, 50, 1.6, 11.7, 67, 6.6, "#cfd8dc", 1], [15.3, 50, 1.6, 22.7, 67, 6.6, "#cfd8dc", 1], [26.3, 50, 1.6, 33.7, 67, 6.6, "#cfd8dc", 1], [37.3, 50, 1.6, 44.7, 67, 6.6, "#cfd8dc", 1], [26, 31, 1.6, 32, 39, 10, "#212121", 1], [28, 8.6, 1.6, 43, 17.4, 5, "#263238", 1], [55.4, 24, 1.6, 56.6, 51, 28, "#1565c0", 1]],
+      txt: "表には OUT・IN1〜3 のジャック（手前の 4 つ）、センサ接続 J2（中央の黒）、ブザー、横に立てた OLED（青）があります。" },
+    { id: "sub", name: "センサ子基板（SiPM を上に）", dz: 20, boxes: [[9, 15, 10, 49, 55, 11.6, "#1f6b47", 1], [26, 32, 11.6, 32, 38, 12.4, "#111111", 1], [25.5, 31, 1.6, 32.5, 39, 10, "#9e9e9e", 0.9]],
+      txt: "SiPM（黒）を上に向けて、J1 を J2 に差します。四隅は M2 のスペーサで支えます。" },
+    { id: "scint", name: "シンチレータ（反射材で包む）", dz: 46, boxes: [[4, 10, 12.4, 54, 60, 22.4, "#4fc3f7", 0.55]],
+      txt: "プラスチックシンチレータ。SiPM の面に密着させ（光学グリスを使うとよい）、反射材で包み、さらに全体を遮光します。大きさは例です。" },
+  ];
+  let ex = 0, sel = null, cancel = null;
+  function box(b, dz) {
+    const [x0, y0, z0, x1, y1, z1, col, a] = b, Z0 = z0 + dz, Z1 = z1 + dz;
+    const pt = (x, y, z) => iso(x, y, z).map(v => v.toFixed(1)).join(",");
+    const top = [pt(x0, y0, Z1), pt(x1, y0, Z1), pt(x1, y1, Z1), pt(x0, y1, Z1)].join(" ");
+    const right = [pt(x1, y0, Z0), pt(x1, y1, Z0), pt(x1, y1, Z1), pt(x1, y0, Z1)].join(" ");
+    const left = [pt(x0, y1, Z0), pt(x1, y1, Z0), pt(x1, y1, Z1), pt(x0, y1, Z1)].join(" ");
+    return `<g opacity="${a}"><polygon class="face" points="${left}" fill="${shade(col, 0.62)}"/><polygon class="face" points="${right}" fill="${shade(col, 0.8)}"/><polygon class="face" points="${top}" fill="${col}" stroke="rgba(0,0,0,.25)" stroke-width=".6"/></g>`;
+  }
+  function render() {
+    let s = "";
+    const lbl = [];
+    for (const l of L) {
+      const dz = l.dz * ex;
+      const bxs = l.boxes.slice().sort((a, b) => (a[2] - b[2]) || ((a[0] + a[1]) - (b[0] + b[1])));
+      s += `<g class="layer" data-id="${l.id}" style="cursor:pointer">${bxs.map(b => box(b, dz)).join("")}</g>`;
+      const b0 = l.boxes[0];
+      const anchor = iso(b0[3], (b0[1] + b0[4]) / 2, b0[5] + dz);
+      lbl.push({ l, anchor });
+    }
+    // labels on the right, sorted by anchor y
+    lbl.sort((a, b) => a.anchor[1] - b.anchor[1]);
+    const col = cssv("--text"), muted = cssv("--muted"), acc = cssv("--accent");
+    let ly = 40;
+    for (const { l, anchor } of lbl) {
+      const y = Math.max(ly, anchor[1]); ly = y + 34;
+      const on = sel === l.id;
+      s += `<path d="M${anchor[0].toFixed(1)},${anchor[1].toFixed(1)} L${(anchor[0] + 20).toFixed(1)},${y} L560,${y}" fill="none" stroke="${on ? acc : muted}" stroke-width="${on ? 1.8 : 1}" stroke-dasharray="${on ? "" : "3 3"}"/>`;
+      s += `<text x="566" y="${y + 4}" font-size="13" style="fill:${on ? acc : col};font-weight:${on ? 700 : 400}" data-id="${l.id}" class="layer">${l.name}</text>`;
+    }
+    svg.innerHTML = s;
+  }
+  function go(target) {
+    if (cancel) cancel();
+    const from = ex;
+    cancel = tween(700, f => { const e = f < .5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2; ex = lerp(from, target, e); render(); });
+    btn.textContent = target ? "組み立てる" : "分解して見る";
+  }
+  btn.addEventListener("click", () => go(ex > 0.5 ? 0 : 1));
+  svg.addEventListener("click", e => { const g = e.target.closest("[data-id]"); if (!g) return; sel = g.dataset.id; const l = L.find(q => q.id === sel); info.innerHTML = `<b>${l.name}</b>　${l.txt}`; render(); });
+  onRedraw(render); render();
+  if (!reduced && "IntersectionObserver" in window) { const io = new IntersectionObserver(es => { if (es[0].isIntersecting) { io.disconnect(); setTimeout(() => go(1), 400); } }, { threshold: 0.6 }); io.observe(svg); }
+})();
+
+// ============================================================ 04 signal chain model (same model as circuit.html)
+const AFE = (function () {
+  const DT = 0.5, T = 1600, N = Math.round(T / DT);
+  function lag(x, tau) { const a = Math.exp(-DT / tau), y = new Float64Array(x.length); let p = 0; for (let i = 0; i < x.length; i++) { p = a * p + (1 - a) * x[i]; y[i] = p; } return y; }
+  let base = new Float64Array(N); base[1] = 1;
+  for (const tau of [2.1, 95, 170]) base = lag(base, tau);
+  let m = 0; base.forEach(v => m = Math.max(m, v)); for (let i = 0; i < N; i++) base[i] /= m;
+  const MIP_R12 = 5.2e-3, RAIL = 4.9, SR = 0.14, HOLD_SLEW = 30e-3 / 4.7e-9 * 1e-9, TAU_DROOP = 4.7e-9 * 90.9e3 * 1e6; // droop in us
+  function run(E, R10, VTH) {
+    const R3 = 100, R5 = 402, C7 = 2.2, Rf = R5 + R10, k = Rf / R3, G = 1 + k;
+    const tauF = Math.max(Rf * C7 * 1e-3, 1e-3), tauG = G / (2 * Math.PI * 0.325);
+    const vin = base.map(v => v * MIP_R12 * E);
+    const f = lag(vin, tauF), lin = new Float64Array(N); for (let i = 0; i < N; i++) lin[i] = vin[i] + k * f[i];
+    const ideal = lag(lin, tauG), amp = new Float64Array(N); let prev = 0;
+    for (let i = 0; i < N; i++) { let d = ideal[i] - prev; d = clamp(d, -SR * DT, SR * DT); prev = clamp(prev + d, 0, RAIL); amp[i] = prev; }
+    const hold = new Float64Array(N); let v = 0;
+    for (let i = 0; i < N; i++) { if (amp[i] > v) v = Math.min(amp[i], v + HOLD_SLEW * DT); hold[i] = v; }
+    // comparator with hysteresis (upper = VTH*1.0067, lower = upper - 22 mV)
+    const trig = new Uint8Array(N); let st = 0; const up = VTH * 1.0067, lo = up - 0.022;
+    for (let i = 0; i < N; i++) { if (!st && amp[i] > up) st = 1; else if (st && amp[i] < lo) st = 0; trig[i] = st; }
+    let ap = 0, ip = 0; for (let i = 0; i < N; i++) if (amp[i] > ap) { ap = amp[i]; ip = i; }
+    const held = hold[N - 1];
+    return { G, vin, amp, hold, trig, ampPeak: ap, tPeak: ip * DT, held, r12: MIP_R12 * E, fired: trig.some(x => x), clip: ap >= RAIL - 1e-3, DT, N, TAU_DROOP };
+  }
+  return { run, DT, T };
+})();
+function adcCounts(v) { return Math.round(clamp(v / 3.1, 0, 1) * 4095); }
+
+(function signalChain() {
+  const sv = $("#sigSvg"), info = $("#sigInfo"), dots = $("#sigDots");
+  const TXT = {
+    sipm: "<b>SiPM＋シンチレータ（センサ子基板）</b>　シンチレータの光で SiPM のマイクロセルが点火し、アノード電流が R12（49.9 Ω）で電圧になります。MIP 1 個で約 5 mV（60035＋プラスチックの実測からの見積もり）。",
+    prot: "<b>入力保護</b>　R4（1 kΩ）と D3（BAT54S）で、アンプの入力を 0 V〜5VA にクランプします。DAC ch C から R38（100 kΩ）でオフセットを足せます。TP1 で見られます。",
+    amp: "<b>U2A 非反転アンプ</b>　ゲインは G = 1 + (R5 + R10) / R3 = 1 + (402 Ω + R10) / 100 Ω で、×5.0〜×105。C7（2.2 pF）で高い周波数のゲインを落とし、発振とノイズを抑えます。出力は TP2。",
+    hold: "<b>U2B ピークホールド</b>　D1 を通して C6（4.7 nF）を充電し、パルスの最大値を保持します。帰還は C6 側からとっているので、D1 の電圧降下は打ち消されます。マイコンが読み終えると D8 → Q1 で放電します。出力は TP3（ANA_OUT）。",
+    comp: "<b>U5 コンパレータ</b>　アンプ出力が VTH を超えると D0 を High にし、マイコンに割り込みをかけます（DIGITAL / DUAL モード）。正帰還（R36）で約 22 mV のヒステリシスがあります。",
+    buf: "<b>U7 バッファ → J3</b>　ピークホールドの電圧を ×1 でバッファし、R39（1 kΩ）を通して OUT ジャックの ANA_EXT に出します。ほかの検出器の Ana 列に入ります。",
+    mcu: "<b>Arduino Nano ESP32</b>　A0 でピークホールドを 12 bit で読み、D0 でトリガーを受け、D8 でピークホールドを空にします。I²C で DAC・BME280・OLED、SPI で microSD を扱います。",
+    fast: "<b>J9 ファスト出力</b>　SiPM の専用ファスト出力（容量結合の速い信号）を、そのまま U.FL に出します。基板上の回路は通りません。",
+    dac: "<b>U6 DAC（MCP4728）</b>　I²C で設定する 4 ch の電圧源。ch A = VTH、ch B = SiPM バイアス、ch C = オフセット。v2.1 で追加しました（現行ファームは未対応）。",
+  };
+  sv.addEventListener("click", e => { const b = e.target.closest(".blk"); if (!b) return; $$(".blk", sv).forEach(x => x.classList.toggle("sel", x === b)); info.innerHTML = TXT[b.dataset.k]; });
+  function flowDots() {
+    if (reduced) return;
+    const seq = [["sw0", 0, 0.14], ["sw1", 0.14, 0.28], ["sw2", 0.28, 0.46], ["sw3", 0.28, 0.46], ["sw4", 0.46, 0.66], ["sw6", 0.46, 0.6], ["sw5", 0.46, 0.66], ["sw7", 0.74, 0.96]];
+    const els = seq.map(([id]) => { const c = document.createElementNS("http://www.w3.org/2000/svg", "circle"); c.setAttribute("r", 6); c.setAttribute("fill", id === "sw7" ? cssv("--c-reset") : id === "sw5" || id === "sw3" ? cssv("--c-trig") : cssv("--c-hold")); c.style.opacity = 0; dots.appendChild(c); return c; });
+    tween(2600, f => {
+      seq.forEach(([id, a, b], i) => { const p = $("#" + id), c = els[i]; if (f < a || f > b) { c.style.opacity = 0; p.classList.remove("hot"); return; } const L = p.getTotalLength(), q = p.getPointAtLength(L * (f - a) / (b - a)); c.setAttribute("cx", q.x); c.setAttribute("cy", q.y); c.style.opacity = 1; p.classList.add("hot"); });
+    }, () => { els.forEach(e => e.remove()); $$(".wire", sv).forEach(p => p.classList.remove("hot")); });
+  }
+  // ----- waveform panel
+  const E = $("#sgE"), R = $("#sgR"), V = $("#sgV"), read = $("#sgRead"), nsCv = $("#nsCv"), usCv = $("#usCv");
+  const eVal = () => Math.pow(10, lerp(Math.log10(0.1), Math.log10(20), E.value / 1000));
+  const setE = e => E.value = Math.round((Math.log10(e) - Math.log10(0.1)) / (Math.log10(20) - Math.log10(0.1)) * 1000);
+  let res = null, prog = 1, cancel = null;
+  const T_A0 = 58;            // us after trigger (firmware: 50 us sync + digitalRead x3 + 5 us)
+  function compute() {
+    res = AFE.run(eVal(), +R.value, +V.value / 1000);
+    $("#sgEo").textContent = "MIP × " + eVal().toFixed(2);
+    $("#sgRo").textContent = (R.value >= 1000 ? (R.value / 1000).toFixed(2) + " kΩ" : R.value + " Ω") + "（×" + res.G.toFixed(1) + "）";
+    $("#sgVo").textContent = fmtV(+V.value / 1000);
+    const atRead = res.held * Math.exp(-T_A0 / res.TAU_DROOP);
+    const counts = adcCounts(Math.min(atRead, 3.3));
+    read.innerHTML = ro("DC ゲイン", "×" + res.G.toFixed(1)) + ro("TP1 のピーク", fmtV(res.r12)) +
+      ro("TP2 のピーク", fmtV(res.ampPeak), res.clip ? "alert" : "") + ro("TP3 ホールド値", fmtV(res.held)) +
+      ro("A0 の読み（約 58 µs 後）", counts + (counts >= 4095 ? "（上限）" : ""), counts >= 4095 ? "alert" : "") +
+      ro("コンパレータ", res.fired ? "反応する" : "反応しない", res.fired ? "good" : "warn");
+  }
+  function drawNs() {
+    const c = cv2d(nsCv), r = res, lane = 34;
+    const ymax = Math.max(r.ampPeak, +V.value / 1000, r.r12 * r.G) * 1.18 || 0.05;
+    const ax = axes({ g: c.g, w: c.w, h: c.h - lane }, { x0: 0, x1: 1400, y0: 0, y1: Math.max(ymax, 0.02), L: 54, B: 24, xt: niceTicks(0, 1400, 7), xf: v => v + "", yt: niceTicks(0, Math.max(ymax, 0.02), 4), yf: v => fmtV(v), xl: "時間 [ns]" });
+    const n = Math.floor(AFE.T / AFE.DT * prog), step = 4;
+    const ptsA = [], ptsH = [], ptsI = [];
+    for (let i = 0; i < n && i * AFE.DT <= 1400; i += step) { const t = i * AFE.DT; ptsI.push([ax.X(t), ax.Y(Math.min(r.vin[i] * r.G, ymax * 1.5))]); ptsA.push([ax.X(t), ax.Y(r.amp[i])]); ptsH.push([ax.X(t), ax.Y(r.hold[i])]); }
+    c.g.save(); c.g.beginPath(); c.g.rect(ax.L, ax.T, c.w - ax.L - ax.R, c.h - lane - ax.T - ax.B); c.g.clip();
+    polyline(c.g, ptsI, cssv("--c-sig"), 1.5, [4, 3]);
+    polyline(c.g, ptsH, cssv("--c-hold"), 2.5);
+    polyline(c.g, ptsA, cssv("--c-amp"), 2.2);
+    c.g.restore();
+    hline(c.g, ax, +V.value / 1000, cssv("--c-reset"), [6, 4], "VTH");
+    if (r.clip) { c.g.fillStyle = cssv("--danger"); c.g.font = "bold 11px " + FONT; c.g.textAlign = "left"; c.g.fillText("TP2 が 5VA の上限（約 4.9 V）で頭打ち", ax.L + 8, ax.T + 14); }
+    // trigger lane
+    const y0 = c.h - 8, y1 = c.h - lane + 6, pts = [];
+    for (let i = 0; i < n && i * AFE.DT <= 1400; i += step) { const t = i * AFE.DT; pts.push([ax.X(t), r.trig[i] ? y1 : y0]); }
+    c.g.fillStyle = cssv("--muted"); c.g.font = "11px " + FONT; c.g.textAlign = "right"; c.g.fillText("D0", ax.L - 6, (y0 + y1) / 2 + 4);
+    polyline(c.g, pts, cssv("--c-trig"), 2);
+  }
+  function drawUs() {
+    const c = cv2d(usCv), r = res, g = c.g;
+    const L = 92, R = 14, X = t => L + (t + 10) / 170 * (c.w - L - R);
+    const lanes = [["ANA_OUT", 70], ["D0 Trigger", 22], ["D7 COIN_OUT", 22], ["D8 Reset", 22]];
+    let y = 12; const lane = {};
+    for (const [nm, hh] of lanes) { lane[nm] = [y, y + hh]; y += hh + 18; }
+    g.strokeStyle = cssv("--grid"); g.lineWidth = 1; g.fillStyle = cssv("--muted"); g.font = "11px " + FONT;
+    for (const t of [0, 25, 50, 75, 100, 125, 150]) { g.beginPath(); g.moveTo(X(t), 8); g.lineTo(X(t), c.h - 22); g.stroke(); g.textAlign = "center"; g.fillText(t, X(t), c.h - 8); }
+    g.textAlign = "right"; g.fillText("[µs]", L - 8, c.h - 8);
+    for (const [nm] of lanes) { g.textAlign = "right"; g.fillStyle = cssv("--muted"); g.fillText(nm, L - 8, (lane[nm][0] + lane[nm][1]) / 2 + 4); }
+    const tmax = -10 + 170 * prog;
+    const tR = 96, tRe = tR + 20;
+    // analog: hold
+    const [a0, a1] = lane["ANA_OUT"], vmax = Math.max(r.held, 0.02) * 1.15, Ya = v => a1 - v / vmax * (a1 - a0);
+    const ph = [];
+    for (let t = -10; t <= Math.min(160, tmax); t += 0.5) {
+      let v = 0;
+      if (t >= 0) { v = r.held * Math.exp(-t / r.TAU_DROOP); if (t >= tR) v = r.held * Math.exp(-tR / r.TAU_DROOP) * Math.exp(-(t - tR) / 4.7); }
+      ph.push([X(t), Ya(v)]);
+    }
+    polyline(g, ph, cssv("--c-hold"), 2.4);
+    const dig = (nm, on, col) => { const [d0, d1] = lane[nm], pts = []; for (let t = -10; t <= Math.min(160, tmax); t += 0.25) pts.push([X(t), on(t) ? d0 + 2 : d1]); polyline(g, pts, col, 2); };
+    dig("D0 Trigger", t => t >= 0 && t < 0.6 + (r.fired ? 0.3 : 0), cssv("--c-trig"));
+    dig("D7 COIN_OUT", t => t >= 1, cssv("--c-coin"));
+    dig("D8 Reset", t => t >= tR && t < tRe, cssv("--c-reset"));
+    // read markers
+    const marks = [[52, "DIG_IN を読む", "D7 COIN_OUT"], [T_A0, "A0 を読む", "ANA_OUT"], [70, "Ana1", "ANA_OUT"], [78, "Ana2", "ANA_OUT"], [86, "Ana3", "ANA_OUT"]];
+    g.font = "11px " + FONT;
+    for (const [t, lab, ln] of marks) {
+      if (t > tmax) continue;
+      const [l0, l1] = lane[ln]; g.fillStyle = cssv("--c-sig"); g.beginPath(); g.arc(X(t), ln === "ANA_OUT" ? Ya(r.held * Math.exp(-t / r.TAU_DROOP)) : (l0 + l1) / 2, 4.5, 0, 7); g.fill();
+      if (lab.length > 4) { g.textAlign = "left"; g.fillText(lab, X(t) + 7, ln === "ANA_OUT" ? a0 + 10 : l0 - 3); }
+    }
+    if (tmax > tRe) { g.fillStyle = cssv("--muted"); g.textAlign = "left"; g.fillText("このあと 1 行を出力し、COIN_OUT を下げる →", X(tRe) + 6, lane["D8 Reset"][0] - 4); }
+    g.fillStyle = cssv("--c-hold"); g.textAlign = "left"; g.fillText(fmtV(r.held) + " → 約 " + fmtV(r.held * Math.exp(-T_A0 / r.TAU_DROOP)) + "（58 µs 後）", X(0) + 6, a1 - 6);
+  }
+  function drawAll() { drawNs(); drawUs(); }
+  function play() { compute(); if (cancel) cancel(); flowDots(); cancel = tween(2400, f => { prog = f; drawAll(); }); }
+  [E, R, V].forEach(el => el.addEventListener("input", () => { compute(); prog = 1; drawAll(); }));
+  $$("[data-e]").forEach(b => b.addEventListener("click", () => { setE(+b.dataset.e); compute(); play(); }));
+  $("#sgPlay").addEventListener("click", play);
+  V.value = 60; compute(); drawAll();
+  onRedraw(drawAll);
+})();
+
+// ============================================================ 05 HV calculator
+(function hv() {
+  const D = $("#hvD"), Tm = $("#hvT"), B = $("#hvB"), read = $("#hvRead"), cv = $("#hvCv");
+  const HV = v => 1.255 + 221e3 * (1.255 / 10e3 + (1.255 - v) / 330e3);
+  function update() {
+    const vd = +D.value, t = +Tm.value, vb21 = +B.value, hv = HV(vd), vbr = vb21 + 0.0215 * (t - 21), ov = hv - vbr;
+    $("#hvDo").textContent = vd.toFixed(2) + " V"; $("#hvTo").textContent = t.toFixed(1) + " °C"; $("#hvBo").textContent = vb21.toFixed(2) + " V";
+    const ok = ov >= 1 && ov <= 5;
+    read.innerHTML = ro("HV（バイアス）", hv.toFixed(2) + " V") + ro("この温度の V<sub>br</sub>", vbr.toFixed(2) + " V") + ro("過電圧", ov.toFixed(2) + " V", ok ? "good" : "warn") + ro("判定", ok ? "推奨範囲内" : (ov > 5 ? "推奨より高い" : "推奨より低い"), ok ? "good" : "warn");
+    const c = cv2d(cv), g = c.g, L = 20, R = 20, X = v => L + (v - 23) / 8 * (c.w - L - R), y0 = 40, y1 = 90;
+    g.fillStyle = cssv("--surface-2"); g.fillRect(L, y0, c.w - L - R, y1 - y0);
+    g.fillStyle = "rgba(46,125,50,0.22)"; g.fillRect(X(vbr + 1), y0, X(vbr + 5) - X(vbr + 1), y1 - y0);
+    g.fillStyle = "rgba(144,164,174,0.45)"; g.fillRect(X(24.2 + 0.0215 * (t - 21)), y0, X(24.7 + 0.0215 * (t - 21)) - X(24.2 + 0.0215 * (t - 21)), y1 - y0);
+    g.strokeStyle = cssv("--axis"); g.strokeRect(L + .5, y0 + .5, c.w - L - R - 1, y1 - y0 - 1);
+    g.fillStyle = cssv("--muted"); g.font = "11px " + FONT; g.textAlign = "center";
+    for (let v = 23; v <= 31; v++) g.fillText(v + " V", X(v), y1 + 16);
+    g.fillText("V_br", X(24.45 + 0.0215 * (t - 21)), y1 - 8);
+    g.fillStyle = cssv("--ok"); g.fillText("推奨（V_br + 1〜5 V）", X(vbr + 3), y0 + 16);
+    const mark = (v, col, lab, dash, ly) => { g.save(); g.strokeStyle = col; g.lineWidth = 2; if (dash) g.setLineDash(dash); g.beginPath(); g.moveTo(X(v), y0 - 4); g.lineTo(X(v), y1 + 4); g.stroke(); g.restore(); g.fillStyle = col; g.font = "bold 11px " + FONT; g.textAlign = "center"; g.fillText(lab, clamp(X(v), L + 40, c.w - R - 40), ly); };
+    mark(29.0, cssv("--muted"), "v2 相当 29.0 V", [5, 4], y1 + 32);
+    mark(HV(0), cssv("--muted"), "DAC 0 V で 29.8 V", [2, 3], y1 + 48);
+    mark(hv, cssv("--accent"), "いま " + hv.toFixed(2) + " V", null, 22);
+  }
+  [D, Tm, B].forEach(e => e.addEventListener("input", update));
+  onRedraw(update); update();
+})();
+</script>
+
+<script>
+"use strict";
+// ============================================================ shared: OLED renderer (Adafruit GFX-like text layout)
+function oledDraw(cv, ops) {
+  const S = 4;
+  if (cv.width !== 128 * S) { cv.width = 128 * S; cv.height = 64 * S; }
+  const g = cv.getContext("2d");
+  g.fillStyle = "#02060a"; g.fillRect(0, 0, cv.width, cv.height);
+  g.save(); g.fillStyle = "#c8f1ff"; g.textBaseline = "top"; g.shadowColor = "rgba(140,225,255,.55)"; g.shadowBlur = 5;
+  let cx = 0, cy = 0, sz = 1;
+  for (const op of ops) {
+    if (op.cursor) { cx = op.cursor[0]; cy = op.cursor[1]; }
+    if (op.size) sz = op.size;
+    if (op.text != null) for (const ch of op.text) {
+      if (ch === "\n") { cx = 0; cy += 8 * sz; continue; }
+      if (cx + 6 * sz > 128) { cx = 0; cy += 8 * sz; }
+      if (cy < 64 && ch !== " ") { g.font = `700 ${7.4 * sz * S}px ${MONO}`; g.fillText(ch, cx * S + 0.2 * S, cy * S + 0.2 * S); }
+      cx += 6 * sz;
+    }
+  }
+  g.restore();
+  g.fillStyle = "rgba(0,0,0,.38)";
+  for (let i = 0; i < 64; i++) g.fillRect(0, i * S + S - 1, cv.width, 1);
+  for (let j = 0; j < 128; j++) g.fillRect(j * S + S - 1, 0, 1, cv.height);
+}
+function oledStatus(s) {
+  const el = s.elapsedS, hh = Math.floor(el / 3600), mm = Math.floor(el / 60) % 60, ss = Math.floor(el) % 60;
+  let t = "Accel Kitchen v2\n" + `Cnt:${s.count} T:${hh}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}\n` +
+    `Rate: ${s.avg.toFixed(2)}+/-${s.std.toFixed(2)}\n` + `Thr:${s.thr} Duty:${s.duty}\n`;
+  if (s.temp != null) t += `T:${s.temp.toFixed(1)}C ${s.hum.toFixed(0)}%\n${s.press.toFixed(1)}hPa`;
+  return [{ size: 1 }, { cursor: [0, 0] }, { text: t }];
+}
+function oledOpening(thr, duty, name) {
+  return [{ size: 2 }, { cursor: [8, 0] }, { text: `Accel Kitchen v2\nSignal threshold: ${thr}\nPWM Duty: ${duty}\nBLE: ${name}\n` }];
+}
+// ============================================================ shared: audio
+const AUDIO = (function () {
+  let ctx = null, busyUntil = 0;
+  function ensure() { if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ctx = new A(); } if (ctx.state === "suspended") ctx.resume(); return ctx; }
+  function tone(f, ms, at) {
+    const c = ensure(); if (!c) return;
+    const t0 = Math.max(c.currentTime + 0.01, at || 0), o = c.createOscillator(), g = c.createGain();
+    o.type = "square"; o.frequency.value = f; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.035, t0 + 0.003);
+    g.gain.setValueAtTime(0.035, t0 + ms / 1000 - 0.004); g.gain.linearRampToValueAtTime(0, t0 + ms / 1000);
+    o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + ms / 1000 + 0.02);
+    return t0 + ms / 1000;
+  }
+  // queued like the firmware's single tone channel
+  function queue(f, ms) { const c = ensure(); if (!c || busyUntil - c.currentTime > 0.6) return; busyUntil = tone(f, ms, Math.max(c.currentTime, busyUntil)); }
+  return { ensure, tone, queue };
+})();
+function beepFreq(adc, thr, fmin, fmax) {
+  const t = Math.max(thr, 1); let x = 0;
+  if (adc > t && 4095 > t) x = clamp((Math.log(adc) - Math.log(t)) / (Math.log(4095) - Math.log(t)), 0, 1);
+  return { x, f: Math.round(fmin * Math.exp(x * Math.log(fmax / fmin))) };
+}
+const vibMs = (x, a, b) => Math.round(a * Math.exp(x * Math.log(b / a)));
+
+// ============================================================ 06 quick start checklist + OLED example
+(function quick() {
+  const saved = store.get("crd.qs", {});
+  $$("#qsList input").forEach(cb => {
+    cb.checked = !!saved[cb.id]; cb.closest("li").classList.toggle("done", cb.checked);
+    cb.addEventListener("change", () => { saved[cb.id] = cb.checked; store.set("crd.qs", saved); cb.closest("li").classList.toggle("done", cb.checked); });
+  });
+  $("#qsReset").addEventListener("click", () => { $$("#qsList input").forEach(cb => { cb.checked = false; cb.closest("li").classList.remove("done"); }); store.set("crd.qs", {}); });
+  oledDraw($("#oledDemo"), oledStatus({ elapsedS: 3611, count: 1480, avg: 0.4156, std: 0.0108, thr: 135, duty: 96, temp: 24.6, hum: 51.2, press: 1008.7 }));
+})();
+
+// ============================================================ 07 virtual device
+const SIM = (function () {
+  const out = $("#simOut"), inp = $("#simIn"), led = $("#simLed"), bz = $("#simBz"), vibEl = $("#simVib"), oled = $("#simOled");
+  const btnP = $("#simPower"), btnR = $("#simReset"), rateEl = $("#simRate"), speedEl = $("#simSpeed"), sndEl = $("#simSound"), bleEl = $("#simBle"), boardEl = $("#simBoard");
+  const SPEEDS = [1, 5, 20, 60];
+  const prefs = { margin: 50, duty: 96, sd: true, ext: true, oled: true, buzz: true, vib: true, fmin: 500, fmax: 4000, bms: 25, vmin: 20, vmax: 120, name: "CosmicRay", thr: 120 };
+  let st = null, on = false, gen = 0, simT = 0, logNo = 0, queue = [], running = false, printed = 0, skipped = 0, realAcc = 0, noted = {};
+  const speed = () => SPEEDS[+speedEl.value];
+  const v21 = () => boardEl.value === "v21";
+  const rate = () => 0.05 * Math.pow(400, rateEl.value / 100);
+  function labels() {
+    const r = rate(); $("#simRateO").textContent = `${r < 1 ? r.toFixed(2) : r.toFixed(1)} 回/秒（約 ${Math.sqrt(r * 60).toFixed(1)} cm 角）`;
+    $("#simSpeedO").textContent = speed() === 1 ? "×1（実時間）" : "×" + speed();
+  }
+  const W = ms => new Promise(res => setTimeout(res, ms / speed()));
+  function line(text, cls) {
+    const d = document.createElement("div"); if (cls) d.className = cls; d.textContent = text; out.appendChild(d);
+    while (out.childNodes.length > 500) out.removeChild(out.firstChild);
+    const nearBottom = out.scrollHeight - out.scrollTop - out.clientHeight < 80;
+    if (nearBottom) out.scrollTop = out.scrollHeight;
+  }
+  const p = t => line(t, t.startsWith("#") ? "hd" : /^[A-Z_]+:/.test(t) && !/^(SD|BLE|BME280): /.test(t) ? "rs" : "");
+  const note = t => line(t, "nt");
+  const noteOnce = (k, t) => { if (!noted[k]) { noted[k] = 1; note(t); } };
+  function fresh() {
+    return { ready: false, counting: false, busy: false, thr: prefs.thr, duty: prefs.duty, mode: "ANALOG", count: 0, startMs: 0, deadUs: 0, scope: false, scopeRate: 3, scopeEnter: 0, scopeN: 0, scopeLast: 0,
+      sdReady: false, sdPath: "", temp: 24.6, hum: 51.2, press: 1008.7, lastOled: 0, opening: false };
+  }
+  function oledUpdate() {
+    if (!on || !st) return;
+    const el = Math.max(0, simT - st.startMs) / 1000, live = Math.max(1e-9, (simT - st.startMs) * 1000 - st.deadUs) / 1e6;
+    oledDraw(oled, oledStatus({ elapsedS: el, count: st.count, avg: st.count > 0 ? st.count / live : 0, std: st.count > 0 ? Math.sqrt(st.count) / live : 0, thr: st.thr, duty: st.duty, temp: st.temp, hum: st.hum, press: st.press }));
+  }
+  const blank = () => oledDraw(oled, []);
+  function sdInit() {
+    p("SD: init OK at 4000000 Hz"); logNo++; st.sdReady = true; st.sdPath = `/LOG${String(logNo).padStart(4, "0")}.TXT`;
+    p("SD: ready"); p("SD: logging to " + st.sdPath);
+  }
+  async function calibrate(margin) {
+    const my = gen;
+    await W(1000); if (my !== gen || !st) return;
+    let mn = 4095, mx = 0; for (let i = 0; i < 100; i++) { const v = Math.round(62 + 6 * gauss()); mn = Math.min(mn, v); mx = Math.max(mx, v); }
+    st.thr = clamp(mx + margin, 0, 4095); prefs.thr = st.thr;
+    p(`### Auto-threshold calib: min=${mn} max=${mx} margin=${margin} -> thr=${st.thr}`);
+  }
+  async function boot(reason) {
+    const my = ++gen; on = true; st = fresh(); queue = []; noted = {};
+    btnP.textContent = "電源を切る"; btnR.disabled = false;
+    note(reason || "（USB を接続しました）"); blank();
+    await W(400); if (my !== gen) return;
+    p(""); p("Booting v2...");
+    p("### Auto-calibrating threshold on boot...");
+    await calibrate(prefs.margin); if (my !== gen) return;
+    p(`BLE: Advertising as '${prefs.name}'`);
+    sdInit();   // the firmware opens the SD card at boot whatever SET_SD says
+    st.opening = true; oledDraw(oled, oledOpening(st.thr, st.duty, prefs.name));
+    await W(2000); if (my !== gen) return;
+    st.opening = false;
+    p("BME280: OK");
+    const hdr = "#".repeat(90);
+    [hdr, "### Accel Kitchen", "### https://accel-kitchen.com/", "### info@accel-kitchen.com", "### SD log file: " + st.sdPath, `### Signal threshold: ${st.thr} (Duty ${st.duty})`, "MODE:ANALOG",
+      prefs.sd ? "SD:ON" : "SD:OFF", prefs.ext ? "EXT:ON" : "EXT:OFF", prefs.oled ? "OLED:ON" : "OLED:OFF", prefs.vib ? "VIB:ON" : "VIB:OFF",
+      "### Event Time[us] ADC[0-4095] Deadtime[us] Temp[C] Hum[%%] Press[hPa] Dig1 Dig2 Dig3 Ana1 Ana2 Ana3", hdr].forEach(p);
+    st.startMs = simT; oledUpdate();
+    await W(900); if (my !== gen) return;
+    st.startMs = simT; st.lastOled = simT; st.ready = true; st.counting = true;
+    if (v21()) noteOnce("v21boot", "（v2.1 基板として動かしています。ブザーは鳴らず、DIGITAL / DUAL では数えません。16 章を参照）");
+    pump();
+  }
+  function powerOff() { gen++; on = false; st = null; queue = []; btnP.textContent = "電源を入れる"; btnR.disabled = true; blank(); note("（USB を抜きました）"); }
+  // ----- events
+  function flashLed() { led.classList.add("on"); clearTimeout(flashLed.t); flashLed.t = setTimeout(() => led.classList.remove("on"), 70); }
+  function buzz(f, ms) {
+    bz.classList.add("on"); clearTimeout(buzz.t); buzz.t = setTimeout(() => bz.classList.remove("on"), Math.max(80, ms));
+    if (sndEl.checked && speed() <= 5) AUDIO.queue(f, ms);
+  }
+  function shake(ms) { vibEl.classList.add("on"); clearTimeout(shake.t); shake.t = setTimeout(() => vibEl.classList.remove("on"), Math.max(80, ms / Math.min(speed(), 5))); }
+  function eventLine(adc, t) {
+    const tUs = Math.round((Math.max(t, st.startMs) - st.startMs) * 1000);
+    const ext = prefs.ext, ana = ext ? [Math.floor(Math.random() * 6), Math.floor(Math.random() * 6), v21() ? Math.floor(Math.random() * 6) : 900 + Math.floor(Math.random() * 1500)] : [0, 0, 0];
+    return `${st.count} ${tUs} ${adc} ${Math.round(st.deadUs)} ${st.temp.toFixed(1)} ${st.hum.toFixed(1)} ${st.press.toFixed(1)} 0 0 0 ${ana[0]} ${ana[1]} ${ana[2]}`;
+  }
+  function handle(adc, t) {
+    // dead time of one event: ~60 us of reads (+50 us coincidence wait), SD write+flush, BLE notifications
+    const dead = 60 + (prefs.ext ? 50 : 0) + (st.sdReady ? 2500 : 0) + (bleEl.checked ? 6200 : 0);
+    st.count++;
+    const ln = eventLine(adc, t);
+    st.deadUs += dead;
+    const { x, f } = beepFreq(adc, st.thr, prefs.fmin, prefs.fmax);
+    if (prefs.buzz && !v21()) buzz(f, prefs.bms);
+    if (prefs.vib) shake(vibMs(x, prefs.vmin, prefs.vmax));
+    flashLed();
+    if (printed < 40) { line(ln, "ev"); printed++; } else skipped++;
+  }
+  function scopeEvent(adc) {
+    if (simT - st.scopeLast < 1000 / st.scopeRate) return;
+    st.scopeLast = simT;
+    const pre = Array.from({ length: 4 }, () => Math.round(62 + 3 * gauss()));
+    const post = Array.from({ length: 5 }, (_, i) => Math.round(adc * Math.exp(-i * 12 / 427) + 2 * gauss()));
+    line(`WF,${st.scopeN++},${Math.round(simT - st.scopeEnter)},U,32,161,12000,${pre.slice(0, 3).join(",")},…,${pre[3]},${post.join(",")},…`, "ev");
+    noteOnce("wf", "（シミュレータでは 161 点のうち一部だけ表示しています）");
+  }
+  function candidates(dtSim) {
+    const s = dtSim / 1000, list = [];
+    const nm = poisson(rate() * s); for (let i = 0; i < nm; i++) list.push({ adc: clamp(Math.round(420 + 70 * moyal()), 0, 4095), mu: true });
+    const nn = poisson(4 * s); for (let i = 0; i < nn; i++) list.push({ adc: Math.round(62 - 20 * Math.log(Math.random() + 1e-9)), mu: false });
+    if (st.mode !== "ANALOG" && !v21()) {           // comparator chatter near the baseline (v2 wiring)
+      const d = st.duty * 1.6, chat = 3e4 * Math.exp(-Math.pow((d - 62) / 12, 2) / 2);
+      const nc = poisson(Math.min(chat, 300) * s); for (let i = 0; i < nc; i++) list.push({ adc: Math.round(62 + 4 * gauss()), mu: false, chatter: true });
+    }
+    // spread the candidates over the frame so event times stay in order
+    list.forEach(c => c.t = simT - Math.random() * dtSim);
+    return list.sort((a, b) => a.t - b.t);
+  }
+  function tick(dt) {
+    const dtSim = dt * speed(); simT += dtSim; realAcc += dt;
+    if (realAcc >= 1000) { realAcc = 0; if (skipped) { note(`（表示を間引きました：${skipped} 行）`); skipped = 0; } printed = 0; }
+    if (!on || !st || !st.ready) return;
+    st.temp += 0.002 * gauss() * Math.sqrt(dtSim / 1000); st.press += 0.003 * gauss() * Math.sqrt(dtSim / 1000);
+    if (!st.busy && st.counting) {
+      for (const c of candidates(dtSim)) {
+        if (st.scope) { if (c.adc > st.thr) scopeEvent(c.adc); continue; }
+        if (st.mode === "ANALOG") { if (c.adc >= st.thr) handle(c.adc, c.t); continue; }
+        if (v21()) continue;                         // VTH stuck at the DAC power-on value: comparator never fires
+        const comp = c.chatter ? c.adc + 40 : c.adc;
+        if (comp < st.duty * 1.6) continue;
+        if (st.mode === "DUAL" && c.adc < st.thr) { st.deadUs += 80; continue; }
+        handle(c.adc, c.t);
+      }
+    }
+    if (prefs.oled && !st.opening && simT - st.lastOled >= 2000) { st.lastOled = simT; st.deadUs += 27000; oledUpdate(); }
+  }
+  // ----- commands
+  const int = s => { const m = /^\s*([+-]?\d+)/.exec(s); return m ? parseInt(m[1], 10) : null; };
+  const pThr = () => p(`THRESH:${st.thr} DUTY:${st.duty}`);
+  async function autoPwm(target) {
+    const t0 = simT, my = gen; st.busy = true;
+    p("### AUTO_PWM sweep: duty,comp_rate[/s]");
+    const meas = d => { if (v21()) return 0; const x = d * 1.6, lam = 3e4 * Math.exp(-Math.pow((x - 62) / 12, 2) / 2) + 0.5 + 25 * Math.exp(-Math.max(0, x - 62) / 12); return Math.floor(poisson(lam * 0.12) * 1000 / 120); };
+    const ds = [], rs = []; let peak = 0, pi = 0;
+    for (let d = 0; d <= 255 && ds.length < 40; d += 8) { await W(200); if (my !== gen) return; const r = meas(d); ds.push(d); rs.push(r); if (r > peak) { peak = r; pi = ds.length - 1; } p(`### ${String(d).padStart(3, " ")},${r}`); }
+    let ch = -1;
+    if (peak < 500) { p("### AUTO_PWM: no noise ridge (comparator never chattered). check D2->comparator path or input; using default duty."); ch = 96; }
+    else { for (let i = pi; i < ds.length; i++) if (rs[i] <= target) { ch = ds[i]; break; } if (ch < 0) { ch = 255; p("### AUTO_PWM: never dropped below target; using PWM_MAX."); } else ch = Math.min(255, ch + 16); }
+    st.duty = ch; await W(200); if (my !== gen) return; const fin = meas(ch);
+    p(`### AUTO_PWM done: duty=${ch} comp_rate=${fin}/s (noise peak=${peak}/s, target<=${target}/s)`);
+    st.deadUs += (simT - t0) * 1000; st.busy = false;
+    if (v21()) noteOnce("v21pwm", "（v2.1 基板では D2 の PWM はブザーにつながっていて、コンパレータのしきい値は変わりません）");
+  }
+  async function exec(raw) {
+    const cmd = raw.slice(0, 31), my = gen;
+    if (cmd.length < raw.length) note(`（31 文字を超えたぶんは捨てられ、「${cmd}」として扱われます）`);
+    let v;
+    if (cmd.startsWith("SET_THRESH:")) { v = int(cmd.slice(11)); if (v !== null && v >= 0 && v <= 4095) { st.thr = v; prefs.thr = v; } pThr(); }
+    else if (cmd === "GET_THRESH") pThr();
+    else if (cmd.startsWith("SET_PWM:")) { v = int(cmd.slice(8)); if (v !== null) { st.duty = clamp(v, 0, 255); prefs.duty = st.duty; } p(`PWM:${st.duty}`); }
+    else if (cmd === "GET_PWM") p(`PWM:${st.duty}`);
+    else if (cmd.startsWith("AUTO_PWM")) { let tg = 50; if (cmd[8] === ":") { const t = int(cmd.slice(9)) ?? 0; if (t >= 0) tg = t; } await autoPwm(tg); if (my !== gen) return "reboot"; prefs.duty = st.duty; p(`PWM:${st.duty}`); }
+    else if (cmd === "AUTO_THRESH") { p("### Auto-calibrating threshold..."); st.busy = true; await calibrate(prefs.margin); if (my !== gen) return "reboot"; st.busy = false; pThr(); }
+    else if (cmd.startsWith("AUTO_THRESH:")) { v = int(cmd.slice(12)); if (v !== null) prefs.margin = clamp(v, 0, 4095); p("### Auto-calibrating threshold..."); st.busy = true; await calibrate(prefs.margin); if (my !== gen) return "reboot"; st.busy = false; pThr(); p(`AUTO_MARGIN:${prefs.margin}`); }
+    else if (cmd === "RESET") { st.count = 0; st.startMs = simT; st.deadUs = 0; p("RESET:OK"); }
+    else if (cmd === "GET_AUTO_MARGIN") p(`AUTO_MARGIN:${prefs.margin}`);
+    else if (cmd.startsWith("SET_AUTO_MARGIN:")) { v = int(cmd.slice(16)); if (v !== null) prefs.margin = clamp(v, 0, 4095); p(`AUTO_MARGIN:${prefs.margin}`); }
+    else if (cmd.startsWith("SET_MODE:")) { const a = cmd.slice(9); if (["DIGITAL", "DUAL", "ANALOG"].includes(a)) st.mode = a; p("MODE:" + st.mode); if (st.mode !== "ANALOG") { p("### Tip: run AUTO_PWM to calibrate the comparator threshold for digital triggering."); if (v21()) noteOnce("v21mode", "（v2.1 基板＋いまのファームでは VTH が決まらないので、このモードでは数えません）"); } }
+    else if (cmd === "GET_MODE") p("MODE:" + st.mode);
+    else if (cmd.startsWith("SET_SD:")) { const a = cmd.slice(7); if (a === "ON") prefs.sd = true; else if (a === "OFF") prefs.sd = false; if (!prefs.sd) st.sdReady = false; else if (!st.sdReady) sdInit(); p(prefs.sd ? "SD:ON" : "SD:OFF"); }
+    else if (cmd === "GET_SD") p(prefs.sd ? "SD:ON" : "SD:OFF");
+    else if (cmd.startsWith("SET_EXT:")) { const a = cmd.slice(8); if (a === "ON") prefs.ext = true; else if (a === "OFF") prefs.ext = false; p(prefs.ext ? "EXT:ON" : "EXT:OFF"); }
+    else if (cmd === "GET_EXT") p(prefs.ext ? "EXT:ON" : "EXT:OFF");
+    else if (cmd.startsWith("SET_OLED:")) { const a = cmd.slice(9); if (a === "ON") prefs.oled = true; else if (a === "OFF") prefs.oled = false; if (!prefs.oled) blank(); p(prefs.oled ? "OLED:ON" : "OLED:OFF"); }
+    else if (cmd === "GET_OLED") p(prefs.oled ? "OLED:ON" : "OLED:OFF");
+    else if (cmd.startsWith("SET_BUZZER:")) { const a = cmd.slice(11); if (a === "ON") prefs.buzz = true; else if (a === "OFF") prefs.buzz = false; p(prefs.buzz ? "BUZZER:ON" : "BUZZER:OFF"); }
+    else if (cmd === "GET_BUZZER") p(prefs.buzz ? "BUZZER:ON" : "BUZZER:OFF");
+    else if (cmd.startsWith("SET_VIB:")) { const a = cmd.slice(8); if (a === "ON") prefs.vib = true; else if (a === "OFF") { prefs.vib = false; vibEl.classList.remove("on"); } p(prefs.vib ? "VIB:ON" : "VIB:OFF"); }
+    else if (cmd === "GET_VIB") p(prefs.vib ? "VIB:ON" : "VIB:OFF");
+    else if (cmd.startsWith("SET_VIB_MS:")) { const m = /^\s*([+-]?\d+),\s*([+-]?\d+)/.exec(cmd.slice(11)); if (m) { const a = +m[1], b = +m[2]; if (a >= 1 && b > a && b <= 500) { prefs.vmin = a; prefs.vmax = b; } } p(`VIBMS:${prefs.vmin},${prefs.vmax}`); }
+    else if (cmd === "GET_VIB_MS") p(`VIBMS:${prefs.vmin},${prefs.vmax}`);
+    else if (cmd === "VIB_TEST") {
+      const t0 = simT; st.busy = true; const mid = Math.round(Math.sqrt(prefs.vmin * prefs.vmax));
+      for (const d of [prefs.vmin, mid, prefs.vmax]) { vibEl.classList.add("on"); await W(Math.max(d, 60)); vibEl.classList.remove("on"); await W(200); if (my !== gen) return "reboot"; }
+      st.deadUs += (simT - t0) * 1000; st.busy = false; p(`VIBMS:${prefs.vmin},${prefs.vmax}`);
+    }
+    else if (cmd.startsWith("SET_BEEP:")) { const m = /^\s*([+-]?\d+),\s*([+-]?\d+)(?:,\s*([+-]?\d+))?/.exec(cmd.slice(9)); if (m) { const a = +m[1], b = +m[2], ms = m[3] != null ? +m[3] : -1; if (a >= 50 && b > a && b <= 20000) { prefs.fmin = a; prefs.fmax = b; if (ms >= 1 && ms <= 500) prefs.bms = ms; } } p(`BEEP:${prefs.fmin},${prefs.fmax},${prefs.bms}`); }
+    else if (cmd === "GET_BEEP") p(`BEEP:${prefs.fmin},${prefs.fmax},${prefs.bms}`);
+    else if (cmd === "BEEP_TEST") {
+      const mid = Math.round(Math.sqrt(prefs.fmin * prefs.fmax));
+      if (v21()) noteOnce("v21beep", "（v2.1 基板ではブザーが D2 にあるので、D1 に出す音は鳴りません）");
+      else { [prefs.fmin, mid, prefs.fmax].forEach((f, i) => setTimeout(() => buzz(f, 200), i * 200)); if (sndEl.checked) { AUDIO.queue(prefs.fmin, 200); AUDIO.queue(mid, 200); AUDIO.queue(prefs.fmax, 200); } }
+      p(`BEEP:${prefs.fmin},${prefs.fmax},${prefs.bms}`);
+    }
+    else if (cmd.startsWith("SET_SCOPE:")) {
+      const a = cmd.slice(10);
+      if (a === "ON" && !st.scope) { st.scope = true; st.scopeEnter = simT; st.scopeN = 0; st.scopeLast = 0; p("### SCOPE: ON - counting is PAUSED while the scope is open."); p("###        A0 is the PEAK-HOLD output, not the raw amplifier pulse."); if (bleEl.checked) p("### WARN: scope over BLE is slow (one waveform = several notifications)."); p("SCOPE:ON"); }
+      else if (a === "OFF" && st.scope) { st.scope = false; st.deadUs += (simT - st.scopeEnter) * 1000; p("### SCOPE: OFF - counting resumed."); p("SCOPE:OFF"); }
+      else if (a !== "ON" && a !== "OFF") p(st.scope ? "SCOPE:ON" : "SCOPE:OFF");
+    }
+    else if (cmd === "GET_SCOPE") p(st.scope ? "SCOPE:ON" : "SCOPE:OFF");
+    else if (cmd.startsWith("SET_SCOPE_RATE:")) { v = int(cmd.slice(15)) ?? 0; if (v >= 1 && v <= 20) st.scopeRate = v; p("SCOPE_RATE:" + st.scopeRate); }
+    else if (cmd === "GET_SCOPE_RATE") p("SCOPE_RATE:" + st.scopeRate);
+    else if (cmd === "GET_BLENAME") p("BLENAME:" + prefs.name);
+    else if (cmd === "GET_BTADDR") p("BTADDR:f4:12:fa:5c:3e:91");
+    else if (cmd.startsWith("SET_BLENAME:")) {
+      const n = cmd.slice(12), ok = n.length > 0 && n.length <= 24 && /^[\x20-\x7e]+$/.test(n);
+      if (ok) { prefs.name = n; p("BLENAME:" + n); p("### BLE name saved. Restarting in 1s..."); await W(1000); boot("（再起動しました）"); return "reboot"; }
+      p("### BLE name invalid (1-24 printable ASCII chars)."); p("BLENAME:" + prefs.name);
+    }
+    else note("（応答なし：知らないコマンドは無視されます）");
+  }
+  async function pump() {
+    if (running) return; running = true;
+    try {
+      while (on && st && st.ready && queue.length) {
+        const my = gen, c = queue.shift();
+        let r; try { r = await exec(c); } catch (e) { r = "reboot"; }   // power was cut or the board rebooted mid-command
+        if (r === "reboot" || my !== gen) break;
+      }
+    } finally { running = false; }
+  }
+  function send(cmd) {
+    cmd = cmd.replace(/[\r\n]+/g, "");
+    if (!cmd) return;
+    line("→ " + cmd, "tx");
+    if (!on) { note("（電源が入っていません）"); return; }
+    queue.push(cmd);
+    if (!st.ready) note("（起動中です。起動が終わってから処理されます）");
+    pump();
+  }
+  // ----- wiring
+  const hist = []; let hi = 0;
+  $("#simForm").addEventListener("submit", e => { e.preventDefault(); AUDIO.ensure(); const v = inp.value.trim(); if (v) { hist.push(v); hi = hist.length; } send(v); inp.value = ""; });
+  inp.addEventListener("keydown", e => { if (e.key === "ArrowUp" && hi > 0) { inp.value = hist[--hi]; e.preventDefault(); } else if (e.key === "ArrowDown") { hi = Math.min(hist.length, hi + 1); inp.value = hist[hi] || ""; e.preventDefault(); } });
+  btnP.addEventListener("click", () => { if (sndEl.checked) AUDIO.ensure(); on ? powerOff() : boot(); });
+  btnR.addEventListener("click", () => { if (on) boot("（RESET ボタンを押しました）"); });
+  $("#simQuick").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (!on) boot(); send(b.textContent); });
+  sndEl.addEventListener("change", () => { if (sndEl.checked) AUDIO.ensure(); });
+  boardEl.addEventListener("change", () => { noted = {}; if (on) note(`（基板を ${v21() ? "v2.1" : "v2"} として扱います）`); });
+  [rateEl, speedEl].forEach(e => e.addEventListener("input", labels));
+  labels(); blank();
+  note("「電源を入れる」を押すと起動します。");
+  const lp = animLoop($("#sim"), dt => tick(dt)); lp.start();
+  return { send: c => { if (!on) boot(); send(c); }, get on() { return on; } };
+})();
+
+// ============================================================ 08 trigger modes
+(function modes() {
+  const cv = $("#modeCv"), seg = $("#modeSeg"), vth = $("#mdVth"), thr = $("#mdThr"), read = $("#modeRead");
+  let mode = "ANALOG", pulses = [], acc = { ns: 0, nn: 0, miss: 0, rej: 0, sig: 0 }, spawnS = 0, spawnN = 0;
+  const SPEED = 0.09; // px per ms
+  function reset() { acc = { ns: 0, nn: 0, miss: 0, rej: 0, sig: 0 }; pulses.forEach(p => p.res = p.res === undefined ? undefined : null); }
+  function decide(p) {
+    const V = +vth.value, T = +thr.value;
+    if (p.sig) acc.sig++;
+    let r = "ign";
+    if (mode === "ANALOG") r = p.h >= T ? "cnt" : "ign";
+    else if (mode === "DIGITAL") r = p.h >= V ? "cnt" : "ign";
+    else r = p.h >= V ? (p.h >= T ? "cnt" : "rej") : "ign";
+    if (r === "cnt") p.sig ? acc.ns++ : acc.nn++;
+    if (r === "rej") acc.rej++;
+    if (r !== "cnt" && p.sig) acc.miss++;
+    p.res = r;
+  }
+  function step(dt, w) {
+    const xJ = Math.max(90, w * 0.2);
+    spawnS += dt * 0.0007; spawnN += dt * 0.0022;
+    while (spawnS > 1) { spawnS -= 1; pulses.push({ x: w + 20, h: clamp(46 + 9 * moyal(), 5, 98), sig: true }); }
+    while (spawnN > 1) { spawnN -= 1; pulses.push({ x: w + 20 + Math.random() * 30, h: clamp(4 - 9 * Math.log(Math.random() + 1e-9), 2, 70), sig: false }); }
+    for (const p of pulses) { const px = p.x; p.x -= SPEED * dt; if (px > xJ && p.x <= xJ && p.res === undefined) decide(p); }
+    pulses = pulses.filter(p => p.x > -30);
+  }
+  function draw(dt) {
+    const c = cv2d(cv), { g, w, h } = c, yB = h - 34, sc = (h - 70) / 100, xJ = Math.max(90, w * 0.2);
+    if (dt) step(dt, w);
+    const Y = v => yB - v * sc;
+    // judge line
+    g.save(); g.strokeStyle = cssv("--accent"); g.setLineDash([3, 4]); g.beginPath(); g.moveTo(xJ, 14); g.lineTo(xJ, yB + 4); g.stroke(); g.restore();
+    g.fillStyle = cssv("--accent"); g.font = "bold 11px " + FONT; g.textAlign = "center"; g.fillText("判定", xJ, 11);
+    // baseline
+    g.strokeStyle = cssv("--axis"); g.lineWidth = 1; g.beginPath(); g.moveTo(0, yB); g.lineTo(w, yB); g.stroke();
+    // pulses
+    for (const p of pulses) {
+      const col = p.sig ? cssv("--c-sig") : cssv("--c-noise"), s = p.sig ? 7 : 5, pts = [];
+      for (let dx = -4 * s; dx <= 4 * s; dx += 1.5) pts.push([p.x + dx, Y(p.h * Math.exp(-dx * dx / (2 * s * s)))]);
+      g.globalAlpha = p.x < xJ && p.res === "ign" ? 0.35 : 1;
+      polyline(g, pts, col, 2.2);
+      g.globalAlpha = 1;
+      if (p.res && p.res !== "ign") { g.font = "bold 15px " + FONT; g.textAlign = "center"; g.fillStyle = p.res === "cnt" ? cssv("--ok") : cssv("--warn"); g.fillText(p.res === "cnt" ? "✓" : "✕", p.x, Y(p.h) - 8); }
+      else if (p.res === "ign" && p.sig) { g.font = "11px " + FONT; g.textAlign = "center"; g.fillStyle = cssv("--danger"); g.fillText("見逃し", p.x, Y(p.h) - 8); }
+    }
+    const thrLine = (v, col, lab, used) => { g.save(); g.globalAlpha = used ? 1 : 0.3; g.strokeStyle = col; g.lineWidth = 1.6; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(0, Y(v)); g.lineTo(w, Y(v)); g.stroke(); g.setLineDash([]); g.fillStyle = col; g.font = "bold 11px " + FONT; g.textAlign = "right"; g.fillText(lab + (used ? "" : "（このモードでは使わない）"), w - 8, Y(v) - 4); g.restore(); };
+    thrLine(+vth.value, cssv("--c-reset"), "VTH", mode !== "ANALOG");
+    thrLine(+thr.value, cssv("--c-hold"), "SIGNAL_THRESHOLD", mode !== "DIGITAL");
+    g.fillStyle = cssv("--muted"); g.font = "11px " + FONT; g.textAlign = "left"; g.fillText("← 時間が流れる向き", 8, h - 10);
+    const tot = acc.ns + acc.nn;
+    read.innerHTML = ro("数えた（本物）", acc.ns, "good") + ro("数えた（ノイズ）", acc.nn, acc.nn ? "warn" : "") + ro("見逃した本物", acc.miss, acc.miss ? "alert" : "") + ro("捨てた（DUAL）", acc.rej) + ro("数えたうちの本物の割合", tot ? Math.round(acc.ns / tot * 100) + " %" : "—");
+  }
+  const lp = animLoop(cv, dt => draw(dt));
+  seg.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; mode = b.dataset.m; $$("button", seg).forEach(x => x.classList.toggle("on", x === b)); reset(); draw(0); });
+  [vth, thr].forEach(el => el.addEventListener("input", () => { $("#mdVtho").textContent = vth.value; $("#mdThro").textContent = thr.value; draw(0); }));
+  $("#mdVtho").textContent = vth.value; $("#mdThro").textContent = thr.value;
+  $("#modeClear").addEventListener("click", () => { reset(); draw(0); });
+  const pb = $("#modePause");
+  pb.addEventListener("click", () => { if (lp.running) { lp.stop(); pb.textContent = "▶ 再生"; } else { lp.start(); pb.textContent = "❚❚ 一時停止"; } });
+  onRedraw(() => draw(0));
+  { const w0 = Math.max(200, cv.clientWidth || 600); for (let i = 0; i < 700; i++) step(16, w0); }   // start with the stream already flowing
+  if (reduced) pb.textContent = "▶ 再生"; else lp.start();
+  draw(0);
+})();
+
+// ============================================================ 09 AUTO_THRESH
+(function autoThresh() {
+  const cv = $("#atCv"), M = $("#atM"), Nz = $("#atN"), read = $("#atRead");
+  let samples = [], shown = 100, seed = 3, cancel = null;
+  function gen() { const r = seeded(seed); samples = Array.from({ length: 100 }, () => Math.max(0, Math.round(60 + +Nz.value * gauss(r)))); }
+  function draw() {
+    const m = +M.value, n = samples.slice(0, shown), mx = n.length ? Math.max(...n) : 0, mn = n.length ? Math.min(...n) : 0, thr = Math.min(4095, Math.max(...samples) + m);
+    $("#atMo").textContent = m; $("#atNo").textContent = "σ ≈ " + Nz.value;
+    const ymax = Math.max(200, 60 + 5 * +Nz.value + m + 40);
+    const c = cv2d(cv), ax = axes(c, { x0: 0, x1: 100, y0: 0, y1: ymax, xt: [0, 25, 50, 75, 100], yt: niceTicks(0, ymax, 5), xl: "読んだ回数（10 ms おき）", yl: "A0 の値" });
+    c.g.fillStyle = cssv("--c-noise");
+    n.forEach((v, i) => { c.g.beginPath(); c.g.arc(ax.X(i + 0.5), ax.Y(v), 3, 0, 7); c.g.fill(); });
+    if (n.length) hline(c.g, ax, mx, cssv("--muted"), [3, 3], "最大 " + mx);
+    if (shown >= 100) {
+      hline(c.g, ax, thr, cssv("--c-hold"), [7, 4], "しきい値 = 最大 + マージン = " + thr);
+      c.g.save(); c.g.fillStyle = "rgba(230,81,0,0.08)"; c.g.fillRect(ax.L, ax.Y(thr), c.w - ax.L - ax.R, ax.Y(mx) - ax.Y(thr)); c.g.restore();
+    }
+    c.g.fillStyle = cssv("--muted"); c.g.font = "11px " + FONT; c.g.textAlign = "center";
+    c.g.fillText("↑ ミューオンの山はこのずっと上（例：400 前後）", (ax.L + c.w - ax.R) / 2, ax.T + 14);
+    read.innerHTML = ro("最小", n.length ? mn : "—") + ro("最大", n.length ? mx : "—") + ro("マージン", m) + ro("しきい値", shown >= 100 ? thr : "測定中…", shown >= 100 ? "good" : "");
+  }
+  $("#atPlay").addEventListener("click", () => { seed++; gen(); if (cancel) cancel(); cancel = tween(2000, f => { shown = Math.floor(f * 100); draw(); }); });
+  [M, Nz].forEach(el => el.addEventListener("input", () => { gen(); draw(); }));
+  onRedraw(draw); gen(); draw();
+})();
+
+// ============================================================ 09 AUTO_PWM
+(function autoPwm() {
+  const cv = $("#apCv"), T = $("#apT"), B = $("#apB"), read = $("#apRead"), v21 = $("#apV21");
+  let rates = [], shown = 32, seed = 11, cancel = null;
+  const duties = Array.from({ length: 32 }, (_, i) => i * 8);
+  function gen() {
+    const r = seeded(seed), b = +B.value;
+    rates = duties.map(d => { if (v21.checked) return 0; const lam = 3e4 * Math.exp(-Math.pow(d - b, 2) / (2 * 64)) + 0.5 + 25 * Math.exp(-Math.max(0, d - b) / 8); return Math.floor(poisson(lam * 0.12, r) * 1000 / 120); });
+  }
+  function result() {
+    let peak = 0, pi = 0; rates.forEach((v, i) => { if (v > peak) { peak = v; pi = i; } });
+    const tg = +T.value;
+    if (peak < 500) return { peak, pi, ch: 96, why: "ridge" };
+    for (let i = pi; i < rates.length; i++) if (rates[i] <= tg) return { peak, pi, hit: duties[i], ch: Math.min(255, duties[i] + 16) };
+    return { peak, pi, ch: 255, why: "never" };
+  }
+  function draw() {
+    $("#apTo").textContent = T.value + " 回/秒"; $("#apBo").textContent = B.value;
+    const c = cv2d(cv), ax = axes(c, { x0: -4, x1: 256, y0: 1, y1: 1e5, logy: true, xt: [0, 32, 64, 96, 128, 160, 192, 224, 255], yt: [1, 10, 100, 1000, 1e4, 1e5], yf: v => v >= 1000 ? (v / 1000) + "k" : v, xl: "Duty（コンパレータのしきい値）", yl: "反応の回数［回/秒］", L: 50 });
+    const g = c.g, bw = Math.max(3, (ax.X(8) - ax.X(0)) * 0.7);
+    for (let i = 0; i < shown; i++) {
+      const v = rates[i], x = ax.X(duties[i]);
+      g.fillStyle = cssv("--c-amp"); g.globalAlpha = 0.85;
+      if (v > 0) g.fillRect(x - bw / 2, ax.Y(Math.max(1, v)), bw, ax.Y(1) - ax.Y(Math.max(1, v)));
+      else { g.fillStyle = cssv("--muted"); g.fillRect(x - bw / 2, ax.Y(1) - 2, bw, 2); }
+      g.globalAlpha = 1;
+    }
+    hline(g, ax, +T.value, cssv("--c-hold"), [6, 4], "目標 " + T.value + " 回/秒");
+    if (shown >= 32) {
+      const r = result(), x = ax.X(r.ch);
+      g.save(); g.strokeStyle = cssv("--ok"); g.lineWidth = 2.5; g.beginPath(); g.moveTo(x, ax.T); g.lineTo(x, ax.h - ax.B); g.stroke(); g.restore();
+      g.fillStyle = cssv("--ok"); g.font = "bold 12px " + FONT; g.textAlign = x > c.w - 140 ? "right" : "left"; g.fillText("採用 Duty " + r.ch, x + (x > c.w - 140 ? -6 : 6), ax.T + 30);
+      if (r.hit != null) { const xh = ax.X(r.hit); g.save(); g.strokeStyle = cssv("--muted"); g.setLineDash([3, 3]); g.beginPath(); g.moveTo(xh, ax.T + 36); g.lineTo(xh, ax.h - ax.B); g.stroke(); g.restore(); g.fillStyle = cssv("--muted"); g.font = "11px " + FONT; g.textAlign = "center"; g.fillText("+16", (xh + x) / 2, ax.T + 46); }
+      read.innerHTML = ro("ノイズの山", r.peak >= 500 ? `Duty ${duties[r.pi]}（${fmt(r.peak)} 回/秒）` : "なし（" + r.peak + " 回/秒）", r.peak < 500 ? "warn" : "") +
+        ro("目標を下回った Duty", r.hit != null ? r.hit : "—") + ro("採用 Duty", r.ch + (r.why === "ridge" ? "（初期値）" : r.why === "never" ? "（最大）" : ""), r.why ? "warn" : "good") +
+        ro("結果の行", r.why === "ridge" ? "no noise ridge" : "AUTO_PWM done");
+    } else read.innerHTML = ro("掃引中", "Duty " + duties[Math.max(0, shown - 1)]);
+  }
+  $("#apPlay").addEventListener("click", () => { seed++; gen(); if (cancel) cancel(); cancel = tween(3400, f => { shown = Math.max(1, Math.floor(f * 32)); draw(); }); });
+  [T, B, v21].forEach(el => el.addEventListener("input", () => { gen(); shown = 32; draw(); }));
+  v21.addEventListener("change", () => { gen(); shown = 32; draw(); });
+  onRedraw(draw); gen(); draw();
+})();
+
+// ============================================================ 10 sound & vibration mapping
+(function feedback() {
+  const A = $("#fbA"), F1 = $("#fbF1"), F2 = $("#fbF2"), MS = $("#fbMs"), V1 = $("#fbV1"), V2 = $("#fbV2"), read = $("#fbRead"), cv = $("#fbCv"), vib = $("#fbVib");
+  const THR = 120;
+  const adcOf = v => Math.round(THR * Math.pow(4095 / THR, v / 1000));
+  const NOTES = ["ド", "ド♯", "レ", "レ♯", "ミ", "ファ", "ファ♯", "ソ", "ソ♯", "ラ", "ラ♯", "シ"];
+  const noteOf = f => { const n = Math.round(12 * Math.log2(f / 440)) + 57; return NOTES[((n % 12) + 12) % 12] + Math.floor(n / 12); };
+  const prm = () => { let f1 = clamp(+F1.value || 500, 50, 19999), f2 = clamp(+F2.value || 4000, f1 + 1, 20000), v1 = clamp(+V1.value || 20, 1, 499), v2 = clamp(+V2.value || 120, v1 + 1, 500); return { f1, f2, ms: clamp(+MS.value || 25, 1, 500), v1, v2 }; };
+  let marker = null;
+  function draw(adc) {
+    adc = adc ?? adcOf(+A.value);
+    const q = prm(), { x, f } = beepFreq(adc, THR, q.f1, q.f2), t = vibMs(x, q.v1, q.v2);
+    $("#fbAo").textContent = adc;
+    read.innerHTML = ro("x（0〜1）", x.toFixed(2)) + ro("音の高さ", fmt(f) + " Hz") + ro("音名の目安", noteOf(f)) + ro("振動時間", t + " ms");
+    const c = cv2d(cv), ax = axes(c, { x0: THR, x1: 4095, y0: q.f1 * 0.8, y1: q.f2 * 1.25, logx: true, logy: true, R: 50, xt: [120, 200, 500, 1000, 2000, 4095], yt: [q.f1, Math.round(Math.sqrt(q.f1 * q.f2)), q.f2], yf: v => fmt(v) + " Hz", xl: "パルスの高さ ADC（対数）" });
+    const pts = [], pv = [], vY = v => ax.h - ax.B - (v - 0) / (q.v2 * 1.2) * (ax.h - ax.T - ax.B);
+    for (let i = 0; i <= 100; i++) { const a = THR * Math.pow(4095 / THR, i / 100), r = beepFreq(a, THR, q.f1, q.f2); pts.push([ax.X(a), ax.Y(r.f)]); pv.push([ax.X(a), vY(vibMs(r.x, q.v1, q.v2))]); }
+    polyline(c.g, pts, cssv("--c-amp"), 2.4); polyline(c.g, pv, cssv("--c-hold"), 2.2);
+    c.g.fillStyle = cssv("--muted"); c.g.font = "11px " + FONT; c.g.textAlign = "left";
+    for (const v of [0, Math.round(q.v2 / 2), q.v2]) c.g.fillText(v + " ms", c.w - ax.R + 4, vY(v) + 4);
+    c.g.save(); c.g.strokeStyle = cssv("--muted"); c.g.setLineDash([4, 4]); c.g.beginPath(); c.g.moveTo(ax.X(THR) + 1, ax.T); c.g.lineTo(ax.X(THR) + 1, ax.h - ax.B); c.g.stroke(); c.g.restore();
+    const X = ax.X(adc);
+    c.g.fillStyle = cssv("--c-amp"); c.g.beginPath(); c.g.arc(X, ax.Y(f), 6, 0, 7); c.g.fill();
+    c.g.fillStyle = cssv("--c-hold"); c.g.beginPath(); c.g.arc(X, vY(t), 5, 0, 7); c.g.fill();
+    return { f, t, q };
+  }
+  function play(adc) {
+    const r = draw(adc); AUDIO.ensure(); AUDIO.queue(r.f, r.q.ms);
+    vib.classList.add("on"); clearTimeout(play.t); play.t = setTimeout(() => vib.classList.remove("on"), r.t);
+  }
+  $("#fbPlay").addEventListener("click", () => play());
+  $("#fbRand").addEventListener("click", () => { for (let i = 0; i < 12; i++) setTimeout(() => { const a = clamp(Math.round(420 + 70 * moyal()), THR + 1, 4095); A.value = Math.round(Math.log(a / THR) / Math.log(4095 / THR) * 1000); play(a); }, i * 260); });
+  $("#fbTest").addEventListener("click", () => { const q = prm(), mid = Math.round(Math.sqrt(q.f1 * q.f2)); AUDIO.ensure(); AUDIO.queue(q.f1, 200); AUDIO.queue(mid, 200); AUDIO.queue(q.f2, 200); });
+  [A, F1, F2, MS, V1, V2].forEach(el => el.addEventListener("input", () => draw()));
+  onRedraw(() => draw()); draw();
+})();
+
+// ============================================================ 11 muon telescope
+(function telescope() {
+  const cv = $("#telCv"), G = $("#telG"), Wd = $("#telW"), read = $("#telRead");
+  let lines = [], n = { top: 0, bot: 0, both: 0 }, acc = 0;
+  let S = 5; // px per cm (set from the canvas height)
+  function expected(gap, w) {
+    let num = 0, den = 0; for (let i = 0; i <= 600; i++) { const t = -1.396 + 2.792 * i / 600, f = Math.pow(Math.cos(t), 3); den += f * w; num += f * Math.max(0, w - gap * Math.abs(Math.tan(t))); } return num / den;
+  }
+  function clear() { n = { top: 0, bot: 0, both: 0 }; lines = []; }
+  function step(dt) {
+    const gap = +G.value, wd = +Wd.value, L = wd / 2 + (gap + 2) * Math.tan(1.396);
+    acc += dt * 0.006 * (2 * L / wd);
+    while (acc > 1) {
+      acc -= 1;
+      const th = zenith(), x0 = (Math.random() * 2 - 1) * L;
+      const top = Math.abs(x0) <= wd / 2, bot = Math.abs(x0 + gap * Math.tan(th)) <= wd / 2;
+      if (top) n.top++; if (bot) n.bot++; if (top && bot) n.both++;
+      if (top || bot) lines.push({ x0, th, top, bot, age: 0 });
+    }
+    lines.forEach(l => l.age += dt); lines = lines.filter(l => l.age < 900);
+  }
+  function draw(dt) {
+    const c = cv2d(cv), { g, w, h } = c, gap = +G.value, wd = +Wd.value, xc = w / 2, yT = 40;
+    S = Math.min(8, (h - 90) / 40, (w - 160) / 30); const yB = yT + gap * S + 10;
+    $("#telGo").textContent = gap + " cm"; $("#telWo").textContent = wd + " cm";
+    if (dt) step(dt);
+    // detectors
+    const det = (y, lit, lab) => { g.fillStyle = lit ? "rgba(79,195,247,0.55)" : "rgba(79,195,247,0.22)"; g.strokeStyle = cssv("--c-photon"); g.lineWidth = 1.2; g.fillRect(xc - wd / 2 * S, y, wd * S, 10); g.strokeRect(xc - wd / 2 * S, y, wd * S, 10); g.fillStyle = cssv("--muted"); g.font = "11px " + FONT; g.textAlign = "left"; g.fillText(lab, xc + wd / 2 * S + 10, y + 9); };
+    const recent = lines.filter(l => l.age < 160), colOk = cssv("--ok"), colMu = cssv("--c-muon");
+    det(yT, recent.some(l => l.top), "上の検出器"); det(yB, recent.some(l => l.bot), "下の検出器");
+    for (const l of lines) {
+      const a = 1 - l.age / 900, tn = Math.tan(l.th);
+      const X = yy => xc + (l.x0 + ((yy - yT - 5) / S) * tn) * S;
+      const both = l.top && l.bot;
+      g.globalAlpha = both ? a : a * 0.7; g.strokeStyle = both ? colOk : colMu; g.lineWidth = both ? 2.2 : 1.3;
+      g.beginPath(); g.moveTo(X(0), 0); g.lineTo(X(h), h); g.stroke(); g.globalAlpha = 1;
+    }
+    g.fillStyle = cssv("--muted"); g.font = "11px " + FONT; g.textAlign = "left";
+    g.fillText("緑：両方を通った（同時）　赤：片方だけ", 10, h - 8);
+    if (gap > 0) { g.strokeStyle = cssv("--axis"); g.lineWidth = 1; g.beginPath(); g.moveTo(xc - wd / 2 * S - 14, yT + 10); g.lineTo(xc - wd / 2 * S - 14, yB); g.stroke(); g.textAlign = "right"; g.fillText(gap + " cm", xc - wd / 2 * S - 18, (yT + yB) / 2 + 4); }
+    const ex = expected(gap, wd);
+    read.innerHTML = ro("上を通った", n.top) + ro("下を通った", n.bot) + ro("両方（同時）", n.both, "good") + ro("同時 ÷ 上", n.top ? Math.round(n.both / n.top * 100) + " %" : "—") + ro("このモデルの期待値", Math.round(ex * 100) + " %");
+  }
+  const lp = animLoop(cv, dt => draw(dt));
+  const prefill = () => { for (let i = 0; i < 500; i++) step(16); };
+  [G, Wd].forEach(el => el.addEventListener("input", () => { clear(); prefill(); draw(0); }));
+  $("#telClear").addEventListener("click", () => { clear(); draw(0); });
+  const pb = $("#telPause"); pb.addEventListener("click", () => { if (lp.running) { lp.stop(); pb.textContent = "▶ 再生"; } else { lp.start(); pb.textContent = "❚❚ 一時停止"; } });
+  onRedraw(() => draw(0));
+  prefill();
+  if (reduced) pb.textContent = "▶ 再生"; else lp.start();
+  draw(0);
+})();
+
+// ============================================================ 11 wiring diagram
+(function wiring() {
+  const svg = $("#coinSvg"), info = $("#coinInfo");
+  let topo = "pair", busy = false;
+  const TXT = {
+    pair: "<b>2 台で相互に</b>　A の OUT を B の IN1 に、B の OUT を A の IN1 につなぎます（ケーブル 2 本）。両方のログの Dig1 に、相手が同時に反応したかが入ります。上下に重ねればミューオン望遠鏡になります。",
+    star: "<b>1 台に集める</b>　B・C・D の OUT を、A の IN1・IN2・IN3 につなぎます。A のログの Dig1〜Dig3 で、どの検出器と同時だったかが分かります。B・C・D 自身のログには同時の情報は入りません（IN に何もつながっていないため）。",
+  };
+  function boardSVG(id, x, y, lit) {
+    const jx = i => x + 22 + i * 36;
+    let s = `<g data-b="${id}"><rect x="${x}" y="${y}" width="160" height="78" rx="10" fill="${lit ? "var(--accent-soft)" : "var(--surface)"}" stroke="${lit ? "var(--accent)" : "var(--border)"}" stroke-width="2"/>`;
+    s += `<text x="${x + 80}" y="${y + 28}" text-anchor="middle" font-size="15" font-weight="700">検出器 ${id}</text>`;
+    ["OUT", "IN1", "IN2", "IN3"].forEach((l, i) => { s += `<circle cx="${jx(i)}" cy="${y + 62}" r="7" fill="var(--surface-2)" stroke="${i ? "var(--c-sig)" : "var(--c-coin)"}" stroke-width="2"/><text x="${jx(i)}" y="${y + 47}" text-anchor="middle" font-size="10" class="mono" style="fill:var(--muted)">${l}</text>`; });
+    return s + "</g>";
+  }
+  const jack = (x, y, i) => [x + 22 + i * 36, y + 62];
+  function render(lit, digs) {
+    const B = topo === "pair" ? { A: [110, 40], B: [590, 40] } : { A: [350, 24], B: [60, 190], C: [350, 190], D: [640, 190] };
+    const cables = topo === "pair" ? [["A", "B", 1], ["B", "A", 1]] : [["B", "A", 1], ["C", "A", 2], ["D", "A", 3]];
+    let s = "";
+    cables.forEach(([f, t, k], i) => {
+      const [x1, y1] = jack(...B[f], 0), [x2, y2] = jack(...B[t], k);
+      const d = topo === "pair" ? `M${x1},${y1} C${x1},${y1 + 120 + i * 50} ${x2},${y2 + 120 + i * 50} ${x2},${y2}` : `M${x1},${y1} C${x1},${y1 + 34} ${x2},${y2 + 70} ${x2},${y2}`;
+      s += `<path id="cab${i}" class="wire" d="${d}" style="stroke-width:3"/>`;
+    });
+    for (const [id, [x, y]] of Object.entries(B)) s += boardSVG(id, x, y, lit);
+    if (digs) for (const [t, k] of digs) { const [x, y] = jack(...B[t], k); s += `<text x="${x}" y="${y + 24}" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--ok)">Dig${k}=1</text>`; }
+    s += `<g id="cabDots"></g>`;
+    svg.innerHTML = s;
+  }
+  function fire() {
+    if (busy) return; busy = true;
+    const cables = topo === "pair" ? [["B", 1], ["A", 1]] : [["A", 1], ["A", 2], ["A", 3]];
+    render(true);
+    const paths = $$("path[id^=cab]", svg), dots = paths.map(() => { const c = document.createElementNS("http://www.w3.org/2000/svg", "circle"); c.setAttribute("r", 7); c.setAttribute("fill", cssv("--c-coin")); $("#cabDots", svg).appendChild(c); return c; });
+    tween(900, f => paths.forEach((p, i) => { const q = p.getPointAtLength(p.getTotalLength() * f); dots[i].setAttribute("cx", q.x); dots[i].setAttribute("cy", q.y); }), () => { render(false, cables); busy = false; });
+  }
+  $("#topoSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; topo = b.dataset.t; $$("#topoSeg button").forEach(x => x.classList.toggle("on", x === b)); info.innerHTML = TXT[topo]; render(false); });
+  $("#coinFire").addEventListener("click", fire);
+  info.innerHTML = TXT[topo]; render(false);
+})();
+
+// ============================================================ 11 coincidence timing
+(function coinTiming() {
+  const cv = $("#coinCv"), D = $("#ctD"), read = $("#ctRead");
+  let Wus = 100;
+  function draw() {
+    const dt = +D.value, c = cv2d(cv), g = c.g, L = 100, R = 16, t0 = -150, t1 = 350, X = t => L + (t - t0) / (t1 - t0) * (c.w - L - R);
+    $("#ctDo").textContent = (dt > 0 ? "+" : "") + dt + " µs";
+    g.strokeStyle = cssv("--grid"); g.fillStyle = cssv("--muted"); g.font = "11px " + FONT; g.textAlign = "center";
+    for (let t = -150; t <= 350; t += 50) { g.beginPath(); g.moveTo(X(t), 10); g.lineTo(X(t), c.h - 24); g.stroke(); g.fillText(t, X(t), c.h - 8); }
+    g.textAlign = "right"; g.fillText("[µs]", L - 8, c.h - 8);
+    const lanes = [{ nm: "A", t: 0, y: 30 }, { nm: "B", t: dt, y: 130 }];
+    const sees = (me, other) => other.t <= me.t + 50 && me.t + 50 < other.t + Wus;
+    for (const ln of lanes) {
+      const other = lanes.find(o => o !== ln), ok = sees(ln, other);
+      g.fillStyle = cssv("--text"); g.font = "bold 13px " + FONT; g.textAlign = "right"; g.fillText("検出器 " + ln.nm, L - 10, ln.y + 30);
+      // COIN_OUT window
+      g.fillStyle = "rgba(141,110,99,0.28)"; g.fillRect(X(ln.t), ln.y + 4, X(ln.t + Wus) - X(ln.t), 22);
+      g.strokeStyle = cssv("--c-coin"); g.lineWidth = 2; g.beginPath(); g.moveTo(X(t0), ln.y + 26); g.lineTo(X(ln.t), ln.y + 26); g.lineTo(X(ln.t), ln.y + 4); g.lineTo(X(ln.t + Wus), ln.y + 4); g.lineTo(X(ln.t + Wus), ln.y + 26); g.lineTo(X(t1), ln.y + 26); g.stroke();
+      g.fillStyle = cssv("--c-coin"); g.font = "11px " + FONT; g.textAlign = "left"; g.fillText("COIN_OUT", X(ln.t) + 4, ln.y + 19);
+      // trigger
+      g.fillStyle = cssv("--c-trig"); g.beginPath(); g.moveTo(X(ln.t), ln.y + 30); g.lineTo(X(ln.t) - 6, ln.y + 42); g.lineTo(X(ln.t) + 6, ln.y + 42); g.fill();
+      g.font = "11px " + FONT; g.textAlign = "center"; g.fillText("トリガー", X(ln.t), ln.y + 55);
+      // read time
+      const xr = X(ln.t + 50);
+      g.save(); g.strokeStyle = cssv("--c-sig"); g.setLineDash([4, 3]); g.lineWidth = 1.5; g.beginPath(); g.moveTo(xr, ln.y - 4); g.lineTo(xr, ln.y + 92); g.stroke(); g.restore();
+      g.fillStyle = cssv("--c-sig"); g.textAlign = "left"; g.fillText("相手を読む（+50 µs）", xr + 4, ln.y + 72);
+      g.fillStyle = ok ? cssv("--ok") : cssv("--danger"); g.font = "bold 12px " + FONT; g.fillText(ok ? "Dig = 1（同時）" : "Dig = 0", xr + 4, ln.y + 88);
+    }
+    const a = sees(lanes[0], lanes[1]), b = sees(lanes[1], lanes[0]);
+    read.innerHTML = ro("A のログ", a ? "Dig = 1" : "Dig = 0", a ? "good" : "warn") + ro("B のログ", b ? "Dig = 1" : "Dig = 0", b ? "good" : "warn") +
+      ro("A が B を拾える範囲", `B − A が ${50 - Wus}〜+50 µs`) + ro("B が A を拾える範囲", `B − A が −50〜${Wus - 50 >= 0 ? "+" : ""}${Wus - 50} µs`);
+  }
+  D.addEventListener("input", draw);
+  $("#ctW").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; Wus = +b.dataset.w; $$("#ctW button").forEach(x => x.classList.toggle("on", x === b)); draw(); });
+  onRedraw(draw); draw();
+})();
+
+// ============================================================ 11 accidental coincidences
+(function accidental() {
+  const r1 = $("#accR1"), r2 = $("#accR2"), w = $("#accW"), out = $("#accRead");
+  function upd() {
+    const a = Math.max(0, +r1.value), b = Math.max(0, +r2.value), win = Math.max(0, +w.value) * 1e-6, ra = a * b * win;
+    out.innerHTML = ro("偶然の同時", ra.toExponential(2) + " 回/秒") + ro("1 日あたり", fmt(ra * 86400, ra * 86400 < 10 ? 2 : 0) + " 回") + ro("1 回起きるまで", fmtDur(ra > 0 ? 1 / ra : Infinity).replace("Infinity", "∞"));
+  }
+  [r1, r2, w].forEach(e => e.addEventListener("input", upd)); upd();
+})();
+
+// ============================================================ 12 log dissector
+(function logLine() {
+  const inp = $("#logIn"), tok = $("#logTok"), info = $("#logInfo"), read = $("#logRead");
+  const COLS = [
+    ["Event", "g1", "通し番号。起動（または RESET）から数えたイベントの数です。"],
+    ["Time [µs]", "g1", "起動（または RESET）からの経過時間。マイクロ秒です。"],
+    ["ADC", "g2", "自分のピークホールド電圧を 12 bit で読んだ値。パルスの高さ（落としたエネルギー）の目安です。"],
+    ["Deadtime [µs]", "g1", "それまでの測定できなかった時間の合計。計数率はこれを引いた時間で割ります。"],
+    ["Temp [°C]", "g3", "BME280 の温度。"], ["Hum [%]", "g3", "BME280 の湿度。"], ["Press [hPa]", "g3", "BME280 の気圧。"],
+    ["Dig1", "g4", "IN1 の相手が同時に反応していたら 1。"], ["Dig2", "g4", "IN2 の相手が同時に反応していたら 1。"], ["Dig3", "g4", "IN3 の相手が同時に反応していたら 1。"],
+    ["Ana1", "g4", "IN1 のアナログ値（相手のピークホールド電圧、0〜4095）。"], ["Ana2", "g4", "IN2 のアナログ値。"], ["Ana3", "g4", "IN3 のアナログ値（v2.1 基板＋現行ファームでは意味のない値）。"],
+  ];
+  function upd() {
+    const t = inp.value.trim().split(/\s+/).filter(Boolean);
+    tok.innerHTML = t.map((v, i) => `<div class="tok ${COLS[i] ? COLS[i][1] : "bad"}" data-i="${i}" tabindex="0"><div class="k">${COLS[i] ? (i + 1) + ". " + COLS[i][0] : "余分な列"}</div><div class="v">${v.replace(/[<>&]/g, "")}</div></div>`).join("");
+    if (t.length !== 13 || !/^\d+$/.test(t[0])) { read.innerHTML = ro("判定", t.length ? `イベント行ではありません（${t.length} 列）` : "空です", "warn"); info.textContent = "イベント行は 13 列で、最初が数字の行です。ヘッダーや返事の行はこの形になりません。"; return; }
+    const n = +t[0], time = +t[1], dead = +t[3], live = (time - dead) / 1e6, el = time / 1e6;
+    const hh = Math.floor(el / 3600), mm = Math.floor(el / 60) % 60, ss = Math.floor(el % 60);
+    const rate = n / live, err = Math.sqrt(n) / live;
+    read.innerHTML = ro("経過時間", `${hh}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`) + ro("正味の時間", fmt(live, 1) + " 秒") +
+      ro("デッドタイムの割合", fmt(dead / time * 100, 2) + " %") + ro("平均の計数率", `${rate.toFixed(4)} ± ${err.toFixed(4)} /s`, "good") +
+      ro("A0 の電圧の目安", "約 " + fmtV(+t[2] / 4095 * 3.1)) + ro("同時だった相手", ["IN1", "IN2", "IN3"].filter((_, i) => t[7 + i] === "1").join("・") || "なし");
+    if (!info.dataset.sel) info.textContent = "列をクリックすると説明が出ます。";
+  }
+  tok.addEventListener("click", e => { const d = e.target.closest(".tok"); if (!d) return; const c = COLS[+d.dataset.i]; $$(".tok", tok).forEach(x => x.classList.toggle("sel", x === d)); info.dataset.sel = 1; info.innerHTML = c ? `<b>${c[0]}</b>　${c[2]}` : "13 列より多い列です。"; });
+  inp.addEventListener("input", () => { delete info.dataset.sel; upd(); });
+  upd();
+})();
+
+// ============================================================ 13 command reference
+(function commands() {
+  const C = [
+    ["しきい値", "GET_THRESH", "THRESH:&lt;thr&gt; DUTY:&lt;duty&gt;", "", "ソフトのしきい値と PWM Duty を返します。", "GET_THRESH"],
+    ["しきい値", "SET_THRESH:&lt;0〜4095&gt;", "THRESH:… DUTY:…", "△", "ソフトのしきい値を決めます。範囲外の値は無視されます（返事は出ます）。保存されますが、起動時の自動校正で上書きされます。", "SET_THRESH:200"],
+    ["しきい値", "AUTO_THRESH", "### 行 2 つ ＋ THRESH:…", "", "A0 を 10 ms おきに 100 回読み、最大値＋マージンをしきい値にします（約 1 秒）。遮光して実行します。", "AUTO_THRESH"],
+    ["しきい値", "AUTO_THRESH:&lt;マージン&gt;", "上と同じ ＋ AUTO_MARGIN:…", "○", "マージンを変えてから AUTO_THRESH を実行します。", "AUTO_THRESH:80"],
+    ["しきい値", "GET_AUTO_MARGIN ／ SET_AUTO_MARGIN:&lt;n&gt;", "AUTO_MARGIN:&lt;n&gt;", "○", "AUTO_THRESH のマージン（初期値 50）。", "GET_AUTO_MARGIN"],
+    ["しきい値", "GET_PWM ／ SET_PWM:&lt;0〜255&gt;", "PWM:&lt;duty&gt;", "○", "コンパレータのしきい値（D2 の PWM Duty、初期値 96）。範囲外は 0 か 255 に丸めます。v2.1 基板では効きません。", "SET_PWM:100"],
+    ["しきい値", "AUTO_PWM ／ AUTO_PWM:&lt;目標/s&gt;", "### 掃引の行 ＋ ### AUTO_PWM done… ＋ PWM:…", "○", "Duty を 0〜248 まで掃引してノイズの山を越えた点を選びます（約 6.5 秒、目標の初期値 50 回/秒）。v2.1 基板では効きません。", "AUTO_PWM"],
+    ["モード", "GET_MODE ／ SET_MODE:DIGITAL|DUAL|ANALOG", "MODE:&lt;名前&gt;", "△", "トリガーモード。DIGITAL / DUAL にすると AUTO_PWM を勧める行も出ます。保存されますが、起動時はいつも ANALOG です。", "SET_MODE:DUAL"],
+    ["機能 ON/OFF", "GET_SD ／ SET_SD:ON|OFF", "SD:ON|OFF", "△", "microSD への記録。ON にすると新しいファイルで再開します。現行ファームは起動時にこの設定を見ないので、OFF を保存しても再起動すると記録を始めます。", "SET_SD:OFF"],
+    ["機能 ON/OFF", "GET_EXT ／ SET_EXT:ON|OFF", "EXT:ON|OFF", "○", "外部入力（Dig・Ana）を読むか、COIN_OUT を出すか。OFF にすると 1 イベントの処理が約 50 µs 短くなります。", "SET_EXT:OFF"],
+    ["機能 ON/OFF", "GET_OLED ／ SET_OLED:ON|OFF", "OLED:ON|OFF", "○", "OLED の表示。OFF のときも、起動直後に 1 回だけ表示されてそのまま止まります。", "SET_OLED:OFF"],
+    ["機能 ON/OFF", "GET_BUZZER ／ SET_BUZZER:ON|OFF", "BUZZER:ON|OFF", "○", "イベントごとのブザー。", "SET_BUZZER:OFF"],
+    ["機能 ON/OFF", "GET_VIB ／ SET_VIB:ON|OFF", "VIB:ON|OFF", "○", "イベントごとの振動。OFF にすると震えている途中でも止まります。", "SET_VIB:OFF"],
+    ["音・振動", "GET_BEEP ／ SET_BEEP:&lt;最低Hz&gt;,&lt;最高Hz&gt;[,&lt;ms&gt;]", "BEEP:&lt;最低&gt;,&lt;最高&gt;,&lt;ms&gt;", "○", "音の高さの範囲と長さ（初期値 500,4000,25）。最低 ≥ 50、最高 ≤ 20000、1〜500 ms。", "SET_BEEP:400,3000,30"],
+    ["音・振動", "BEEP_TEST", "BEEP:…", "", "低・中・高の 3 音を 200 ms ずつ鳴らします。", "BEEP_TEST"],
+    ["音・振動", "GET_VIB_MS ／ SET_VIB_MS:&lt;最短&gt;,&lt;最長&gt;", "VIBMS:&lt;最短&gt;,&lt;最長&gt;", "○", "振動時間の範囲（初期値 20,120 ms、最長 ≤ 500）。", "SET_VIB_MS:30,200"],
+    ["音・振動", "VIB_TEST", "VIBMS:…", "", "短・中・長の 3 回震わせます。その間は計数が止まり、デッドタイムに入ります。", "VIB_TEST"],
+    ["オシロ", "GET_SCOPE ／ SET_SCOPE:ON|OFF", "### 行 ＋ SCOPE:ON|OFF", "×", "オシロスコープモード。ON の間は数えません。すでに同じ状態なら何も返しません。", "SET_SCOPE:ON"],
+    ["オシロ", "GET_SCOPE_RATE ／ SET_SCOPE_RATE:&lt;1〜20&gt;", "SCOPE_RATE:&lt;n&gt;", "×", "1 秒に送る波形の数の上限（初期値 3）。", "SET_SCOPE_RATE:5"],
+    ["システム", "RESET", "RESET:OK", "", "カウント・経過時間・デッドタイムを 0 に戻します。しきい値などはそのまま。", "RESET"],
+    ["システム", "GET_BLENAME ／ SET_BLENAME:&lt;名前&gt;", "BLENAME:&lt;名前&gt;", "○", "BLE の名前。変えると保存して 1 秒後に再起動します。送れるのは 19 文字まで。", "SET_BLENAME:CR-A"],
+    ["システム", "GET_BTADDR", "BTADDR:&lt;アドレス&gt;", "", "基板ごとに違う Bluetooth アドレス。どの基板につながっているかの確認に。", "GET_BTADDR"],
+  ];
+  const tb = $("#cmdTbl tbody"), filt = $("#cmdFilter"), cats = $("#cmdCats");
+  const SAVE = { "○": '<span class="tag ok">保存</span>', "△": '<span class="tag warn">保存※</span>', "×": '<span class="tag gray">しない</span>', "": "" };
+  tb.innerHTML = C.map(([cat, c, r, s, d, ex]) => `<tr data-cat="${cat}"><td>${c}</td><td class="resp">${r}</td><td>${SAVE[s]}</td><td>${d}</td><td><button class="try small" type="button" data-cmd="${ex}">試す</button></td></tr>`).join("");
+  const catNames = ["すべて", ...new Set(C.map(x => x[0]))];
+  cats.innerHTML = catNames.map((n, i) => `<button type="button" class="${i ? "" : "on"}" data-c="${n}">${n}</button>`).join("");
+  let cat = "すべて";
+  function apply() {
+    const q = filt.value.trim().toLowerCase();
+    $$("tr", tb).forEach(tr => { const okC = cat === "すべて" || tr.dataset.cat === cat, okQ = !q || tr.textContent.toLowerCase().includes(q) || (q === "保存" && tr.innerHTML.includes("tag ok")); tr.classList.toggle("hide", !(okC && okQ)); });
+  }
+  filt.addEventListener("input", apply);
+  cats.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; cat = b.dataset.c; $$("button", cats).forEach(x => x.classList.toggle("on", x === b)); apply(); });
+  tb.addEventListener("click", e => { const b = e.target.closest("button[data-cmd]"); if (!b) return; $("#sim").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" }); setTimeout(() => SIM.send(b.dataset.cmd), reduced ? 0 : 500); });
+})();
+
+// ============================================================ 17 troubleshooting filter
+(function trouble() {
+  const f = $("#trFilter"), items = $$("#trList details");
+  f.addEventListener("input", () => {
+    const q = f.value.trim().toLowerCase();
+    items.forEach(d => { const hit = !q || d.textContent.toLowerCase().includes(q); d.classList.toggle("hide", !hit); d.open = !!q && hit && d.querySelector("summary").textContent.toLowerCase().includes(q); });
+  });
+})();
+</script>
+</body>
+</html>
