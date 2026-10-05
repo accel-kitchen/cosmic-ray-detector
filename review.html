@@ -184,9 +184,10 @@
 <header>
   <div class="in">
     <button id="themeBtn" type="button" aria-label="表示テーマの切り替え">テーマ</button>
-    <h1>宇宙線検出器 v2.1 総合レビュー</h1>
-    <p>2026-10-05 ／ 対象：回路図・PCB（作業ツリー。2026-10-04 22:53 保存、未コミット）、BOM <code>cosmic-ray-detector2.csv</code>、ファーム <code>arduino/v2</code>、Web と文書 <code>arduino/*.html</code>、筐体 CAD。
-    前回のレビュー（v2 回路の F-01〜F-29、コミット <code>63aac01</code> の review.html）とは別に、ゼロから読み直した結果です。</p>
+    <h1>宇宙線検出器 v2.1 総合レビュー（改訂 3）</h1>
+    <p>2026-10-06 改訂 ／ 対象：回路図・PCB・BOM・プロジェクト設定（作業ツリー、未コミット）、ファーム <code>arduino/v2</code>、Web と文書 <code>arduino/*.html</code>・<code>circuit.html</code>・<code>manual.html</code>・<code>spice.html</code>、筐体 CAD。
+    改訂 2（10/05）の後、PCB のビアを戻して DRC を通しました。変更後の基板と、<code>spice.html</code>（ngspice による前段のシミュレーション）の結果を合わせて見直しています。回路図・ファーム・Web・筐体は改訂 2 から変わっていません。
+    初版は <code>git show 9eea650:review.html</code>、v2 回路への指摘（F-01〜F-29）は <code>git show 63aac01:review.html</code> で読めます。</p>
   </div>
 </header>
 <main>
@@ -197,7 +198,7 @@
   <li><a href="#summary">総合評価</a></li>
   <li><a href="#system">システムの全体像</a></li>
   <li><a href="#strengths">よくできている点</a></li>
-  <li><a href="#prev">前回指摘の対応状況</a></li>
+  <li><a href="#prev">これまでの指摘の対応状況</a></li>
   <li><a href="#analog">指摘：アナログ前段</a></li>
   <li><a href="#hv">指摘：SiPM バイアス（HV）</a></li>
   <li><a href="#mcu">指摘：マイコン・電源・外部 I/O</a></li>
@@ -215,50 +216,51 @@
 <!-- ============================================================ -->
 <section id="summary">
 <h2>1. 総合評価</h2>
-<p class="lead">v2.1 の回路図は、前回指摘した安全マージンの問題（A0 への 5 V、BOOT0 の固定、ジャックの 5 V、定格を超えたコンデンサなど）をほぼすべて解消しています。
-そのうえで DAC・シュミットバッファ・ESD 保護・バッファ付きアナログ出力・高速出力まで加え、ERC 0 件、BOM との不一致 0 件という状態です。回路図としては発注の一歩手前まで来ています。</p>
-<p>ただしプロジェクト全体で見ると、<b>回路図だけが先に v2.1 になっている</b>段階です。ファーム・Web・マニュアルは v2 のままです。
-PCB は配線の途中であるうえに、<b>作業ツリーの基板からビアがほぼすべて消えています</b>（コミット時 305 本 → 現在 6 本）。
-加えて、今回の読み直しで、アナログ前段に計算上の問題が 2 つ見つかりました。どちらも LT1807 の入力バイアス電流（数 µA）が原因です。</p>
+<p class="lead">v2.1 では、アナログ前段を v3 案に沿って作り直しました（ピークホールドを撤去し、U2B を 2 極の整形段にして A0 で直接ピークを読む）。HV のオン/オフと監視、ピンの入れ替え、ジャックの ESD 保護も入り、回路図は ERC 0 件・BOM との不一致 0 件です。
+改訂 3 では PCB を直しました。<b>ビアを 23 本から 274 本に戻し、層を移る点の切れ 26 か所と GND の島 13 か所をすべてつなぎました。DRC は違反 0・未接続 0・回路図との不一致 0 です</b>（理由を書いた除外 22 件と、カスタムルール 1 件を含む。<a href="#PCB-08">PCB-08</a>）。
+作業の途中で、R35・R36・C19・C21 のパッドがフットプリントの中で 90° 回って 0805 のランドが崩れていたこと、R6 が基板の上だけ DNP になっていたことを見つけて直しました。</p>
+<p>残っている大きな問題は 2 つです。1 つは<b>ファームが v2 のまま</b>で、新しいピン割り当てにも、整形後のパルスをピークで読む方式にも対応していないこと（<a href="#FW-01">FW-01</a>・<a href="#FW-06">FW-06</a>）。
+もう 1 つは spice.html で見つかった前段の問題で、<b>ゲインを ×50 以下にすると U2A と U2B の出力が 0 V 側の限界に張り付き、パルスが欠けます</b>（<a href="#AN-10">AN-10</a>。×21 で整形後の波高が 1/3）。DAC ch C でベースラインを持ち上げれば直ります。
+ADC の読み方と整形時定数の組み合わせ（<a href="#AN-07">AN-07</a>）と合わせて、ファームを書く前に決めておく設計判断です。</p>
 
 <div class="verdict">
-  <div class="vbox ok"><div class="k">回路図</div><div class="v">発注直前。ただし AN-01・AN-02・HV-01 は発注前に確認を</div></div>
-  <div class="vbox bad"><div class="k">PCB</div><div class="v">ビアが消え、GND が 7 つに分断。未接続 43 件。発注できない</div></div>
-  <div class="vbox bad"><div class="k">ファーム</div><div class="v">v2.1 では動かない。BLE のコマンド処理に競合</div></div>
-  <div class="vbox mid"><div class="k">Web・文書</div><div class="v">土台は良い。平均レートの計算と MANUAL の記述を直す</div></div>
+  <div class="vbox ok"><div class="k">回路図</div><div class="v">発注できる状態。値を 2 か所決める（R38、C13/C16）</div></div>
+  <div class="vbox mid"><div class="k">PCB</div><div class="v">DRC 通過。KiCad での目視とガーバーの出し直し、SiPM のパッド内ビアが残る</div></div>
+  <div class="vbox bad"><div class="k">ファーム</div><div class="v">v2.1 では動かない。ピン割り当ても読み方も変わった</div></div>
+  <div class="vbox mid"><div class="k">Web・文書</div><div class="v">MANUAL・manual.html・circuit.html がピークホールドのまま</div></div>
 </div>
 
 <h3>領域ごとの評価</h3>
-<p class="src">A＝良好／B＝おおむね良好（確認・軽微な修正）／C＝改善が必要／D＝このままでは使えない</p>
+<p class="src">A＝良好／B＝おおむね良好（確認・軽微な修正）／C＝改善が必要／D＝このままでは使えない。（ ）内は改訂 2 の評価。</p>
 <div class="scroll"><table>
 <tr><th>領域</th><th>評価</th><th>ひとこと</th><th>主な指摘</th></tr>
-<tr><td>アナログ前段</td><td class="c"><span class="grade g-b">B</span></td><td>構成は堅実。LT1807 のバイアス電流で、ホールド値が約 0.5 V 低く出て、小さいパルスを取れない可能性（計算）</td><td><a href="#AN-01">AN-01</a>〜<a href="#AN-06">AN-06</a></td></tr>
-<tr><td>SiPM バイアス（HV）</td><td class="c"><span class="grade g-b">B</span></td><td>DAC による微調整は良い構成。DAC の初期値（0 V）で過電圧が推奨上限を超える</td><td><a href="#HV-01">HV-01</a>〜<a href="#HV-03">HV-03</a></td></tr>
-<tr><td>マイコン・電源・外部 I/O</td><td class="c"><span class="grade g-a">A</span></td><td>前回の重大指摘はすべて解消。振動モーターの電源共有だけ要確認</td><td><a href="#MC-01">MC-01</a>〜<a href="#IO-01">IO-01</a></td></tr>
-<tr><td>PCB</td><td class="c"><span class="grade g-d">D</span></td><td>ビアがほぼ全部消えている。新部品の配線も途中。部品の置き方は良い</td><td><a href="#PCB-01">PCB-01</a>〜<a href="#PCB-08">PCB-08</a></td></tr>
-<tr><td>ファームウェア</td><td class="c"><span class="grade g-d">D</span></td><td>コードの質は高いが v2.1 未対応。BLE タスクでのコマンド実行が危険</td><td><a href="#FW-01">FW-01</a>〜<a href="#FW-12">FW-12</a></td></tr>
-<tr><td>Web・ソフトウェア</td><td class="c"><span class="grade g-c">C</span></td><td>外部依存なしでよく作られている。レート計算・BLE の送信・古い分岐版が問題</td><td><a href="#SW-01">SW-01</a>〜<a href="#SW-14">SW-14</a></td></tr>
-<tr><td>筐体・光学</td><td class="c"><span class="grade g-c">C</span></td><td>遮光と熱の検討が CAD に見えない。Nano のモデルが旧型</td><td><a href="#ME-01">ME-01</a>〜<a href="#ME-03">ME-03</a></td></tr>
-<tr><td>文書・管理</td><td class="c"><span class="grade g-c">C</span></td><td>解析文書は充実。大きな変更が未コミット、MANUAL などが古い</td><td><a href="#DOC-01">DOC-01</a>〜<a href="#DOC-04">DOC-04</a></td></tr>
+<tr><td>アナログ前段</td><td class="c"><span class="grade g-b">B</span>（B）</td><td>ピークホールドの問題は解消。低いゲインで出力が下限に張り付く（spice.html で発見）。τ と ADC の読み方を決める必要がある</td><td><a href="#AN-10">AN-10</a>・<a href="#AN-07">AN-07</a>・<a href="#AN-08">AN-08</a>・<a href="#AN-04">AN-04</a>〜<a href="#AN-06">AN-06</a></td></tr>
+<tr><td>SiPM バイアス（HV）</td><td class="c"><span class="grade g-b">B</span>（A）</td><td>SHDN の GPIO 制御と HV 監視が入り、電源投入時は HV がオフ。kHz 帯の HV ノイズがフィルタを素通りすることが spice.html で分かった。残るは温度</td><td><a href="#HV-05">HV-05</a>・<a href="#HV-01">HV-01</a>・<a href="#HV-03">HV-03</a></td></tr>
+<tr><td>マイコン・電源・外部 I/O</td><td class="c"><span class="grade g-b">B</span>（A）</td><td>ESD とカード検出は解消。ANA_EXT が保持値から短いパルスに変わり、外部検出器の読み方が変わる。空きピンがほぼない</td><td><a href="#IO-02">IO-02</a>・<a href="#MC-01">MC-01</a>・<a href="#MC-05">MC-05</a></td></tr>
+<tr><td>PCB</td><td class="c"><span class="grade g-b">B</span>（D）</td><td>ビアを戻し、DRC は違反 0・未接続 0。崩れていた 0805 のランドと R6 の DNP を修正。SiPM のパッド内ビア、パッドに掛かるビア、パネルの作り方が残る</td><td><a href="#PCB-06">PCB-06</a>・<a href="#PCB-11">PCB-11</a>・<a href="#PCB-07">PCB-07</a>・<a href="#PCB-08">PCB-08</a>・<a href="#PCB-04">PCB-04</a></td></tr>
+<tr><td>ファームウェア</td><td class="c"><span class="grade g-d">D</span>（D）</td><td>変更なし。v2.1 のピンと整形段に未対応、BLE タスクでのコマンド実行も残る</td><td><a href="#FW-01">FW-01</a>〜<a href="#FW-12">FW-12</a></td></tr>
+<tr><td>Web・ソフトウェア</td><td class="c"><span class="grade g-c">C</span>（C）</td><td>変更なし</td><td><a href="#SW-01">SW-01</a>〜<a href="#SW-14">SW-14</a></td></tr>
+<tr><td>筐体・光学</td><td class="c"><span class="grade g-c">C</span>（C）</td><td>変更なし</td><td><a href="#ME-01">ME-01</a>〜<a href="#ME-03">ME-03</a></td></tr>
+<tr><td>文書・管理</td><td class="c"><span class="grade g-c">C</span>（C）</td><td>回路の説明がピークホールドのまま。変更が未コミット。改訂 2 の C14 の数値を訂正</td><td><a href="#DOC-01">DOC-01</a>〜<a href="#DOC-05">DOC-05</a></td></tr>
 </table></div>
 
 <h3>まず手を付けるもの</h3>
 <ol>
-  <li><b>PCB のビアを戻す</b>（<a href="#PCB-01">PCB-01</a>）。消えた原因の手順を特定し、HEAD のビアを座標ごとに戻す。作業が進むほど戻しにくくなる。</li>
-  <li><b>今の変更をコミットする</b>（<a href="#DOC-01">DOC-01</a>）。ビアを戻す前の状態も記録に残しておく。</li>
-  <li><b>LT1807 のバイアス電流の影響を実測か LTspice で確かめる</b>（<a href="#AN-01">AN-01</a>・<a href="#AN-02">AN-02</a>）。部品を替えるなら PCB を出す前に決める必要がある。</li>
-  <li><b>MCP4728 の初期値の扱いを決める</b>（<a href="#HV-01">HV-01</a>）。R1 を 10.5 kΩ にすれば、初期値が何であっても HV は推奨範囲に入る。</li>
-  <li><b>PCB の配線を終え、DRC を 0 件にする</b>（<a href="#PCB-02">PCB-02</a>〜<a href="#PCB-08">PCB-08</a>）。</li>
-  <li><b>ファームを v2.1 に移植し、BLE のコマンドをキュー経由にする</b>（<a href="#FW-01">FW-01</a>・<a href="#FW-02">FW-02</a>）。</li>
-  <li><b>Web の平均レートを count とライブタイムから計算する</b>（<a href="#SW-01">SW-01</a>）。</li>
+  <li><b>今の変更をコミットする</b>（<a href="#DOC-01">DOC-01</a>）。回路図・PCB・BOM・<code>.kicad_pro</code>・<code>.kicad_dru</code>・ライブラリ 1 点・spice.html。</li>
+  <li><b>KiCad で PCB を開いて目視し、製造データを出し直す</b>（<a href="#PCB-08">PCB-08</a>）。今回のビア・配線・シルクの変更はスクリプト（pcbnew の Python API）で行った。</li>
+  <li><b>ベースラインを持ち上げる方針を決める</b>（<a href="#AN-10">AN-10</a>）。×20 以上だけで使うなら今の R38（100 kΩ）でよく、×5〜×10 も使うなら R38 を 15 kΩ にする。どちらもファームで ch C を設定する。</li>
+  <li><b>整形時定数と ADC の読み方を決める</b>（<a href="#AN-07">AN-07</a>）。τ を 22 µs にするなら C13・C16 を 2.2 nF に替えるだけで、PCB は変わらない。</li>
+  <li><b>SiPM のパッドの中のビアを外へ出す</b>か、穴埋めを指定する（<a href="#PCB-06">PCB-06</a>）。</li>
+  <li><b>ファームを v2.1 に移植する</b>（<a href="#FW-01">FW-01</a>・<a href="#FW-02">FW-02</a>・<a href="#FW-06">FW-06</a>）。DAC を設定してから HV_EN を上げる起動手順、ch C によるベースラインの持ち上げ、DMA でのピーク読み取り。</li>
+  <li><b>回路の説明文書を v2.1 に合わせる</b>（<a href="#DOC-02">DOC-02</a>・<a href="#DOC-05">DOC-05</a>）。</li>
 </ol>
 </section>
 
 <!-- ============================================================ -->
 <section id="system">
-<h2>2. システムの全体像（v2.1）</h2>
+<h2>2. システムの全体像（v2.1 改訂後）</h2>
 <p>回路図から出力したネットリストをたどって描いた構成です。赤い札は、この節以降の指摘の場所です。</p>
-<svg class="flow" viewBox="0 0 960 580" role="img" aria-label="v2.1 のブロック図：SiPM 子基板からアンプ、ピークホールドとコンパレータを経てマイコンへ。DAC がしきい値・HV・オフセットを設定する">
+<svg class="flow" viewBox="0 0 960 580" role="img" aria-label="v2.1 改訂後のブロック図：SiPM 子基板からアンプ、整形段とコンパレータを経てマイコンへ。DAC がしきい値・HV・オフセットを設定し、HV はマイコンがオン/オフと監視をする">
   <defs>
     <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
   </defs>
@@ -271,11 +273,8 @@ PCB は配線の途中であるうえに、<b>作業ツリーの基板からビ�
   <text class="lab" x="444" y="94">Amplifier</text>
   <path class="w" d="M680,70 H758" marker-end="url(#ar)"/>
   <text class="lab" x="688" y="62">ANA_OUT</text>
-  <path class="w" d="M758,108 H682" marker-end="url(#ar)"/>
-  <text class="lab" x="690" y="126">D8 リセット</text>
   <path class="w" d="M680,210 H758" marker-end="url(#ar)"/>
   <text class="lab" x="690" y="202">Trigger</text>
-  <path class="w" d="M590,120 V288" marker-end="url(#ar)"/>
   <path class="w" d="M440,318 H485 V240 H498" marker-end="url(#ar)"/>
   <text class="lab" x="444" y="312">A: VTH</text>
   <path class="w" d="M270,345 H212" marker-end="url(#ar)"/>
@@ -286,10 +285,14 @@ PCB は配線の途中であるうえに、<b>作業ツリーの基板からビ�
   <text class="lab" x="690" y="362">I²C</text>
   <path class="w" d="M115,290 V152" marker-end="url(#ar)"/>
   <text class="lab" x="121" y="230">HV 約 29 V</text>
+  <path class="w" d="M210,395 H740 V270 H758" marker-end="url(#ar)"/>
+  <text class="lab" x="560" y="390">HV_MON（÷11）</text>
+  <path class="w" d="M758,250 H730 V410 H190 V382" marker-end="url(#ar)"/>
+  <text class="lab" x="560" y="426">HV_EN（SHDN）</text>
   <path class="w" d="M682,470 H758" marker-start="url(#ar)" marker-end="url(#ar)"/>
   <path class="w" d="M230,540 V560 H850 V542" marker-start="url(#ar)" marker-end="url(#ar)"/>
-  <path class="w" d="M590,350 V385 H452 V425" marker-end="url(#ar)"/>
-  <text class="lab" x="460" y="380">ANA_EXT→J3</text>
+  <path class="w" d="M590,120 V138 H470 V440 H452" marker-end="url(#ar)"/>
+  <text class="lab" x="476" y="160">ANA_EXT→J3</text>
   <!-- blocks -->
   <g class="blk"><rect x="20" y="30" width="190" height="120" rx="8"/>
     <text class="t" x="34" y="54">SiPM 子基板</text>
@@ -301,12 +304,12 @@ PCB は配線の途中であるうえに、<b>作業ツリーの基板からビ�
     <text class="t" x="284" y="54">アンプ U2A</text>
     <text class="s" x="284" y="76">LT1807 非反転</text>
     <text class="s" x="284" y="94">×5〜×105（R10 トリマ）</text>
-    <text class="s" x="284" y="112">入力保護 R4＋D3</text></g>
+    <text class="s" x="284" y="112">入力保護 R4 100 Ω＋D3</text></g>
   <g class="blk"><rect x="500" y="30" width="180" height="90" rx="8"/>
-    <text class="t" x="514" y="54">ピークホールド U2B</text>
-    <text class="s" x="514" y="76">D1/D2・C6 4.7 nF C0G</text>
-    <text class="s" x="514" y="94">×1・τ 427 µs</text>
-    <text class="s" x="514" y="112">Q1 で放電（τ 4.7 µs）</text></g>
+    <text class="t" x="514" y="54">整形 U2B（v3）</text>
+    <text class="s" x="514" y="76">RC＋RC の 2 極、τ 10 µs</text>
+    <text class="s" x="514" y="94">直流 ×1、パルス ×22.3</text>
+    <text class="s" x="514" y="112">ピークは約 9.7 µs 後</text></g>
   <g class="blk"><rect x="500" y="170" width="180" height="80" rx="8"/>
     <text class="t" x="514" y="194">コンパレータ U5</text>
     <text class="s" x="514" y="216">LTC6752-4（5VA / 3V3）</text>
@@ -319,199 +322,208 @@ PCB は配線の途中であるうえに、<b>作業ツリーの基板からビ�
   <g class="blk"><rect x="20" y="290" width="190" height="90" rx="8"/>
     <text class="t" x="34" y="314">HV 電源 U1</text>
     <text class="s" x="34" y="334">LT3461（5 V → 約 29 V）</text>
-    <text class="s" x="34" y="352">SHDN は 5 V 直結（常時オン）</text>
-    <text class="s" x="34" y="370">L2＋C18 で平滑</text></g>
-  <g class="blk"><rect x="500" y="290" width="180" height="60" rx="8"/>
-    <text class="t" x="514" y="314">バッファ U7</text>
-    <text class="s" x="514" y="336">MCP6001 → R39 1 kΩ</text></g>
-  <g class="blk"><rect x="20" y="425" width="430" height="115" rx="8"/>
-    <text class="t" x="34" y="450">外部 I/O（3.5 mm 4 極ジャック ×4）</text>
-    <text class="s" x="34" y="472">J3 出力：COIN_OUT（D7→1 kΩ）、ANA_EXT（U7 経由）</text>
-    <text class="s" x="34" y="491">J5–J7 デジタル入力：1 kΩ → 100 kΩ↓ → 74LVC1G17 → D4–D6</text>
-    <text class="s" x="34" y="510">J5–J7 アナログ入力：PESD → 1 kΩ → BAT54S → A1–A3</text>
-    <text class="s" x="34" y="529">ジャックの 5 V は廃止（pin 2 は未接続）</text></g>
-  <g class="blk"><rect x="500" y="400" width="180" height="140" rx="8"/>
-    <text class="t" x="514" y="424">周辺</text>
-    <text class="s" x="514" y="446">microSD（47 kΩ プルアップ）</text>
-    <text class="s" x="514" y="464">OLED・BME280（3V3）</text>
-    <text class="s" x="514" y="482">ブザー D2・LED D3</text>
-    <text class="s" x="514" y="500">振動モーター A7（Q2）</text>
-    <text class="s" x="514" y="518">電源：USB の VBUS のみ</text></g>
+    <text class="s" x="34" y="352">SHDN ← D0（100 kΩ↓）</text>
+    <text class="s" x="34" y="370">1 MΩ/100 kΩ で監視</text></g>
+  <g class="blk"><rect x="20" y="440" width="430" height="100" rx="8"/>
+    <text class="t" x="34" y="464">外部 I/O（3.5 mm 4 極ジャック ×4）</text>
+    <text class="s" x="34" y="486">J3 出力：COIN_OUT（D7→1 kΩ）、ANA_EXT（U7 経由・整形波形）</text>
+    <text class="s" x="34" y="505">J5–J7：DIG 1 kΩ → 74LVC1G17 → D4–D6、ANA 1 kΩ → BAT54S → A1–A3</text>
+    <text class="s" x="34" y="524">全ジャックの信号ピンに PESD5V0S1UL</text></g>
+  <g class="blk"><rect x="500" y="440" width="180" height="100" rx="8"/>
+    <text class="t" x="514" y="464">周辺</text>
+    <text class="s" x="514" y="484">microSD（CD → D10）</text>
+    <text class="s" x="514" y="502">OLED・BME280（3V3）</text>
+    <text class="s" x="514" y="520">ブザー A6・LED D3・振動 A7</text></g>
   <g class="blk mcu"><rect x="760" y="30" width="180" height="510" rx="8"/>
     <text class="t" x="774" y="56">Nano ESP32</text>
     <text class="s" x="774" y="76">ESP32-S3</text>
-    <text class="s" x="774" y="110">A0 ← ホールド（ADC1）</text>
-    <text class="s" x="774" y="130">D8 → Q1（リセット）</text>
-    <text class="s" x="774" y="214">D0 ← Trigger</text>
+    <text class="s" x="774" y="110">A0 ← 整形出力（ADC1）</text>
+    <text class="s" x="774" y="214">D8 ← Trigger</text>
+    <text class="s" x="774" y="254">D0 → HV_EN</text>
+    <text class="s" x="774" y="274">D2 ← HV_MON（ADC1）</text>
     <text class="s" x="774" y="372">A4/A5 I²C</text>
     <text class="s" x="774" y="390">D9–D13 SPI（SD）</text>
-    <text class="s" x="774" y="474">D2 D3 A7 周辺</text>
+    <text class="s" x="774" y="474">A6 D3 A7 D10 周辺</text>
     <text class="s" x="774" y="500">D4–D7・A1–A3</text>
     <text class="s" x="774" y="518">外部 I/O</text></g>
   <!-- finding tags -->
-  <g class="bad"><rect x="618" y="18" width="58" height="20" rx="10"/><text x="628" y="32">AN-01</text></g>
-  <g class="bad"><rect x="378" y="18" width="58" height="20" rx="10"/><text x="388" y="32">AN-02</text></g>
-  <g class="bad"><rect x="378" y="278" width="58" height="20" rx="10"/><text x="388" y="292">HV-01</text></g>
-  <g class="bad"><rect x="148" y="278" width="58" height="20" rx="10"/><text x="158" y="292">HV-02</text></g>
-  <g class="bad"><rect x="618" y="388" width="58" height="20" rx="10"/><text x="628" y="402">MC-01</text></g>
+  <g class="bad"><rect x="618" y="18" width="58" height="20" rx="10"/><text x="628" y="32">AN-07</text></g>
+  <g class="bad"><rect x="876" y="118" width="58" height="20" rx="10"/><text x="886" y="132">AN-08</text></g>
   <g class="bad"><rect x="148" y="18" width="58" height="20" rx="10"/><text x="157" y="32">HV-03</text></g>
+  <g class="bad"><rect x="388" y="428" width="58" height="20" rx="10"/><text x="398" y="442">IO-02</text></g>
+  <g class="bad"><rect x="618" y="428" width="58" height="20" rx="10"/><text x="628" y="442">MC-01</text></g>
+  <g class="bad"><rect x="378" y="18" width="58" height="20" rx="10"/><text x="388" y="32">AN-10</text></g>
+  <g class="bad"><rect x="148" y="278" width="58" height="20" rx="10"/><text x="157" y="292">HV-05</text></g>
 </svg>
-<p class="legend">MIP（宇宙線ミューオン）は 60035＋プラスチックで R12 に約 5 mV。×105 で Amplifier 約 0.5 V（circuit.html の実測ベースの値）。</p>
+<p class="legend">MIP（宇宙線ミューオン）は 60035＋プラスチックで約 39 pC、R12 に約 5.4 mV（旧構成の実測 1 点で較正）。×105 で Amplifier 0.49 V、整形後は 0.16 V（spice.html）。</p>
 
 <h3>主な数値</h3>
 <div class="scroll"><table>
 <tr><th>項目</th><th>値</th><th>根拠</th></tr>
 <tr><td>HV（DAC ch B に対して）</td><td>29.83 V（0 V）〜 28.46 V（2.048 V）〜 27.62 V（3.3 V）</td><td>1.255 × (1 + R2/R1) + (1.255 − V<sub>DAC</sub>) × R2/R37</td></tr>
 <tr><td>過電圧 ΔV（Vbr 24.2–24.7 V）</td><td>2.9〜5.6 V。推奨は 1〜5 V</td><td>onsemi C-Series データシート</td></tr>
+<tr><td>HV の監視</td><td>HV_MON = HV / 11（29.8 V で 2.71 V）、負荷 約 27 µA、τ 9.1 ms</td><td>R50 1 MΩ、R51 100 kΩ、C17 100 nF</td></tr>
 <tr><td>アンプのゲイン</td><td>×5.0〜×105</td><td>1 + (R5 402 Ω + R10 0〜10 kΩ) / R3 100 Ω</td></tr>
-<tr><td>ピークホールド</td><td>ゲイン ×1、ドループ τ 427 µs、充電 6.4 V/µs、放電 τ 4.7 µs</td><td>C6 × (R7 ∥ R24)、30 mA / C6、R26 × C6</td></tr>
-<tr><td>コンパレータのヒステリシス</td><td>約 22 mV（外付け）＋内蔵分</td><td>3.3 V × R35 / (R35 + R36)</td></tr>
+<tr><td>アンプの静止電圧（TP2）</td><td>23.7 mV（×5）〜 39.5 mV（×105）。<b>×50 以下は出力の下限で止まった値</b>（<a href="#AN-10">AN-10</a>）</td><td>spice.html 3 節（LT1807 モデル、R4 100 Ω）。R4 1 kΩ では 29〜510 mV</td></tr>
+<tr><td>U2A の帯域・安定性</td><td>−3 dB 帯域 41.5 MHz（×5）〜 2.3 MHz（×105）、位相余裕 52°（×5）〜 106°（×105）</td><td>spice.html 4 節（C7 2.2 pF、ループを切って計算）</td></tr>
+<tr><td>整形段</td><td>τ 10 µs ×2、パルスに ×22.3、直流 ×1、ピーク 9.8 µs 後</td><td>R47 × C13、R7 × C16、1 + R7/R6、C14 で直流を切る</td></tr>
+<tr><td>整形後の波高（×105）</td><td>4.22 mV/pC（持ち上げ後、0.1〜7 MIP で ±0.1 %）。今の回路では 0.1 MIP（3.9 pC）で 3.80 mV/pC</td><td>spice.html 6 節（<a href="#calc">付録 B</a>）</td></tr>
+<tr><td>コンパレータのヒステリシス</td><td>20.7 mV（外付け分、計算）＋内蔵分</td><td>3.3 V × R35 / (R35 + R36)、R27・R28 の負荷で少し下がる</td></tr>
 <tr><td>しきい値の分解能</td><td>0.5 mV/LSB（内部基準 2.048 V）</td><td>MCP4728 ch A、R25＋C12 で τ 1 ms</td></tr>
-<tr><td>実効デッドタイム（v2 実測）</td><td>約 100〜110 µs／イベント</td><td>idea.html（波形プローブ実測）</td></tr>
+<tr><td>整形パルスの戻り</td><td>ピークの 1 % 以下まで 61 µs（τ 10 µs）。その後 −2.3 % のアンダーシュートが時定数 1.0 ms で戻る</td><td>spice.html 7・8 節。時定数は R6 × C14</td></tr>
+<tr><td>雑音（×105）</td><td>TP2 0.78 mV rms、ANA_OUT 1.2 mV rms（0.28 pC、MIP の 0.7 %）</td><td>spice.html 10 節</td></tr>
 </table></div>
 </section>
 
 <!-- ============================================================ -->
 <section id="strengths">
 <h2>3. よくできている点</h2>
+<h3>今回の改訂で良くなった点</h3>
+<ul>
+  <li><b>ピークホールドの問題がまとめて消えた。</b>不感帯（初版 AN-01）、ドループ、放電リセット、Q1・D8 の配線がなくなり、デッドタイムは整形パルスの長さ（ピークの 1 % まで 61 µs）だけになりました。</li>
+  <li><b>整形段の直流ゲインを ×1 にした。</b>Rg に直列の C14 で、U2A のベースライン（数十 mV）を ×22 しないようにしています。A0 でアンプのベースラインがそのまま読めるので、初版 AN-03 は部品を足さずに解決しました。整形段の入力側と帰還側の抵抗（R47 と R7、どちらも 10 kΩ）をそろえ、LT1807 のバイアス電流によるずれを打ち消しています。</li>
+  <li><b>R4 を 100 Ω に下げた。</b>×105 のベースラインのずれが 510 mV → 39.5 mV になり、R4 の熱雑音も 1/3 になりました。ただし、低いゲインでは出力が下限に届くようになったので、ch C での持ち上げが必要です（<a href="#AN-10">AN-10</a>）。</li>
+  <li><b>HV は電源投入時にオフ。</b>SHDN を 100 kΩ でプルダウンし、GPIO（起動時は入力の D0）で上げるので、ファームが DAC を設定するまで HV は出ません。v2 のファームを書いても HV は出ません。</li>
+  <li><b>外部コネクタの扱いがそろった。</b>4 個のジャックのすべての信号ピンに PESD5V0S1UL が付きました。</li>
+  <li><b>PCB の GND が 1 枚につながり、DRC の設定が製造に合った。</b>63aac01 のビアのうち、今の配線と矛盾しない 223 本を戻し（7 本は 0.6 mm に縮小）、29 本を新しく打ちました。最小クリアランス・最小配線幅・WIDE クラスのクリアランスを 0 から製造向けの値（0.15・0.15・0.2 mm）に上げても、違反は 0 件です。</li>
+</ul>
 <h3>回路</h3>
 <ul>
-  <li><b>外から入る信号の保護が一つの考え方でそろった。</b>アナログ入力は PESD → 1 kΩ → BAT54S クランプ → ADC1、デジタル入力は 1 kΩ → 100 kΩ プルダウン → 74LVC1G17。74LVC1G17 は 5 V 入力に耐え、ヒステリシスもあるので、v1（5 V の Nano）とつないでも安全です。</li>
-  <li><b>MCP4728 1 個で、しきい値・HV・ベースラインを I²C から設定できる。</b>ピンを増やさず、PWM のリップルと粗さ（旧 F-12）を解消しています。LDAC を GND に固定して書いた値がすぐ出るようにしたのも、単純で良い判断です。</li>
-  <li><b>電源の分け方が丁寧。</b>アンプとコンパレータの入力段は 5VA（L3＋C23/C24）、コンパレータの出力段は 3V3 と、LTC6752-4 の 2 電源を素直に使っています。出力が 3.3 V になったので、分圧（旧 R27/R28 の不一致）も不要になりました。</li>
-  <li><b>アナログ入力がすべて ADC1（A0〜A3）にそろった。</b>Wi-Fi を使っても読めます。</li>
-  <li><b>外部へのアナログ出力を MCP6001 でバッファした。</b>ホールドノード（C6）がケーブルから切り離されました。入力バイアス電流が pA なので、ホールドも垂らしません。</li>
-  <li><b>子基板に U.FL の高速出力と π フィルタ（R13–C11 100 nF–R11）を追加。</b>ケーブルから来る HV の雑音を SiPM の手前で落とせます。</li>
-  <li><b>細部の手当て。</b>Q1 のゲートのプルダウン（R46）、R10 の pin 3 の処理、ブザーを UART の TX から外したこと、LED の電流、OLED の 3V3 化、BOOT0 の 0 Ω を DNP、リセットボタンを本当の RST へ。</li>
-  <li><b>回路図と BOM の整合。</b>ERC 0 件。BOM（<code>cosmic-ray-detector2.csv</code>）と回路図の型番・フットプリントを全部品で突き合わせて、不一致は 0 件でした（LED1 の型番が空欄なだけ）。</li>
+  <li><b>外から入る信号の保護が一つの考え方でそろった。</b>アナログ入力は PESD → 1 kΩ → BAT54S クランプ → ADC1、デジタル入力は PESD → 1 kΩ → 100 kΩ プルダウン → 74LVC1G17。74LVC1G17 は 5 V 入力に耐え、ヒステリシスもあるので、v1（5 V の Nano）とつないでも安全です。</li>
+  <li><b>MCP4728 1 個で、しきい値・HV・ベースラインを I²C から設定できる。</b>ピンを増やさず、PWM のリップルと粗さを解消しています。LDAC を GND に固定して書いた値がすぐ出るようにしたのも、単純で良い判断です。</li>
+  <li><b>電源の分け方が丁寧。</b>アンプとコンパレータの入力段は 5VA（L3＋C23/C24）、コンパレータの出力段は 3V3 と、LTC6752-4 の 2 電源を素直に使っています。</li>
+  <li><b>アナログ入力がすべて ADC1 にそろっている。</b>A0〜A3 と HV_MON（GPIO5）で、Wi-Fi を使っても読めます。</li>
+  <li><b>子基板に U.FL の高速出力と π フィルタ（R13–C11 100 nF–R11）。</b>ケーブルから来る HV の雑音を SiPM の手前で落とせます。</li>
+  <li><b>回路図と BOM の整合。</b>ERC 0 件。BOM（<code>cosmic-ray-detector2.csv</code>）と回路図の型番・値を全部品で突き合わせて、不一致は 0 件でした（LED1 の型番が空欄なだけ）。</li>
 </ul>
 <h3>ファーム・ソフト・文書</h3>
 <ul>
-  <li><b>ファームのコメントが「なぜ」を書いている。</b>ISR は最小限で IRAM_ATTR と volatile が付き、バッファはすべて静的確保。OLED や自動校正の時間をデッドタイムに正直に計上しています。ADC1 の oneshot と DMA の受け渡しも丁寧です。</li>
-  <li><b>波形ファームの工夫。</b>p98 によるしきい値較正、<code>static_assert</code> によるピン番号の確認、サンプルレートのドリフト補正、<code>#WF ver=1</code> の形式ヘッダ。</li>
-  <li><b>v2 ダッシュボードは外部依存ゼロ。</b>canvas を自前で描き、日英の切り替えもあります。デバイスからの文字列は <code>textContent</code> で入れており、XSS の穴は見つかりませんでした。ESP の ROM 出力を検出してブートローダから戻す処理、自動保存の再入ロックと再試行、ローカル保存を正本とする送信設計も良くできています。</li>
-  <li><b>実測に基づく解析文書。</b>shaping.html・idea.html・circuit.html は、測定と計算を突き合わせて結論を出しており、今回のレビューの土台になりました。</li>
+  <li><b>ファームのコメントが「なぜ」を書いている。</b>ISR は最小限で IRAM_ATTR と volatile が付き、バッファはすべて静的確保。ADC1 の oneshot と DMA の受け渡しも丁寧です。WF の DMA（83.3 kHz）とサンプルレートのドリフト補正は、整形パルスのピークを取る土台にそのまま使えます（<a href="#FW-06">FW-06</a>）。</li>
+  <li><b>v2 ダッシュボードは外部依存ゼロ。</b>canvas を自前で描き、日英の切り替えもあります。デバイスからの文字列は <code>textContent</code> で入れており、XSS の穴は見つかりませんでした。</li>
+  <li><b>実測に基づく解析文書。</b>shaping.html・idea.html・circuit.html は、測定と計算を突き合わせて結論を出しており、今回の改訂（v3 整形段）の土台になりました。</li>
 </ul>
 </section>
 
 <!-- ============================================================ -->
 <section id="prev">
-<h2>4. 前回の指摘（F-01〜F-29）の対応状況</h2>
-<p>現在の回路図のネットリストと BOM で一つずつ確かめました。前回の review.html は <code>git show 63aac01:review.html</code> で読めます。</p>
+<h2>4. これまでの指摘の対応状況</h2>
+<p>初版（<code>9eea650</code>）と改訂 2 の指摘を、変更後のネットリスト・PCB・spice.html で一つずつ確かめました。解消したものは、この表だけに残し、5 章以降からは外しました。</p>
 <div class="scroll"><table>
-<tr><th>ID</th><th>前回の指摘</th><th>状況</th><th>今の回路</th></tr>
-<tr><td>F-01</td><td>C8–C10 が 25 V 定格</td><td class="c"><span class="sev s-ok">解消</span></td><td>GRM31CR71H475KA12L（4.7 µF・50 V・X7R・1206）</td></tr>
-<tr><td>F-02</td><td>A0 に最大 4.5 V</td><td class="c"><span class="sev s-ok">解消</span></td><td>ホールド ×1（R6 DNP）、R31 1 kΩ＋D4 クランプ</td></tr>
-<tr><td>F-03</td><td>ANA_IN が無保護</td><td class="c"><span class="sev s-ok">解消</span></td><td>PESD5V0S1UL＋1 kΩ＋BAT54S</td></tr>
-<tr><td>F-04</td><td>R17 で BOOT0 を 3V3 に固定</td><td class="c"><span class="sev s-ok">解消</span></td><td>R17 は DNP</td></tr>
-<tr><td>F-05</td><td>R28 の値の不一致</td><td class="c"><span class="sev s-ok">解消</span></td><td>コンパレータ出力が 3.3 V になり分圧不要。R28 は 100 kΩ プルダウン</td></tr>
-<tr><td>F-06</td><td>リセットボタンが BOOT1</td><td class="c"><span class="sev s-ok">解消</span></td><td>RESET1 → RST（pin 3）。pin 3/4 は取付脚で GND</td></tr>
-<tr><td>F-07</td><td>コンパレータにヒステリシスなし</td><td class="c"><span class="sev s-ok">解消</span></td><td>LTC6752-4＋R35/R36（約 22 mV）</td></tr>
-<tr><td>F-08</td><td>ホールドの取りこぼし・X7R</td><td class="c"><span class="sev s-pt">一部</span></td><td>C6 4.7 nF C0G で充電速度は 4.7 倍。新たに <a href="#AN-01">AN-01</a></td></tr>
-<tr><td>F-09</td><td>DIG_IN の High のマージン</td><td class="c"><span class="sev s-ok">解消</span></td><td>100 kΩ＋74LVC1G17（5 V 入力可）</td></tr>
-<tr><td>F-10</td><td>ジャックから 5 V</td><td class="c"><span class="sev s-ok">解消</span></td><td>pin 2 は未接続</td></tr>
-<tr><td>F-11</td><td>VBUS 頼みの電源</td><td class="c"><span class="sev s-ok">方針決定</span></td><td>USB 専用と決め、5VA を分離</td></tr>
-<tr><td>F-12</td><td>PWM しきい値</td><td class="c"><span class="sev s-ok">解消</span></td><td>MCP4728 ch A（ファームは未対応 → <a href="#FW-01">FW-01</a>）</td></tr>
-<tr><td>F-13</td><td>HV の温度補償・調整なし</td><td class="c"><span class="sev s-pt">一部</span></td><td>ch B で調整可能。監視・オンオフ・SiPM 温度はなし（<a href="#HV-02">HV-02</a>・<a href="#HV-03">HV-03</a>）</td></tr>
-<tr><td>F-14</td><td>ANA_IN3 が ADC2</td><td class="c"><span class="sev s-ok">解消</span></td><td>A3（GPIO4、ADC1_CH3）</td></tr>
-<tr><td>F-15</td><td>SD のプルアップ・カード検出</td><td class="c"><span class="sev s-pt">一部</span></td><td>47 kΩ プルアップ済み。カード検出は未接続（<a href="#MC-04">MC-04</a>）</td></tr>
-<tr><td>F-16</td><td>OLED が 5 V 給電</td><td class="c"><span class="sev s-ok">解消</span></td><td>3V3 給電</td></tr>
-<tr><td>F-17</td><td>ベースライン・ゲイン</td><td class="c"><span class="sev s-pt">一部</span></td><td>×5〜×105、C7 2.2 pF、ch C のオフセット。新たに <a href="#AN-02">AN-02</a></td></tr>
-<tr><td>F-18</td><td>デカップリング</td><td class="c"><span class="sev s-pt">PCB 次第</span></td><td>C25–C29 を追加。U6・U7・U9・U10 が遠いか無い（<a href="#PCB-04">PCB-04</a>）</td></tr>
-<tr><td>F-19</td><td>ANA_OUT を無バッファで外へ</td><td class="c"><span class="sev s-ok">解消</span></td><td>MCP6001＋R39 1 kΩ</td></tr>
-<tr><td>F-20</td><td>Q1 のゲート</td><td class="c"><span class="sev s-ok">解消</span></td><td>R46 100 kΩ</td></tr>
-<tr><td>F-21</td><td>C11 10 pF</td><td class="c"><span class="sev s-ok">解消</span></td><td>100 nF・50 V・X7R</td></tr>
-<tr><td>F-22</td><td>R10 の pin 3 が開放</td><td class="c"><span class="sev s-ok">解消</span></td><td>pin 2・3 を RES_VAL にまとめた</td></tr>
-<tr><td>F-23</td><td>ブザーが TX・LED が暗い</td><td class="c"><span class="sev s-ok">解消</span></td><td>ブザー D2（GPIO5）、R8 330 Ω</td></tr>
-<tr><td>F-24</td><td>D1/D2 のリーク</td><td class="c"><span class="sev s-ok">解消</span></td><td>1N4148W</td></tr>
-<tr><td>F-25</td><td>J4 が未使用</td><td class="c"><span class="sev s-ok">解消</span></td><td>削除</td></tr>
-<tr><td>F-26</td><td>FAST 出力が使えない</td><td class="c"><span class="sev s-ok">解消</span></td><td>U.FL（J9）と同軸パッド（J10）、R45 は DNP</td></tr>
-<tr><td>F-27</td><td>Nano のシンボルが旧型</td><td class="c"><span class="sev s-ok">解消</span></td><td>Arduino_Nano_ESP32（VUSB・B0・B1 の名前）</td></tr>
-<tr><td>F-28</td><td>回路図と BOM の不一致</td><td class="c"><span class="sev s-ok">解消</span></td><td>不一致 0 件（LED1 の型番が空欄）</td></tr>
-<tr><td>F-29</td><td>ERC 96 件</td><td class="c"><span class="sev s-ok">解消</span></td><td>0 件（KiCad 9.0.4）</td></tr>
-<tr><td>PR-01</td><td>U5 の GND のサーマル</td><td class="c"><span class="sev s-hi">未</span></td><td>DRC で U1・U5・U6 の 3 件（<a href="#PCB-04">PCB-04</a>）</td></tr>
-<tr><td>PR-03</td><td>Nano の下の部品</td><td class="c"><span class="sev s-hi">未</span></td><td>コートヤードの重なり 4 件（D4–D7、<a href="#PCB-07">PCB-07</a>）</td></tr>
-<tr><td>PR-05</td><td>製造データが古い</td><td class="c"><span class="sev s-hi">未</span></td><td><code>gbr/</code> は 2026-05 のまま（<a href="#PCB-08">PCB-08</a>）</td></tr>
+<tr><th>ID</th><th>指摘</th><th>状況</th><th>今の回路・確認の方法</th></tr>
+<tr><td>AN-01</td><td>ピークホールドの値が約 0.5 V 低く出る（LT1807 の I<sub>B</sub> × R7）</td><td class="c"><span class="sev s-ok">解消</span></td><td>ピークホールドを撤去。U2B は R47＝R7＝10 kΩ でバイアス電流を打ち消す整形段に。spice.html で、整形後の静止電圧が U2A と 0.2〜3.4 mV しか違わないことを確認</td></tr>
+<tr><td>AN-02</td><td>アンプのベースラインがゲインに比例してずれる</td><td class="c"><span class="sev s-ok">解消</span></td><td>R4 = 100 Ω。×105 のずれ 510 mV → 39.5 mV（<a href="#calc">付録 B</a>）。ただし低いゲインで別の問題が出た（<a href="#AN-10">AN-10</a>）</td></tr>
+<tr><td>AN-03</td><td>マイコンからベースラインを測れない</td><td class="c"><span class="sev s-ok">解消</span></td><td>整形段の直流ゲイン ×1 なので、A0 の静止値がアンプのベースライン（＋数 mV）。ch A の掃引は不要になった（下端の読み取りは <a href="#AN-08">AN-08</a>）</td></tr>
+<tr><td>AN-04</td><td>DAC ch C の雑音</td><td class="c"><span class="sev s-pt">一部</span></td><td>R4 の変更で注入率が 1/7 になり、A0 側は整形段で 16 kHz 以上が落ちる。コンパレータ側は残る（<a href="#AN-04">AN-04</a>）</td></tr>
+<tr><td>AN-05</td><td>D3 のリーク</td><td class="c"><span class="sev s-pt">一部</span></td><td>R4 を下げたので効きは 1/7。ゼロではない（<a href="#AN-05">AN-05</a>）</td></tr>
+<tr><td>AN-06</td><td>1 回転トリマのゲイン</td><td class="c"><span class="sev s-hi">未</span></td><td>変更なし（<a href="#AN-06">AN-06</a>）</td></tr>
+<tr><td>HV-01</td><td>MCP4728 の初期値で過電圧</td><td class="c"><span class="sev s-pt">ほぼ解消</span></td><td>SHDN を 100 kΩ↓＋D0 で制御。ファームが DAC を書いてから HV を出せる。R1 は 10 kΩ のまま（<a href="#HV-01">HV-01</a>）</td></tr>
+<tr><td>HV-02</td><td>HV のオン/オフと監視ができない</td><td class="c"><span class="sev s-ok">解消</span></td><td>HV_EN（D0）と HV_MON（D2、÷11）</td></tr>
+<tr><td>HV-03</td><td>SiPM の温度</td><td class="c"><span class="sev s-hi">未</span></td><td>変更なし。ADC1 が埋まったので方式を変える（<a href="#HV-03">HV-03</a>）</td></tr>
+<tr><td>MC-01</td><td>振動モーターの 5 V 共有</td><td class="c"><span class="sev s-hi">未</span></td><td>変更なし（<a href="#MC-01">MC-01</a>）</td></tr>
+<tr><td>MC-02</td><td>Trigger が UART0 の RX</td><td class="c"><span class="sev s-ok">解消</span></td><td>Trigger は D8（GPIO17）。代わりに D0 が HV_EN（出力）になった</td></tr>
+<tr><td>MC-03</td><td>ADC1 を 1 本空ける</td><td class="c"><span class="sev s-ok">実施</span></td><td>ブザーを A6 へ移し、GPIO5 を HV_MON に使った</td></tr>
+<tr><td>MC-04</td><td>microSD のカード検出</td><td class="c"><span class="sev s-ok">解消</span></td><td>SWA → D10（GPIO21）、内部プルアップで読む</td></tr>
+<tr><td>IO-01</td><td>ジャックの ESD 保護がアナログ入力だけ</td><td class="c"><span class="sev s-ok">解消</span></td><td>D12〜D16 を追加（COIN_JACK、ANA_EXT、DIG_JACK1〜3）。ピンから 0.9〜1.4 mm</td></tr>
+<tr><td>AN-07</td><td>波高はピークの前後数 µs で読む必要がある</td><td class="c"><span class="sev s-pt">確認</span></td><td>spice.html で確認。12 µs 間隔の最大値は τ 10 µs で最大 16.5 % 低く（改訂 2 の見積もりは 13 %）、τ 22 µs で 3.8 %（<a href="#AN-07">AN-07</a>）</td></tr>
+<tr><td>AN-08</td><td>A0 のベースラインが ADC の下端に近い</td><td class="c"><span class="sev s-hi">格上げ</span></td><td>ADC の手前の U2A・U2B ですでに欠けていることが分かった。<a href="#AN-10">AN-10</a> に原因と対策をまとめた</td></tr>
+<tr><td>PCB-01</td><td>ビアがほぼすべて消えている（305 本 → 23 本）</td><td class="c"><span class="sev s-ok">解消</span></td><td>63aac01 のビアのうち 223 本を戻し（同じネットの銅に乗り、クリアランスを満たすものだけ。7 本は 0.6 mm に縮小）、29 本を新しく打った。合計 274 本。層を移る点の切れ 26 か所はすべてつながった</td></tr>
+<tr><td>PCB-09</td><td>GND の島が 13 か所</td><td class="c"><span class="sev s-ok">解消</span></td><td>島ごとに、両面の GND に乗る位置へビアを打ってつないだ。D4・D7 の周りは 3V の配線を 0.65〜1.3 mm 動かし、C3 は短い配線とビアで接続。残るのは J8.P4（SD ソケットのシェルの足）だけで、DRC 除外とした（<a href="#PCB-08">PCB-08</a>）</td></tr>
+<tr><td>PCB-02</td><td>新しい部品の未配線 10 か所</td><td class="c"><span class="sev s-ok">解消</span></td><td>全 10 か所を配線。R37 の移動、U6 の 3V、R40/R41/R44 の向き、MISO・SCLK の経路も手直し</td></tr>
+<tr><td>PCB-03</td><td>AMP_IN に 35 mm のスタブ</td><td class="c"><span class="sev s-ok">解消</span></td><td>TP1 を φ1 mm のパッドにして U2.3 の真上へ。AMP_IN は 54.5 mm → 15.2 mm</td></tr>
+<tr><td>PCB-04</td><td>デカップリングとサーマル</td><td class="c"><span class="sev s-pt">一部</span></td><td>サーマル不足 3 か所は解消（U1.2 にビア、U5.2・U6.4 はソリッド接続）。GND の島がなくなり、C3〜C5・U2.4・J8 の GND もつながった。U9・U10 のパスコン、U6・U7 のパスコンの距離は変わらず（<a href="#PCB-04">PCB-04</a>）</td></tr>
+<tr><td>PCB-05</td><td>アナログ周りの配線</td><td class="c"><span class="sev s-pt">一部</span></td><td>U2.1 のビアのために 5VA の迂回を 0.2 mm 下げ、COMP_IN の迂回を R35・R36 の間（0.15 mm 幅）に通し直した。R10・TP5・5V の幹線・ANA_OUT は変わらず（<a href="#PCB-05">PCB-05</a>）</td></tr>
+<tr><td>PCB-06</td><td>子基板：FAST 出力と SiPM のパッド</td><td class="c"><span class="sev s-hi">未</span></td><td>ビアを戻したので、SiPM の 0.6 mm 幅のパッドに 0.8 mm のビアがある状態に戻った（<a href="#PCB-06">PCB-06</a>）</td></tr>
+<tr><td>PCB-07</td><td>Nano の下の部品とパネル</td><td class="c"><span class="sev s-pt">一部</span></td><td>D4〜D7 と U3 のコートヤードの重なりは、理由を書いたカスタムルールで許した。実物の高さの確認とパネル化は残る（<a href="#PCB-07">PCB-07</a>）</td></tr>
+<tr><td>PCB-08</td><td>設計ルール・シルク・製造データ</td><td class="c"><span class="sev s-pt">一部</span></td><td>ルールを製造向けに、シルク 104 件と文字高 9 件を解消（参照番号 46 個を移動、3 個は非表示、フットプリントのシルクを部分的に削った）。ガーバーは古いまま（<a href="#PCB-08">PCB-08</a>）</td></tr>
+<tr><td>（新）</td><td>R35・R36・C19・C21 のパッドがフットプリントの中で 90° 回っていた</td><td class="c"><span class="sev s-ok">修正</span></td><td>0805 のパッドが部品の軸方向に長く、内側の隙間が 0.8 mm → 0.42 mm に詰まっていた（ライブラリとの不一致の警告で発見）。ライブラリの向きに戻し、それで見えたクリアランス違反 2 件（R36 と COMP_IN、C19 と DAC_HV のビア）を配線とビアの変更で直した</td></tr>
+<tr><td>（新）</td><td>R6 が基板の上だけ DNP、TP1 が基板の上だけ BOM 除外</td><td class="c"><span class="sev s-ok">修正</span></td><td>回路図に合わせた。R6（470 Ω）は整形段のパルスのゲイン（×22.3）を決める部品で、DNP のまま実装データを出すと整形段が動かない。あわせて、名前の書き方（<code>/</code> と <code>{slash}</code>）が違っていた未接続ネット 2 本も回路図に合わせた</td></tr>
+<tr><td>FW-01〜12</td><td>ファーム</td><td class="c"><span class="sev s-hi">未</span></td><td>ファームは変更なし。FW-01・FW-06 は回路の変更に合わせて書き直した</td></tr>
+<tr><td>SW・ME・DOC</td><td>Web・筐体・文書</td><td class="c"><span class="sev s-hi">未</span></td><td>変更なし。DOC-01・DOC-02 を更新、DOC-05 を追加</td></tr>
 </table></div>
-<p>前回の「v2.1 への改善提案」のうち、子基板コネクタの拡張と温度センサ（P-4）、ハードウェア同時計数（P-5）、整形回路への移行（P-6）は手つかずです。</p>
 </section>
 
 <!-- ============================================================ -->
 <section id="analog">
 <h2>5. 指摘：アナログ前段</h2>
+<p>変更後の前段は「SiPM の電流 → R12 で電圧 → U2A（×5〜×105）→ U2B の 2 極整形 → A0」です。U2A の出力（Amplifier）はそのままコンパレータにも入るので、トリガは速い波形で、波高は遅い整形波形で取ります。
+整形段は、入力の RC（R47 10 kΩ・C13 1 nF）と、帰還の RC（R7 10 kΩ・C16 1 nF）で 2 つの 10 µs の極を作ります。帰還の接地側に C14（2.2 µF）を直列に入れたので、直流は ×1、パルスには 1 + R7/R6 = ×22.3 がかかります。
+子基板の R12 があるので本物の CSA ではありませんが、短い電流パルスに対しては「CSA（R<sub>f</sub>C<sub>f</sub> = τ）＋CR-RC」と同じ形の応答になり、ピークは電荷に比例します。
+数値は <a href="spice.html">spice.html</a>（ngspice、<code>spice/LinearTech.lib</code> の LT1807 モデル、MIP = 38.7 pC）によります。</p>
 
-<div class="f hi" id="AN-01">
-  <div class="fh"><span class="sev s-hi">高</span><span class="fid">AN-01</span><span class="ft">ピークホールドの値が約 0.5 V 低く出て、小さいパルスを保持できない（LT1807 の入力バイアス電流 × R7）</span><span class="tag">計算・要実測</span></div>
+<div class="f hi" id="AN-10">
+  <div class="fh"><span class="sev s-hi">高</span><span class="fid">AN-10</span><span class="ft">×50 以下では U2A・U2B の出力が 0 V 側の限界に張り付き、パルスが欠ける</span><span class="tag">新規</span><span class="tag">spice.html SP-01</span></div>
   <dl>
-    <dt>現状</dt><dd><p>U2B（LT1807 の片側）の −IN は、R7（100 kΩ）だけで ANA_OUT（C6）につながっています（R6 は DNP）。
-    LT1807 の入力段は PNP の差動対で、入力同相電圧が V+ − 1.5 V より低い範囲では、ピンから電流が流れ出します。
-    データシートでは V<sub>CM</sub> = V− + 0.4 V で I<sub>B</sub> = −5 µA（典型）、最大 −15 µA です。
-    <code>spice/LinearTech.lib</code> の LT1807 モデル（LT1807MD）でも、入力段は IEE 6.45 mA・BF 約 645 の PNP 対で、1 ピンあたり約 5 µA になります。</p></dd>
-    <dt>問題</dt><dd>
-      <ol>
-        <li><b>追従中</b>は −IN が入力電圧と等しくなるように動くので、ANA_OUT = ピーク − I<sub>B</sub> × R7 ≈ ピーク − 0.5 V（最大で −1.5 V）で止まります。</li>
-        <li><b>静止時</b>は、ピンから出る 5 µA が D2 を通って U2B の出力（0 V 付近）へ流れ、−IN は D2 の順方向電圧ぶん（約 0.4 V）持ち上がります。ANA_OUT は R7 と R24 の分圧で約 0.37 V に落ち着きます。R24 を 24.9 kΩ から 1 MΩ にしたので、v2 より高くなります。</li>
-        <li>この 2 つから、Amplifier のピークが「静止レベル＋約 0.5 V」（約 0.9 V）を超えないパルスでは D1 が導通せず、<b>ホールドに何も残りません</b>。v2.1 の想定では MIP は最大ゲインでも約 0.5 V なので、MIP の波高がほとんど ADC に出ない可能性があります。</li>
-      </ol>
-      <p>v2（ゲイン ×2、R6 = R7 = 100 kΩ、R24 = 24.9 kΩ）でも同じ仕組みで、Amplifier で約 0.25 V の不感帯があったはずです。
-      波形ファームのコメント（「リセット直後 200 µs は ADC 下端で 0 に潰れ、復帰に約 1 ms」）は、ANA_OUT の静止レベルが D1 ではなく抵抗経路で決まっていることと合います。
-      shaping.html の捕捉率（67 %→28 %）はこのずれを含まないシミュレーションなので、実際のホールド値はさらに小さいはずです。</p>
-    </dd>
-    <dt>対策</dt><dd>
-      <ol>
-        <li><b>まず確かめる。</b>R10 でゲインを変えながら（または TP1 にテストパルスを入れて）、TP2 のピークと TP3 のホールド値をオシロで比べます。パルスがない状態の TP3 の直流電圧（v2.1 では約 0.37 V になるはず）も見ます。LTspice なら同梱の LT1807 モデルでそのまま再現できます。</li>
-        <li><b>確認できたら、U2 を CMOS 入力の高速デュアルに替える。</b>たとえば OPA2356（GBW 200 MHz・I<sub>B</sub> pA 級・5.5 V まで・SOIC-8 の標準デュアル配置）なら同じフットプリントに載ります。入力同相範囲が V+ − 1.5 V（約 3.4 V）までなので、ADC に合わせて 3.3 V 以下で使う今の設計なら収まります。採用前にデータシートで雑音（約 6 nV/√Hz）と安定性を確かめ、LTspice で波形を比べてください。<a href="#AN-02">AN-02</a> も同時に消えます。</li>
-        <li><b>LT1807 のまま直すなら</b>、R7 を 10 kΩ に下げてずれを約 50 mV にします。ただしドループ τ が 47 µs に縮むので、C6 を増やすか読み出しを速める必要があり、捕捉率と引き換えになります。</li>
-        <li><b>本命</b>は shaping.html の v3 案（CSA → CR-RC 整形 → ADC で直接ピークを取る）で、ピークホールドそのものをやめることです。</li>
-      </ol>
-    </dd>
-  </dl>
-</div>
-
-<div class="f md" id="AN-02">
-  <div class="fh"><span class="sev s-md">中</span><span class="fid">AN-02</span><span class="ft">アンプのベースラインがゲインに比例してずれる（同じく入力バイアス電流）</span><span class="tag">計算・要実測</span></div>
-  <dl>
-    <dt>現状</dt><dd>U2A の +IN は R4（1 kΩ）と子基板の R12（49.9 Ω）を通って GND に落ちています。−IN 側は R3 = 100 Ω と帰還抵抗 R5＋R10 です。</dd>
-    <dt>問題</dt><dd>
-      <p>+IN から流れ出る I<sub>B</sub> が R4＋R12 で電圧になり、それがゲイン倍されます。出力のずれは I<sub>B</sub> ×（1.05 kΩ × G − R<sub>f</sub>）≈ 4.75 mV × G です。</p>
+    <dt>現状</dt><dd>
+      <p>R4 を 100 Ω にしてから、TP2 の静止電圧は ×5〜×50 で 24〜32 mV です。線形に動いていれば 2.4〜19 mV になるはずの値で、U2A は出力段の限界で止まっています（×5 で −IN と +IN が 4.3 mV 開いている）。U2B の出力も直流 ×1 で同じ電圧にいるので、同じ状態です。R4 が 1 kΩ だったときは、バイアス電流 × R4 が出力を持ち上げていて、×10 以上では線形でした。</p>
       <div class="scroll"><table>
-        <tr><th>ゲイン</th><th>×5</th><th>×21</th><th>×50</th><th>×105</th></tr>
-        <tr><td>ずれ（I<sub>B</sub> 5 µA）</td><td class="num">24 mV</td><td class="num">100 mV</td><td class="num">238 mV</td><td class="num">499 mV</td></tr>
-        <tr><td>ずれ（I<sub>B</sub> 15 µA）</td><td class="num">73 mV</td><td class="num">301 mV</td><td class="num">714 mV</td><td class="num">1.50 V</td></tr>
+        <tr><th>ゲイン</th><th class="num">TP2 の静止電圧</th><th class="num">TP3 の MIP（今）</th><th class="num">（持ち上げ後）</th><th class="num">欠け</th></tr>
+        <tr><td>×5</td><td class="num">23.7 mV</td><td class="num">0.24 mV</td><td class="num">7.8 mV</td><td class="num">−97 %</td></tr>
+        <tr><td>×21</td><td class="num">28.5 mV</td><td class="num">11.9 mV</td><td class="num">32.7 mV</td><td class="num">−63 %</td></tr>
+        <tr><td>×50</td><td class="num">32.1 mV</td><td class="num">63.8 mV</td><td class="num">77.9 mV</td><td class="num">−18 %</td></tr>
+        <tr><td>×105</td><td class="num">39.5 mV</td><td class="num">162.3 mV</td><td class="num">163.3 mV</td><td class="num">−0.6 %</td></tr>
       </table></div>
-      <p>R10 を回すとベースラインも動き、バイポーラの I<sub>B</sub> は温度でも変わります。circuit.html の見積もり（数十 mV）より 1 桁大きい値です。
-      ベースラインが上がること自体は「0 V 張り付き」を避ける方向ですが、量が部品と温度で決まり、×105 では Amplifier の範囲（〜3.3 V）の 15〜45 % を食います。
-      また R4 の熱雑音（4.1 nV/√Hz）は LT1807 自身の電圧雑音（約 3.5 nV/√Hz）より大きく、低雑音オペアンプを選んだ利点を半分消しています。</p>
+      <p class="src">「持ち上げ後」は R38 = 15 kΩ、ch C で TP2 の静止電圧を 100 mV にした場合。</p>
+    </dd>
+    <dt>問題</dt><dd>
+      <ul>
+        <li>×21 では MIP の整形後の波高が 1/3 になり、0.1 MIP では感度が 1/30 です。波高とエネルギーの関係が直線になりません。circuit.html の実測（×21 で MIP 約 100 mV）は R4 = 1 kΩ のときのもので、今の回路では較正がやり直しになります。</li>
+        <li>×105 でも余裕は小さく、LT1807 の入力オフセット電圧のばらつき（数百 µV 級）で下限に掛かる個体が出ます。</li>
+        <li>改訂 2 の <a href="#AN-08">AN-08</a> は ESP32 の ADC の下端の問題として書いていましたが、その手前で欠けています。改訂 2 付録 B の「5 pC で 3.71 mV/pC」もこの欠けです。</li>
+      </ul>
     </dd>
     <dt>対策</dt><dd>
-      <ul>
-        <li>CMOS 入力のオペアンプにすれば消えます（<a href="#AN-01">AN-01</a> の 2）。</li>
-        <li>LT1807 のままなら、R4 を 47〜100 Ω に下げ、+IN 側の直流抵抗を −IN 側（R3 ∥ R<sub>f</sub> ≈ 100 Ω）とそろえます。ずれはオフセット電流 × 抵抗 × G の数 mV になり、雑音も下がります。R4 を下げると D3 に流れる電流の制限が弱まるので、HV 側の R11＋R13（約 100 Ω）と BAT54S の定格（I<sub>F</sub> 200 mA）で足りるかを確かめてください。</li>
-        <li>どちらにしても、ファームでベースラインを測ってから VTH を決めます（<a href="#AN-03">AN-03</a>）。</li>
-      </ul>
+      <ol>
+        <li><b>ファームで DAC ch C を設定し、TP2 の静止電圧を 100 mV 前後にする。</b>A0 で静止電圧が読めるので、ゲインを変えたら A0 を見ながら合わせ直します。</li>
+        <li><b>×5〜×10 も使うなら R38 を 15 kΩ にする</b>（値の変更だけで PCB はそのまま）。目安は ×5：1.97 V、×21：0.44 V、×50：0.17 V、×105：0.06 V。100 kΩ のままでも、×21 以上なら ch C = 2.048 V で 72 mV 以上になり、モデルでは線形に戻ります。</li>
+        <li>R38 を下げると DAC の雑音の注入も増えるので、内部基準を使い、必要なら <a href="#AN-04">AN-04</a> の T 型フィルタを足します。</li>
+      </ol>
+      <p>欠ける量はマクロモデルの出力段に依存します。実機では、×21 で ch C を 0 V と 2.048 V にして TP2・TP3 の MIP の波高を比べてください（<a href="#verify">14 章</a>）。</p>
     </dd>
   </dl>
 </div>
 
-<div class="f md" id="AN-03">
-  <div class="fh"><span class="sev s-md">中</span><span class="fid">AN-03</span><span class="ft">マイコンからアンプのベースラインを測れない</span></div>
+<div class="f hi" id="AN-07">
+  <div class="fh"><span class="sev s-hi">高</span><span class="fid">AN-07</span><span class="ft">波高はピークの前後数 µs で読む必要がある（τ = 10 µs と ESP32 の ADC の組み合わせ）</span><span class="tag">設計判断</span></div>
   <dl>
-    <dt>現状</dt><dd>ADC に入るのは ANA_OUT（ホールド）と外部入力だけで、Amplifier（TP2）はどこの ADC にもつながっていません。</dd>
-    <dt>問題</dt><dd>VTH は「ベースライン＋余裕」で決めるべきですが、ベースラインは <a href="#AN-02">AN-02</a> のとおりゲインと温度で動きます。今はレートを掃引して（AUTO_PWM）間接的に探していますが、ヒステリシス（約 22 mV）が入ったことでノイズの山が見えにくくなり、掃引が失敗しやすくなっています（ファームのレビューより）。</dd>
-    <dt>対策</dt><dd>
+    <dt>現状</dt><dd>整形後のパルスは (t/τ)·e<sup>1−t/τ</sup> の形で、トリガ（Amplifier がしきい値を超えた時刻）から約 9.7 µs でピークになり、その後は保持されません。ESP32-S3 の ADC は、連続（DMA）モードで最大 83.3 kHz（12 µs 間隔）です。</dd>
+    <dt>問題</dt><dd>
       <ul>
-        <li><b>部品を足さない方法：</b>ch A を上下に掃引しながら Trigger の静的なレベル（High/Low）を読み、2 つの切り替わり点の平均をベースラインとします。そこに N mV を足して VTH にします。</li>
-        <li><b>ハードで対応するなら：</b>Amplifier を 10 kΩ＋100 nF で平滑して空いた ADC1 に入れます（<a href="#MC-03">MC-03</a> のピンの入れ替えで GPIO5 を空ける）。</li>
+        <li>今のファームのように、検出から数十 µs 後に <code>analogRead</code> すると、ほとんど何も残っていません（50 µs 後でピークの 6 %）。ピークホールドの「遅れても 17 % 低いだけ」とは性質がまったく違います。</li>
+        <li>v2 の <code>ADC_SAMPLE_DELAY_US</code>（トリガの 5 µs 後に 1 回読む）では、ピークの 0.84 倍しか読めず、割り込みの遅れが 1 µs ずれるだけで 7.8 % 変わります。</li>
+        <li>12 µs 間隔の連続サンプリングで「最大のサンプル」を取ると、サンプルとピークの位置関係によって最大 16.5 % 低く出ます（平均 5.8 %。spice.html 7 節）。</li>
       </ul>
+    </dd>
+    <dt>対策</dt><dd>
+      <ol>
+        <li><b>τ を 22 µs に延ばす（C13・C16 を 2.2 nF C0G に）。</b>PCB はそのまま、部品の値を変えるだけです。最大のサンプルを取るだけでも誤差は 3.8 % 以下になります。波高は 0.45 倍（×105・MIP で 74 mV）になり、ANA_OUT の雑音は 1.2 → 0.86 mV rms に下がります（電荷換算では 0.28 → 0.45 pC rms と少し悪くなるが、MIP の 1.2 %）。アンダーシュートは −2.3 % → −4.6 % に増えます（<a href="#calc">付録 B</a>）。宇宙線の計数率（1〜数 cps）なら、パルスが長くなっても重なりの心配はありません。</li>
+        <li><b>τ = 10 µs のままなら、ファームで形を当てはめる。</b>DMA の 3〜5 点に既知の波形（2 パラメータ：振幅と開始時刻）を当てはめれば 1〜2 % に収まります（<a href="#FW-06">FW-06</a>）。</li>
+        <li>どちらにしても、トリガの割り込みで「DMA バッファのどこからがこのパルスか」を記録し、ベースラインを直前の点で引きます。</li>
+      </ol>
+      <p>shaping.html の v3 案が挙げていた τ の切り替え（1/3.3/11/33 µs）は、今回は入れていません。用途で τ を変えたい場合も、まずは部品の差し替え（C13・C16）で足ります。</p>
+    </dd>
+  </dl>
+</div>
+
+<div class="f md" id="AN-08">
+  <div class="fh"><span class="sev s-md">中</span><span class="fid">AN-08</span><span class="ft">A0 の静止値が 24〜39 mV で、ESP32 の ADC の下端に近い</span><span class="tag">要実測</span><span class="tag">AN-10 と同じ対策</span></div>
+  <dl>
+    <dt>現状</dt><dd>整形段の直流ゲインが ×1 なので、A0 の静止値は TP2 の静止電圧（×5 で 24 mV、×105 で 39 mV）です。ただし ×50 以下では、この値は出力の下限で止まった値です（<a href="#AN-10">AN-10</a>）。</dd>
+    <dt>問題</dt><dd>
+      <ul>
+        <li>ESP32 の ADC は 0 V 付近で読み値が潰れます。v1 の実測では静止値が ADC = 5 で、ノイズの 18.7 % が 0 にクリップしていました（shaping.html 付録 B）。ベースラインの推定とノイズの評価が下端で歪み、小さいパルスの波高も下に引っ張られます。</li>
+      </ul>
+    </dd>
+    <dt>対策</dt><dd>
+      <p><a href="#AN-10">AN-10</a> と同じく、DAC ch C でベースラインを 100〜200 mV に持ち上げます。R4 を 100 Ω にしたので、注入率は R38 = 100 kΩ で 0.0015 × G（spice.html で ×105 のとき 0.00149 × G）、R38 = 15 kΩ で 0.0099 × G です。ADC の下端だけが目的なら ×50 以上は 100 kΩ のままで足ります。</p>
+      <p>実機で A0 の静止値とヒストグラムの下端を確かめてください。</p>
     </dd>
   </dl>
 </div>
 
 <div class="f lo" id="AN-04">
-  <div class="fh"><span class="sev s-lo">低</span><span class="fid">AN-04</span><span class="ft">DAC ch C（オフセット）の雑音がそのまま出力に出る</span></div>
+  <div class="fh"><span class="sev s-lo">低</span><span class="fid">AN-04</span><span class="ft">DAC ch C（オフセット）の雑音がコンパレータ側に出る</span></div>
   <dl>
-    <dt>現状</dt><dd>DAC ch C → R38（100 kΩ）→ AMP_IN。注入率は 0.0104 × G で、×100 ではほぼ 1:1（1.04 倍）です。DAC_OFS にフィルタはありません。</dd>
-    <dt>問題</dt><dd>MCP4728 の基準を VDD にすると、3V3（Nano 上のスイッチング電源）のリップルが Amplifier にそのまま出ます。内部基準でも DAC の雑音（約 1 µV/√Hz）は残ります。</dd>
+    <dt>現状</dt><dd>DAC ch C → R38（100 kΩ）→ AMP_IN。R4 を 100 Ω にしたので注入率は 0.0015 × G（×105 で 0.16）に下がり、雑音の注入も初版の 1/7 です。A0 側は整形段で 16 kHz 以上が落ちますが、コンパレータは Amplifier をそのまま見ています。<a href="#AN-08">AN-08</a> の対策で R38 を 15 kΩ にすると、注入率も雑音も初版と同じ水準に戻ります。</dd>
     <dt>対策</dt><dd>ch A と ch C は内部基準 2.048 V を使う（ファーム）。基板で対策するなら、R38 を 49.9 kΩ×2 に分けて中点に 1 µF を置く T 型にします（カットオフ約 3 Hz）。</dd>
   </dl>
 </div>
@@ -519,16 +531,25 @@ PCB は配線の途中であるうえに、<b>作業ツリーの基板からビ�
 <div class="f lo" id="AN-05">
   <div class="fh"><span class="sev s-lo">低</span><span class="fid">AN-05</span><span class="ft">D3（BAT54S）のリークが温度でベースラインを動かす</span></div>
   <dl>
-    <dt>問題</dt><dd>ショットキーのリークは 10 °C でおよそ 2 倍になります。5VA 側のダイオードから AMP_IN に流れ込んだ分が 1.05 kΩ × G で効くので、夏の屋外などの長時間測定でベースラインが動く要因になります。</dd>
-    <dt>対策</dt><dd><a href="#AN-02">AN-02</a> で R4 を下げれば効きも下がります。気になるなら、同じ直列配置の低リーク品（BAV199 など。リークが pA 級、順方向電圧は高め）を検討してください。</dd>
+    <dt>問題</dt><dd>ショットキーのリークは 10 °C でおよそ 2 倍になります。5VA 側のダイオードから AMP_IN に流れ込んだ分が（R4＋R12）× G で効きます。R4 を 100 Ω にしたので効きは初版の約 1/7 です。</dd>
+    <dt>対策</dt><dd>長時間の屋外測定でベースラインの温度変化が気になるときに、低リーク品（BAV199 など）を検討します。ファームでベースラインを定期的に測り直せば（<a href="#AN-08">AN-08</a>）、実用上は追従できます。</dd>
   </dl>
 </div>
 
 <div class="f lo" id="AN-06">
   <div class="fh"><span class="sev s-lo">低</span><span class="fid">AN-06</span><span class="ft">ゲインが 1 回転トリマで決まっている</span></div>
   <dl>
-    <dt>問題</dt><dd>×5〜×105 を 3362P（1 回転）で設定するので、1° あたり約 ×0.4 動きます。振動や経年でずれると、気付かないうちにエネルギー較正が変わります。ビーム用途では shaping.html の結論どおり最小ゲイン（×5）で使う必要があり、用途ごとに回し直すことになります。</dd>
-    <dt>対策</dt><dd>量産・配布版では、固定抵抗とアナログスイッチでゲインを段階的に切り替える方式（circuit.html の C 案）にします。トリマは開発用に残すとしても、ファームで TP4（RES_VAL）の位置を記録する手段（ch C の注入に対する A0 の傾き 0.0104 × G から推定するなど）を用意しておくと安心です。</dd>
+    <dt>問題</dt><dd>×5〜×105 を 3362P（1 回転）で設定するので、1° あたり約 ×0.4 動きます。振動や経年でずれると、気付かないうちにエネルギー較正が変わります。</dd>
+    <dt>対策</dt><dd>量産・配布版では、固定抵抗とアナログスイッチでゲインを段階的に切り替える方式（circuit.html の C 案）にします。それまでは、ch C の注入に対する A0 の傾き（直流ゲイン ×1 なので、注入率 × G がそのまま見える。R38 が 100 kΩ なら 0.0015 × G）からゲインを推定してログに残すと安心です。</dd>
+  </dl>
+</div>
+
+<div class="f lo" id="AN-09">
+  <div class="fh"><span class="sev s-lo">低</span><span class="fid">AN-09</span><span class="ft">大きいパルスは U2A が先に飽和する</span></div>
+  <dl>
+    <dt>現状</dt><dd>×105 では、387 pC（MIP の 10 倍）で Amplifier が 4.86 V（5VA の上限近く）に達し、感度が 0.9 % 落ちます。580 pC では 17 % 落ちます。そのとき整形後は 1.6〜2.0 V で、A0 の上限（3.3 V）まで余裕があります（spice.html 6 節）。</dd>
+    <dt>問題</dt><dd>GAGG の γ 線など大きいパルスでは、整形段が直線でも、その前の U2A がクリップして波高が頭打ちになります。整形後の値だけを見ていると気付きにくい飽和です。</dd>
+    <dt>対策</dt><dd>用途ごとにゲインを選びます（スペクトルを広く取るなら ×20〜×50）。ファームで「Amplifier が飽和した」ことを知る手段はないので、Time-over-Threshold（<a href="#ideas">F-6</a>）で幅の異常に長いパルスに印を付けるのが手軽です。</dd>
   </dl>
 </div>
 </section>
@@ -537,42 +558,59 @@ PCB は配線の途中であるうえに、<b>作業ツリーの基板からビ�
 <section id="hv">
 <h2>6. 指摘：SiPM バイアス（HV）</h2>
 
-<div class="f hi" id="HV-01">
-  <div class="fh"><span class="sev s-hi">高</span><span class="fid">HV-01</span><span class="ft">MCP4728 の初期値（工場出荷時は全チャンネル 0 V）で、過電圧が推奨範囲を超え、しきい値も 0 V になる</span></div>
+<div class="f md" id="HV-05">
+  <div class="fh"><span class="sev s-md">中</span><span class="fid">HV-05</span><span class="ft">HV の 0.1〜20 kHz のノイズが、フィルタをほぼ素通りして ANA_OUT に出る</span><span class="tag">新規</span><span class="tag">要実測</span><span class="tag">spice.html SP-03</span></div>
   <dl>
-    <dt>現状</dt><dd>MCP4728 は電源投入時に EEPROM の値を出力します。工場出荷時の EEPROM は 4 チャンネルとも「コード 0・内部基準・ゲイン 1」です（データシート表 4-2）。LT3461 の SHDN は 5 V に直結なので、USB をつないだ瞬間に HV が立ち上がります。</dd>
+    <dt>現状</dt><dd>LT3461 の出力（U1 VOUT）から ANA_OUT までの伝達は、×105 で 1.4 kHz のとき最大 0.27 倍です。C8〜C10（4.7 µF/50 V X7R）が 29 V の DC バイアスで 1/3 に減っていれば、2 kHz で 0.78 倍になります。スイッチング周波数（MHz 帯）の成分は 10<sup>−7</sup> 以下に落ちます。</dd>
     <dt>問題</dt><dd>
       <ul>
-        <li>ch B = 0 V のとき、HV = 1.255 ×（1 + 221/10 + 221/330）= <b>29.83 V</b>。Vbr 24.2〜24.7 V に対して過電圧 5.1〜5.6 V で、推奨範囲（1〜5 V）を超えます。Vbr は 21.5 mV/°C で下がるので、0 °C では 6 V を超えます。</li>
-        <li>同時に ch A = 0 V なので VTH = 0 V になり、コンパレータがノイズで反転し続け、D0 に割り込みが殺到します。</li>
-        <li>この状態になるのは、ファームが DAC を書くまでの数秒、I²C が失敗したとき、そして<b>今の v2 ファームを書き込んだとき（DAC を一度も書かないので、ずっと）</b>です。</li>
-        <li>ESP32 だけのリセット（RST ボタン・<code>ESP.restart</code>）では DAC は直前の値を保ち、EEPROM の値に戻るのは電源を入れ直したときだけ、という点にも注意が要ります。</li>
+        <li>R13＋R11（100 Ω）と C8〜C10 のフィルタは 113 Hz の 1 次で、kHz 帯ではあまり効きません。通った分は SiPM の端子容量から R12 に入り、×105 と整形段の ×22.3 を経て ANA_OUT に出ます。この帯域は整形段の通過域そのものです。</li>
+        <li>HV の負荷は数十 µA と軽く、軽負荷の昇圧コンバータはスイッチングを間引いて kHz 帯の揺れを出すことがあります。DAC ch B の雑音も R37 を通して HV に乗ります（R2/R37 = 0.67 倍）。仮に 10 mV p-p あれば、ANA_OUT に 3〜8 mV p-p 出て、MIP（0.16 V）の 2〜5 % になります。</li>
       </ul>
     </dd>
     <dt>対策</dt><dd>
       <ol>
-        <li><b>回路：R1 を 10.5 kΩ にする。</b>ch B = 0 V で 28.5 V（過電圧 3.8〜4.3 V）になり、DAC の値が何であっても推奨範囲に収まります。可変範囲は内部基準で 28.5〜27.1 V、VDD 基準で 28.5〜26.3 V（<a href="#calc">付録 B</a>）。今の実測条件（約 29.0 V）より少し下がるのでゲインも 1 割ほど下がりますが、×105 までの余裕で補えます。</li>
-        <li><b>ファーム：</b>初回起動時に EEPROM を読み、未設定なら安全な値（ch B は大きいコード＝低いバイアス、ch A は高めのしきい値、ch C は標準値）を書き込みます。以後の EEPROM 書き込みは明示的な保存コマンドのときだけにします。DAC が応答しなければ警告を出します。</li>
-        <li><b>回路：</b>SHDN を GPIO で制御し、ファームが DAC を設定してから HV を出す（<a href="#HV-02">HV-02</a>）。</li>
+        <li>実機で HV をオン／オフして TP3 の揺れ（rms と FFT）を比べます（<a href="#verify">14 章</a>）。</li>
+        <li>大きければ、子基板の R11・R13 を 1 kΩ にします。伝達の最大は 0.013 倍（容量が減っていても 0.039 倍）と約 1/20 になります。SiPM の暗電流（数 µA）による電圧降下は 10 mV 程度で、パルスの電荷は C8〜C10 から出るので波形は変わりません。</li>
       </ol>
     </dd>
   </dl>
 </div>
 
-<div class="f md" id="HV-02">
-  <div class="fh"><span class="sev s-md">中</span><span class="fid">HV-02</span><span class="ft">HV のオン/オフと監視ができない</span></div>
+<div class="f lo" id="HV-01">
+  <div class="fh"><span class="sev s-lo">低</span><span class="fid">HV-01</span><span class="ft">DAC の初期値（全チャンネル 0 V）の扱いがファーム任せ</span></div>
   <dl>
-    <dt>現状</dt><dd>SHDN は 5 V 直結（常時オン）。HV を測る経路はありません。</dd>
-    <dt>問題</dt><dd>子基板の抜き差しを HV がかかったまま行うことになります（C8–C10 の約 14 µF が 29 V に充電されている）。HV が出ていない、SiPM が短絡した、といった故障をファームから見分けられず、I–V 測定もできません。</dd>
-    <dt>対策</dt><dd>SHDN を空き GPIO（D10/GPIO21 など）＋100 kΩ プルダウンで制御します。HV を 1 MΩ／100 kΩ で分圧して ADC1 に入れます（負荷 約 27 µA、<a href="#MC-03">MC-03</a> で ADC1 を 1 本空ける）。</dd>
+    <dt>現状</dt><dd>LT3461 の SHDN は HV_EN（R52 100 kΩ↓、D0 = GPIO44）になりました。電源投入時とリセット中は HV がオフです。MCP4728 の工場出荷時の EEPROM は全チャンネル 0 V のままで、R1 も 10 kΩ のままです。</dd>
+    <dt>問題</dt><dd>
+      <ul>
+        <li>ファームが ch B を書く前に HV_EN を上げると、初版と同じく 29.83 V（過電圧 5.1〜5.6 V）が出ます。</li>
+        <li>ch A = 0 V の間は VTH = 0 V なので、コンパレータが雑音で反転し続け、D8 に割り込みが殺到します。HV がオフでも起きます。</li>
+        <li>ESP32 だけのリセット（RST ボタン・<code>ESP.restart</code>）では DAC は直前の値を保ちます。</li>
+      </ul>
+    </dd>
+    <dt>対策</dt><dd>
+      <ol>
+        <li><b>ファームの起動手順を固定する：</b>I²C 初期化 → DAC の EEPROM を確認（未設定なら安全な値を書く）→ ch A・B・C を設定 → 10 ms 待つ → Trigger の割り込みを有効化 → HV_EN を上げる → HV_MON で立ち上がりを確認。</li>
+        <li><b>回路で保険を掛けるなら</b>、R1 を 10.5 kΩ にします。ch B = 0 V でも 28.5 V（過電圧 3.8〜4.3 V）に収まります（<a href="#calc">付録 B</a>）。</li>
+      </ol>
+    </dd>
+  </dl>
+</div>
+
+<div class="f lo" id="HV-04">
+  <div class="fh"><span class="sev s-lo">低</span><span class="fid">HV-04</span><span class="ft">HV_MON は ADC の上限近くを使う</span></div>
+  <dl>
+    <dt>現状</dt><dd>HV_MON = HV / 11 で、29.8 V のとき 2.71 V です。ESP32-S3 の ADC（12 dB 減衰）が正しく読めるのは約 3.1 V までです。</dd>
+    <dt>問題</dt><dd>HV を 34 V 以上にすると読み値が頭打ちになります（LT3461 の出力の上限は 38 V）。分圧の誤差（1 % 抵抗 2 本で最大 ±2 %、≈ ±0.6 V）は、過電圧 1〜5 V の窓に対して小さくありません。ピンへの電流は R50 で数 µA に制限されるので、壊れる心配はありません。</dd>
+    <dt>対策</dt><dd>今の使い方（27〜30 V）なら足ります。テスタで HV を 1 点測って係数を補正し、ファームに保存します。故障の検出（HV が出ない・下がった）が主な目的と割り切るのが現実的です。</dd>
   </dl>
 </div>
 
 <div class="f md" id="HV-03">
   <div class="fh"><span class="sev s-md">中</span><span class="fid">HV-03</span><span class="ft">SiPM の温度を測っていない（温度補償の材料がない）</span></div>
   <dl>
-    <dt>問題</dt><dd>Vbr の温度係数は 21.5 mV/°C で、10 °C で過電圧が約 0.2 V（約 5 %）動き、ゲインも同じ割合で動きます。BME280 はメイン基板上にあり、ESP32 の発熱（BLE・Wi-Fi）の影響を受けるので、SiPM の温度の代わりとしては偏ります。</dd>
-    <dt>対策</dt><dd>子基板に温度センサを載せます。J1/J2 は HV と信号を 2 ピンずつ使っているので、それぞれ 1 ピンにすれば 2 ピン空きます（HV は µA、信号も mA 未満）。そこに NTC（1 ピン＋GND）か 1-Wire の温度センサを載せられます。コネクタを 2×5 にする前回の P-4 案でもかまいません。それまでは BME280 の値に時間方向のフィルタをかけて暫定的に補償します（<a href="#ideas">アイデア</a>）。</dd>
+    <dt>問題</dt><dd>Vbr の温度係数は 21.5 mV/°C で、10 °C で過電圧が約 0.2 V（約 5 %）動き、ゲインも同じ割合で動きます。BME280 はメイン基板上にあり、ESP32 の発熱の影響を受けます。今回 GPIO5 を HV_MON に使ったので、<b>ADC1 は GPIO1〜10 がすべて埋まりました</b>。NTC を ADC で読む案は、そのままでは使えません。</dd>
+    <dt>対策</dt><dd>子基板に I²C の温度センサ（TMP117・MCP9808 など）を載せ、J1/J2 の空けたピン（HV と信号を 1 ピンずつにする）で SDA/SCL を通します。または 1-Wire の DS18B20 を D1/TX（GPIO43）で読みます。それまでは BME280 の値に時間方向のフィルタをかけて暫定的に補償します。</dd>
   </dl>
 </div>
 </section>
@@ -581,44 +619,49 @@ PCB は配線の途中であるうえに、<b>作業ツリーの基板からビ�
 <section id="mcu">
 <h2>7. 指摘：マイコン・電源・外部 I/O</h2>
 
+<div class="f md" id="IO-02">
+  <div class="fh"><span class="sev s-md">中</span><span class="fid">IO-02</span><span class="ft">ANA_EXT が「保持された波高」から「短い整形パルス」に変わった</span></div>
+  <dl>
+    <dt>現状</dt><dd>U7（MCP6001）は ANA_OUT をバッファして J3 に出しています。ANA_OUT はピークホールドの値（τ 約 0.4 ms で保持）から、ピークが約 10 µs 後の整形パルスに変わりました。</dd>
+    <dt>問題</dt><dd>別の検出器の ANA_IN（A1〜A3）にこの信号をつなぎ、自分のトリガのあとに <code>analogRead</code> で読む今の使い方（DET のイベント処理）では、読む時刻にはもうパルスが終わっていて、相手の波高が取れません。v1 や v2 の基板とつないだ場合も同じです。</dd>
+    <dt>対策</dt><dd>
+      <ul>
+        <li>受け側のファームで、ANA_IN も DMA で連続サンプリングし、COIN の時刻の前後でピークを探します（<a href="#FW-06">FW-06</a> と同じ仕組み）。</li>
+        <li>または、波高はアナログで渡さず、相手のログ（時刻つき）と後で突き合わせます。同時計数の判定は DIG_IN（COIN_OUT）で足ります。</li>
+        <li>MANUAL と manual.html の外部接続の説明を、この挙動に合わせて書き直します（<a href="#DOC-05">DOC-05</a>）。</li>
+      </ul>
+    </dd>
+  </dl>
+</div>
+
 <div class="f md" id="MC-01">
   <div class="fh"><span class="sev s-md">中</span><span class="fid">MC-01</span><span class="ft">振動モーターが 5 V（VBUS）を共有し、イベント直後にスイッチする</span><span class="tag">要実測</span></div>
   <dl>
     <dt>現状</dt><dd>モーター（約 100 mA）は 5V → R49 18 Ω → J11、Q2（AO3400A）でローサイドスイッチ。同じ 5V から LT3461（HV）と MCP6001 が、L3 を経て 5VA（アンプ・コンパレータ）が給電されています。ファームは既定でイベントのたびに振動させます。</dd>
-    <dt>問題</dt><dd>ブラシモーターの雑音と突入電流で 5 V が揺れ、LT3461 を通って HV に、L3 を抜けた分がアンプに乗ります。振動を始めるのはイベントの直後なので、その揺れで次のトリガが起きると計数が水増しされます（自己トリガ）。機械的な振動によるマイクロフォニックの可能性もあります。</dd>
-    <dt>対策</dt><dd>PCB では電流ループが基板の上辺にまとまり、アナログの GND とは分かれています（<a href="#pcb">PCB 節</a>）。残るのは 5V の幹線を伝わる雑音です。振動の ON/OFF でレートと TP2 の雑音を比べ、相関があれば、ファームで振動中をデッドタイム扱いにし（ベトー）、既定を OFF にします。基板では、モーター側に RC か専用のフェライトを入れて 5V の幹線から分けます（C30 10 µF はある）。</dd>
+    <dt>問題</dt><dd>ブラシモーターの雑音と突入電流で 5 V が揺れ、LT3461 を通って HV に、L3 を抜けた分がアンプに乗ります。振動を始めるのはイベントの直後なので、その揺れで次のトリガが起きると計数が水増しされます（自己トリガ）。</dd>
+    <dt>対策</dt><dd>振動の ON/OFF でレートと TP2 の雑音を比べ、相関があれば、ファームで振動中をデッドタイム扱いにし（ベトー）、既定を OFF にします。基板では、モーター側に RC か専用のフェライトを入れて 5V の幹線から分けます。</dd>
   </dl>
 </div>
 
-<div class="f id" id="MC-03">
-  <div class="fh"><span class="sev s-id">提案</span><span class="fid">MC-03</span><span class="ft">ピンを入れ替えて ADC1 を 1 本空ける</span></div>
+<div class="f lo" id="MC-05">
+  <div class="fh"><span class="sev s-lo">低</span><span class="fid">MC-05</span><span class="ft">空きピンがほとんど残っていない・D0 の使い方</span></div>
   <dl>
-    <dt>現状</dt><dd>ESP32-S3 の ADC1 は GPIO1〜10 です。今は A0〜A3（GPIO1〜4）と D2〜D7（GPIO5〜10）で全部埋まっています。空いているのは D1/TX（GPIO43）、D10（GPIO21）、A6（GPIO13、ADC2）、B1（GPIO0、ストラッピング）、DAC の ch D です。</dd>
-    <dt>対策</dt><dd>ブザーを D2（GPIO5）から D10（GPIO21）へ移すと、GPIO5（ADC1_CH4）が空き、HV モニタ（<a href="#HV-02">HV-02</a>）か子基板の温度（<a href="#HV-03">HV-03</a>）か Amplifier のベースライン（<a href="#AN-03">AN-03</a>）に使えます。D1/TX は、テストパルスや GPS の PPS 入力（<a href="#ideas">アイデア</a>）に回せます。</dd>
+    <dt>現状</dt><dd>空いているのは D1/TX（GPIO43）と B1（GPIO0、ストラッピング）、DAC の ch D だけです。D0（GPIO44、UART0 の RX）は HV_EN の出力になりました。</dd>
+    <dt>問題</dt><dd>
+      <ul>
+        <li>テストパルス（<a href="#ideas">H-1</a>）・GPS の PPS（H-5）・子基板の温度（<a href="#HV-03">HV-03</a>）が、D1/TX 1 本を取り合います。D1 は起動時に ROM のログを出すので、出力に使う場合は起動直後の動きに注意が要ります。</li>
+        <li>D0 は Serial0 を有効にするライブラリやデバッグ設定を入れると、HV_EN が UART に乗っ取られます。起動時は入力（プルダウンで HV オフ）なので安全側ではあります。</li>
+      </ul>
+    </dd>
+    <dt>対策</dt><dd>ピン表（<a href="#pins">付録 A</a>）とファームのコメントに明記し、<code>Serial0</code> を使わないことをビルド時に確かめます。今後ピンが必要になったら、I/O エキスパンダ（MCP23008 など、I²C）で LED・振動・ブザーを逃がします。</dd>
   </dl>
 </div>
 
-<div class="f lo" id="MC-02">
-  <div class="fh"><span class="sev s-lo">低</span><span class="fid">MC-02</span><span class="ft">Trigger が D0（UART0 の RX）に入っている</span></div>
+<div class="f lo" id="MC-06">
+  <div class="fh"><span class="sev s-lo">低</span><span class="fid">MC-06</span><span class="ft">カード検出の極性と、D10 の既定の使い方</span><span class="tag">要確認</span></div>
   <dl>
-    <dt>問題</dt><dd>GPIO44 は UART0 の RX です。今の Serial は USB CDC なので衝突しませんが、Serial0 を使うライブラリやデバッグ設定を入れると競合します。</dd>
-    <dt>対策</dt><dd>ピン表とファームのコメントに明記しておきます。ピンを入れ替える機会があれば、Trigger は MCPWM capture などで使いやすい普通の GPIO に移すのも手です。</dd>
-  </dl>
-</div>
-
-<div class="f lo" id="MC-04">
-  <div class="fh"><span class="sev s-lo">低</span><span class="fid">MC-04</span><span class="ft">microSD のカード検出がつながっていない</span></div>
-  <dl>
-    <dt>問題</dt><dd>J8 の SWA が未接続なので、カードが抜けたことを書き込みエラーまで検出できません。</dd>
-    <dt>対策</dt><dd>空き GPIO があれば SWA をつなぎます（SWB は GND 済みなので、内部プルアップで読めます）。</dd>
-  </dl>
-</div>
-
-<div class="f lo" id="IO-01">
-  <div class="fh"><span class="sev s-lo">低</span><span class="fid">IO-01</span><span class="ft">ジャックの ESD 保護がアナログ入力だけ</span></div>
-  <dl>
-    <dt>問題</dt><dd>ANA_IN には PESD5V0S1UL がありますが、COIN_OUT（D7 → 1 kΩ）、ANA_EXT（MCP6001 → 1 kΩ）、デジタル入力（1 kΩ → 74LVC1G17）にはありません。1 kΩ があるので直撃は避けられますが、人が触る外部コネクタとしては扱いがそろっていません。</dd>
-    <dt>対策</dt><dd>同じ PESD5V0S1UL（または 4 ch の TVS アレイ）を各ジャックの信号ピンに付けます。</dd>
+    <dt>問題</dt><dd>DM3AT のカード検出スイッチ（SWA–SWB）が、カードを入れたときに閉じるのか開くのかを、データシートで確かめていません。D10 は Arduino の SPI の既定の CS（SS）なので、SD ライブラリやボード定義がここを出力に切り替えないかも確かめる必要があります（今の DET は <code>SD_SPI_UNUSED_CS_PIN = 21</code> を High 出力にしている → <a href="#FW-01">FW-01</a>）。</dd>
+    <dt>対策</dt><dd>実機でカードの有無と D10 のレベルを確かめ、ファームでは <code>INPUT_PULLUP</code> にしてから SD を初期化します。</dd>
   </dl>
 </div>
 </section>
@@ -626,67 +669,73 @@ PCB は配線の途中であるうえに、<b>作業ツリーの基板からビ�
 <!-- ============================================================ -->
 <section id="pcb">
 <h2>8. 指摘：PCB</h2>
-<p>1 つのファイルに 2 枚の基板があります。メイン基板は 63 × 67 mm（HEAD の 63 × 63 mm から上下に 2 mm ずつ拡大）、センサ子基板は 40 × 40 mm で、幅 2 mm のタブ 2 本でつながっています。
-2 層・1.6 mm、部品は 121 点（F 面 SMD 55／THT 9、B 面 SMD 53／THT 4）で、両面リフローに加えて両面で手はんだが要ります。
-DRC（KiCad 9.0.4）は違反 128 件・未接続 43 件で、未接続の大半は次の PCB-01 が原因です。</p>
+<p>1 つのファイルに 2 枚の基板があります。メイン基板は 63 × 67 mm、センサ子基板は 40 × 40 mm で、幅 2 mm のタブ 2 本でつながっています。
+2 層・1.6 mm、部品は 127 点（F 面 SMD 58／THT 5、B 面 SMD 51／THT 2 ほか）です。</p>
+<p>改訂 3 で、ビアを 23 本から 274 本に戻し（63aac01 から 223 本、新規 29 本）、層を移る点の切れ 26 か所と GND の島 13 か所をすべてつなぎました。
+<b>DRC（KiCad 9.0.4、ゾーン塗り直し後、回路図との照合つき）は違反 0・未接続 0・回路図との不一致 0 です。</b>
+この数には、理由を書いた除外 22 件（<code>.kicad_pro</code>）と、D4〜D7 のコートヤードを許すカスタムルール 1 件（<code>.kicad_dru</code>）が含まれます（<a href="#PCB-08">PCB-08</a>）。改訂 2 の時点では違反 183 件・未接続 39 件でした。</p>
+<h3>改訂 3 で直したこと</h3>
+<ul>
+  <li><b>ビアの復元。</b>63aac01 の各ビアについて、今の基板のその位置の銅を調べ、同じネット（名前が変わった 3 本は今の名前）の銅に乗り、ほかのネットとのクリアランス 0.2 mm・穴間 0.25 mm・基板端 0.5 mm を満たすものだけを戻しました。0.8 mm では入らない 7 本は 0.6 mm にしました。配線が変わって別のネットに乗ってしまう GND のビア（SDA・SCL・3V・VIB・ADC の上など）は戻していません。</li>
+  <li><b>層移行点の 26 か所。</b>8 か所は戻したビアでつながり、ほとんどはその点に新しくビアを打ってつなぎました。5 か所（MISO・DIG_IN3・DAC_OFS・C28 の 3V・U2.1 の Amplifier）は、ビアを 0.2〜0.5 mm ずらすか、隣の配線（DAC_VTH を 0.1 mm、5VA の迂回を 0.2 mm）を動かして入れました。U9.5 の 3V も、パッドの脇にビアを打ってつなぎました。</li>
+  <li><b>GND の島。</b>U5・C12/R9・C21・C5/U6・U2.4・D13・R21・U8/R23 の周りは、両面の GND に乗る位置にビアを打ち、C3/C4 は短い配線とビアでつなぎました。D4・D7 は 3V の配線が島を囲っていたので、3V を 0.65 mm・1.3 mm 動かしてビアを入れました。</li>
+  <li><b>サーマル。</b>U1.2 にビアを打ち、U5.2・U6.4 はゾーンとソリッドに接続しました。</li>
+  <li><b>フットプリントの不具合。</b>R35・R36・C19・C21 のパッドがフットプリントの中で 90° 回っていて、0805 のランドが崩れていました（内側の隙間 0.8 → 0.42 mm）。ライブラリの向きに戻し、それで見えたクリアランス違反 2 件を直しました（COMP_IN を R35・R36 の間に 0.15 mm 幅で通し直し、DAC_HV のビアを 0.6 mm にして 0.25 mm 上へ）。J3・J5〜J7・SiPM1 は種別が未設定だったので SMD にしました（位置ファイルから漏れないように）。</li>
+  <li><b>回路図との不一致。</b>R6 が基板の上だけ DNP、TP1 が基板の上だけ BOM 除外になっていたのを回路図に合わせました。R6 は整形段のゲインを決める部品です。未接続ネット 2 本の名前も回路図に合わせました。</li>
+  <li><b>浮いた配線と不要なビア。</b>長さ 0.07〜0.65 mm の切れ端 3 本と、戻したビアのうち GND1 の穴の脇でどこにもつながらない 2 本を消しました。</li>
+</ul>
 
-<div class="f cr" id="PCB-01">
-  <div class="fh"><span class="sev s-cr">重大</span><span class="fid">PCB-01</span><span class="ft">ビアがほぼすべて消えている（コミット時 305 本 → 現在 6 本）</span></div>
+<div class="f md" id="PCB-06">
+  <div class="fh"><span class="sev s-md">中</span><span class="fid">PCB-06</span><span class="ft">センサ子基板：SiPM のパッドの中のビアと高速出力</span></div>
   <dl>
     <dt>現状</dt><dd>
-      <p>最後のコミット（<code>63aac01</code>、10/03 12:37）の基板にはビアが 305 本（うち GND が 279 本）ありましたが、作業ツリーの基板には 6 本しかありません（消えた後に足された VIB_GATE・SIPM_FAST・GND の分）。
-      KiCad の自動バックアップでは、10/03 14:13 の時点で 223 本、17:01 の時点で 0 本でした。配線（セグメント）は 560 本から 751 本に増えているので、ビアだけが消えています。</p>
-    </dd>
-    <dt>問題</dt><dd>
       <ul>
-        <li><b>GND が 7 つの島に分かれた。</b>U2 の V−（82.42, 78.5）・R3・R20・SD カードの GND とシールド・C28/C29 の島、U6 の VSS・C6（ホールド）・R24・C5・C21 の島、LT3461 の入力コンデンサ C3/C4 の島、C12（VTH のフィルタ）の島、U8 の GND の島などが、主のベタから浮いています。</li>
-        <li><b>層を移る 26 か所で信号が切れた。</b>SiPM のバイアスと信号、U2 の +IN（82.42, 77.23）と出力、5V・5VA・3V、SPI（49, 72〜79.5）、RST、ANA_OUT、DAC_VTH、DAC_OFS、DIG_IN3、ADC3 など。うち 10 か所は HEAD のビアの位置と一致します。</li>
-        <li>DRC の「浮いた配線」38 本は、この切れ端です。</li>
+        <li>63aac01 のビアを戻したので、SiPM の pad 1（アノード）と pad 3（カソード）の中に、直径 0.8 mm・穴 0.4 mm のビアがある状態に戻りました。パッドは 1.1 × 0.6 mm で、ビアのほうが幅が広い。</li>
+        <li>SIPM_FAST は約 11.7 mm で、J10 へ 6.5 mm、R45（DNP）へ 8.3 mm のスタブがあります。特性インピーダンスは約 100 Ω と見積もられます。</li>
       </ul>
     </dd>
+    <dt>問題</dt><dd>リフローでハンダがビアに吸われ、SiPM の下のハンダが足りなくなったり、部品が傾いたりします。センサの受光面の向きが変わると、シンチレータとの結合も変わります。</dd>
     <dt>対策</dt><dd>
       <ol>
-        <li>10/03 の午後に基板を保存した手順（スクリプトや外部ツールでの保存、一括削除の操作など）を特定し、再発を防ぎます。原因はファイルからは断定できません。</li>
-        <li>HEAD のビアを座標ごとに戻します。約 240 本はそのまま戻せます。約 63 本はその後の配線（3V の配線、振動モーター回路を置いた場所の GND ビアの格子、DAC_VTH）と重なるので打ち直します。</li>
-        <li>新しい配線の層移行点（16 か所）と、U1・U5・U6 の GND ピンの直近にビアを打ち、ゾーンを塗り直して DRC の未接続を 0 にします。</li>
+        <li>ビアを 0.6 mm にして、パッドの外（SiPM の外形の外）へ 0.8 mm ほど出し、短い配線でつなぐ。子基板は部品が少ないので場所はあります。</li>
+        <li>動かさないなら、製造時に穴埋め・蓋めっき（VIPPO）を指定する。</li>
+        <li>FAST 出力は J9 と J10 のどちらかにし、R45 は線路上に置く。50 Ω にするならコプレーナとビアフェンス。pad 4 と EP の扱いもデータシートで確認する。</li>
       </ol>
-      <p>作業が進むほど戻しにくくなるので、ほかの修正より先に片付けることを勧めます。</p>
     </dd>
   </dl>
 </div>
 
-<div class="f cr" id="PCB-02">
-  <div class="fh"><span class="sev s-cr">重大</span><span class="fid">PCB-02</span><span class="ft">新しい部品の未配線が 10 か所</span></div>
+<div class="f md" id="PCB-11">
+  <div class="fh"><span class="sev s-md">中</span><span class="fid">PCB-11</span><span class="ft">SMD パッドに掛かるビアが 31 か所ある</span><span class="tag">新規</span></div>
   <dl>
-    <dt>内容</dt><dd>U6（MCP4728）の SCL・SDA（約 10 mm）、R37 → HV_FB（5.3 mm）、U7 の V+ と C26・5V 幹線、R40・R44 の 3V、3V の一区間（86.4, 65.2）–（96, 68.9）、R41 – J8.8（SD_DAT1）、R42 – J8.1（SD_DAT2）。</dd>
-  </dl>
-</div>
-
-<div class="f hi" id="PCB-03">
-  <div class="fh"><span class="sev s-hi">高</span><span class="fid">PCB-03</span><span class="ft">AMP_IN（最も敏感なノード）に 35 mm のスタブ</span></div>
-  <dl>
-    <dt>現状</dt><dd>R4 から U2.3（+IN）までの本線は約 10.6 mm ですが、基板の角の TP1（102, 99）まで幅 0.5 mm・約 35 mm の配線と 3 × 3 mm の THT パッドが付いていて、合計 54.5 mm です。途中（83.85, 82.3）で B 面の 5V 幹線と交差します。HEAD の時点でも 47 mm ありました。</dd>
-    <dt>問題</dt><dd>信号は MIP で約 5 mV（R12）しかなく、このノードで拾った雑音は ×105 されます。配線とパッドの容量は、R4（1 kΩ）と組んで帯域も削ります。</dd>
-    <dt>対策</dt><dd>TP1 を U2.3 の直近の小さなテストパッドにし、長い配線をなくします（オシロのプローブは GND スプリングで当てる）。</dd>
+    <dt>現状</dt><dd>
+      <p>ビアの銅がパッドに重なっているもの（パッドの中、または縁に掛かるもの）は次のとおりです。多くは 63aac01 の設計にあったものを戻したもので、改訂 3 で新しく打ったのは U2.1・D4.1・U9.5・C5.2・C12.2・C28.1・R34.2・U6.6・U10.4/5 です（U1.2 は 63aac01 のものを 0.6 mm にして戻した）。</p>
+      <div class="scroll"><table>
+        <tr><th>種類</th><th>パッド</th></tr>
+        <tr><td>IC のピン</td><td>U2.1（Amplifier）、U2.3（AMP_IN、TP1 の真下）、U1.2（GND）、U4.8（BME280 の VDD）、U6.6（DAC_VTH）、U9.5・U10.5（3V）、U10.4（DIG_IN3）</td></tr>
+        <tr><td>センサ</td><td>SiPM1.1、SiPM1.3（<a href="#PCB-06">PCB-06</a>）</td></tr>
+        <tr><td>受動部品・ダイオード</td><td>C5.2、C7.2、C12.2、C15.2（2 本）、C22.1、C28.1、C28.2（2 本）、C29.2、R34.2、R51.2（4 本）、D3.2、D4.1、D12.2、D16.2、J8.P2</td></tr>
+      </table></div>
+    </dd>
+    <dt>問題</dt><dd>パッドの縁に掛かるだけなら実害は小さいですが、パッドの中のビアはリフローでハンダを吸います。特に LGA の U4（BME280）と、SOIC・SC-70 の細いピン（U2・U6・U9・U10）は、ハンダ不足に気付きにくい場所です。</dd>
+    <dt>対策</dt><dd>手はんだで組むなら、そのままで問題ありません。リフロー（実装サービス）に出すなら、IC のピンとセンサのものを 0.2〜0.3 mm パッドの外へ出すか、穴埋め（VIPPO）を指定します。受動部品の縁に掛かるものは、そのままでかまいません。</dd>
   </dl>
 </div>
 
 <div class="f hi" id="PCB-04">
-  <div class="fh"><span class="sev s-hi">高</span><span class="fid">PCB-04</span><span class="ft">デカップリングとサーマル</span></div>
+  <div class="fh"><span class="sev s-hi">高</span><span class="fid">PCB-04</span><span class="ft">デカップリング（サーマルと GND は解消）</span></div>
   <dl>
     <dt>内容</dt><dd>
       <div class="scroll"><table>
         <tr><th>IC の電源ピン</th><th>最寄りのコンデンサ</th><th>評価</th></tr>
-        <tr><td>U1 VIN（LT3461）</td><td>C4 10 µF・3.6 mm</td><td>距離は良いが、C3〜C5 の GND が島（PCB-01）。U1 の GND はスポーク 1 本</td></tr>
-        <tr><td>U2 V+（LT1807）</td><td>C24 2.1 mm、C23 2.3 mm</td><td>良い。ただし U2.4（V−）が島</td></tr>
-        <tr><td>U5 VCC / VDD（LTC6752）</td><td>C20 1.5 mm、C22 1.8 mm</td><td>良い。GND はスポーク 1 本（旧 PR-01）</td></tr>
-        <tr><td>U4（BME280）</td><td>C15 2.5 mm</td><td>良い</td></tr>
-        <tr><td>U6 VDD（MCP4728）</td><td>C25 5.2 mm</td><td>2 mm 以内へ。VSS は島、GND はスポーク 1 本</td></tr>
-        <tr><td>U7 V+（MCP6001）</td><td>C26 4.75 mm（未配線）</td><td>近づけて配線する</td></tr>
+        <tr><td>U1 VIN（LT3461）</td><td>C4 10 µF・3.6 mm</td><td>良い。C3〜C5 の GND もつながり、U1.2 にビアを打った</td></tr>
+        <tr><td>U2 V+（LT1807）</td><td>C24 2.1 mm、C23 2.3 mm</td><td>良い。U2.4（V−）の GND もつながった</td></tr>
+        <tr><td>U5 VCC / VDD（LTC6752）</td><td>C20 1.5 mm、C22 1.8 mm</td><td>良い。U5.2 はソリッド接続にし、U5 の周りの GND にビアを打った</td></tr>
+        <tr><td>U6 VDD（MCP4728）</td><td>C25 5.2 mm（表面を回すビア 2 本で 3V に接続）</td><td>2 mm 以内へ。U6.4 はソリッド接続にした</td></tr>
+        <tr><td>U7 V+（MCP6001）</td><td>C26、配線に沿って約 15 mm</td><td>U7 の周りに置き場所がない。MCP6001 は 1 MHz の低速品なので実用上は足りる見込み。改版で U7 ごと移すのが本筋</td></tr>
         <tr><td>U8 / U9 / U10（74LVC1G17）</td><td>C27 3.6 mm ／ 9.0 mm（裏面）／ 20 mm 以内になし</td><td>回路図に U9・U10 用の 100 nF を足す</td></tr>
-        <tr><td>J8（microSD）</td><td>C28 4.0 mm、C29 4.7 mm</td><td>GND が島</td></tr>
+        <tr><td>J8（microSD）</td><td>C28 4.0 mm、C29 4.7 mm</td><td>良い。GND もつながった（P4 は <a href="#PCB-08">PCB-08</a>）</td></tr>
       </table></div>
-      <p>サーマルのスポーク不足は U1.2（LT3461 の GND。スイッチ電流の帰り道）、U5.2、U6.4 の 3 か所です。HEAD では U1 にパッド内のビアがありました。GND ピンの直近にビアを置くか、ソリッド接続にします。</p>
     </dd>
   </dl>
 </div>
@@ -696,24 +745,29 @@ DRC（KiCad 9.0.4）は違反 128 件・未接続 43 件で、未接続の大半
   <dl>
     <dt>内容</dt><dd>
       <ul>
-        <li><b>帰還ループが長い。</b>U2 の −IN は B 面で 51 mm あり、トリマ R10（62, 69.5）と TP5（44, 62.2）まで延びます。RES_VAL も TP4 まで 38 mm。途中（44〜60, 62〜70）で SPI・COIN_OUT・DIG_IN と交差します。−IN は R3 = 100 Ω で低インピーダンスなので結合は小さいものの、配線の容量は C7（2.2 pF）と同じ桁で、位相余裕を削ります。→ R10 を U2 の近くへ移し、TP5 を削除。</li>
-        <li><b>5V の幹線が GND を切っている。</b>F 面の x = 85.7（38.6 mm）と、その横の DAC_OFS（x = 86.6）で GND の帯が途切れ、B 面の y = 82.3（32 mm）が下部の島を作っています。アナログ領域（70〜90, 58〜82）の GND の被覆率は F 面 65 %・B 面 48 % です。→ 5V の経路を変え、スリットをまたぐ箇所の両側にビアを打つ。</li>
-        <li><b>Amplifier の配線が昇圧回路の真上を通る。</b>U2 の出力 → R35 → U5 の F 面の配線が U1 の上を通り、SW パッドから約 0.6 mm です。U1・L1 は U5 から約 5 mm、U2 から約 6 mm。→ 迂回させ、間に GND を入れる。</li>
-        <li><b>HV_FB。</b>R37 が U1.3 から 13.6 mm 離れていて未配線です。このまま配線すると高インピーダンスの FB ノードが伸びます。Trigger（y = 59.5）と COMP_OUT（x = 77.8）も FB の配線と交差します。→ R37 を R1・U1.3 の隣に置き、長い配線は低インピーダンスの DAC 側で引く。</li>
-        <li><b>ANA_OUT が 138 mm。</b>/RST と 27.8 mm にわたって 0.35 mm 間隔で並走し、DIG_IN1 とも 0.2 mm で並走します。C6（4.7 nF）があるので結合は小さいですが、U7 は C6 から 38 mm 離れています。→ U7 を C6 の近くに置き、バッファ後の信号を J3 へ引く。</li>
+        <li><b>帰還ループが長い（変わらず）。</b>U2 の −IN_A は B 面で 51 mm あり、トリマ R10（62, 69.5）と TP5（44, 62.2）まで延びます。→ R10 を U2 の近くへ移し、TP5 を削除。</li>
+        <li><b>整形段の帰還（SHAPE_FB）が 18.5 mm。</b>U2.6 から R6・R7・C16（88〜90, 71〜75）まで斜めに伸びています。節点のインピーダンスは約 450 Ω と低く、τ も 10 µs と遅いので実害は小さいですが、次の改版では R6・R7・C14・C16 を U2 の 5〜7 番ピンの隣に寄せます。</li>
+        <li><b>U2 の周りを改訂 3 で手直しした。</b>U2.1（Amplifier）のビアを入れるため、5VA の F 面の迂回を y = 75.3 → 75.5 に下げました。R36 のランドを直したので、COMP_IN の迂回は R35 と R36 の間（x = 76.0）を 0.15 mm 幅で通しています（両側に 0.225 mm）。</li>
+        <li><b>Amplifier の迂回。</b>U2.5 を SHAPE_IN にしたので、U2.1 から左側（R5・R20・C7）への幹線をビア 2 本と表面の y = 79.4 の配線で迂回させています。表面の AMP_IN（y = 77.2）とは 2.2 mm 離れていて、並走は 4 mm だけです。</li>
+        <li><b>R37 が Trigger の配線をまたいでいる。</b>R37 を HV_FB の節点の上（79.6, 58.45、表面）に置き、2 つのパッドの間（隙間 0.8 mm）を Trigger の配線が通っています。HV_FB の節点には C1（22 pF）がついているので、Trigger のエッジ（3.3 V）の結合は 1 mV 以下と見積もられますが、HV のリップルを測るときに Trigger との相関を見てください。</li>
+        <li><b>5V の幹線が GND を切っている（変わらず）。</b>F 面の x = 85.7 と B 面の y = 82.3。ビアを戻したので両面の GND は 1 枚につながりましたが、リターン電流は幹線を迂回します。</li>
+        <li><b>Amplifier の配線が昇圧回路の真上を通る（変わらず）。</b>U2 の出力 → R35 → U5 の F 面の配線が U1 の SW パッドから約 0.6 mm。</li>
+        <li><b>ANA_OUT が 153 mm。</b>整形後の信号は遅いので結合は小さいですが、/RST・DIG_IN1 との並走は残っています。</li>
       </ul>
     </dd>
   </dl>
 </div>
 
-<div class="f md" id="PCB-06">
-  <div class="fh"><span class="sev s-md">中</span><span class="fid">PCB-06</span><span class="ft">センサ子基板：高速出力と SiPM のパッド</span></div>
+<div class="f md" id="PCB-10">
+  <div class="fh"><span class="sev s-md">中</span><span class="fid">PCB-10</span><span class="ft">SD ソケットとジャックの周りの配線が長い</span></div>
   <dl>
     <dt>内容</dt><dd>
       <ul>
-        <li>SIPM_FAST は SiPM の pad 2 → F 面 1.5 mm → ビア（130.2, 52.7）→ B 面 → J9 で約 11.7 mm。J10 へ 6.5 mm、R45（DNP）へ 8.3 mm のスタブがあります。幅 0.3 mm・GND との隙間 0.508 mm で特性インピーダンスは約 100 Ω と見積もられます。→ J9 と J10 のどちらかにし、R45 は線路上に置いてスタブを作らない。50 Ω にするならコプレーナ（幅 約 1.1 mm・隙間 0.2 mm 程度が目安）とビアフェンス。</li>
-        <li>HEAD では、1.1 × 0.6 mm の SiPM のパッドの中に φ0.8 mm のビアがありました（ビアがパッドより大きい）。はんだが吸われます。→ ビアをパッドの外へ出してテンティングするか、穴埋め（VIPPO）を指定する。pad 4 にネットがなく EP も未接続なので、データシートで扱いを確認してください。</li>
+        <li>U7 の 5V は、U7 の周りが ANA_OUT・ANA_EXT・R39・ジャックで囲まれていて、J3 と J5 の間の幅 0.9 mm の隙間を抜け、基板の下辺に沿って約 33 mm 回っています。</li>
+        <li>SD_CD は J8 の禁止エリアを避けて約 45 mm（ビア 3 本）、SCLK は P4 の上を回って 15 mm です。SCLK が P4 を囲うので、P4 は GND のベタにつなげられません（<a href="#PCB-08">PCB-08</a>）。</li>
+        <li>MISO の層移行のビアは、SD_CD を避けるため 0.28 mm ずらしました。</li>
       </ul>
+      <p>どれも電気的には問題ありませんが、次の改版では U7 と R39 を J3 の近くへ、C26 を U7 の隣へ移し、SD まわりの配線を整理すると、下辺の配線がほぼなくなります。</p>
     </dd>
   </dl>
 </div>
@@ -723,21 +777,28 @@ DRC（KiCad 9.0.4）は違反 128 件・未接続 43 件で、未接続の大半
   <dl>
     <dt>内容</dt><dd>
       <ul>
-        <li>D4（57.6, 45）・D5（57.6, 48.6）・D6（69, 45）・D7（69, 48.6）が、B 面に実装する Nano（U3）のコートヤードの中にあります（旧 PR-03）。SOT-23 は約 1.1 mm なのでソケットの高さには収まるはずですが、Nano ESP32 の裏面の部品との干渉は未確認です（<a href="#ME-02">ME-02</a>）。U3 は基板の端（X 41）から 2.7 mm はみ出しています。</li>
-        <li>2 枚の基板は幅 2 mm のタブ 2 本だけでつながり、ミシン目も V カットもなく、下側のタブには GND の銅が載っています。分割すると銅が露出しバリが出ます。→ 2 枚を別々に発注するか、ミシン目付きでパネル化し、タブの銅を外す。</li>
+        <li>U3（Nano ESP32）は裏面に実装し、D4〜D7（SOT-23）はその下の裏面にあります。コートヤードの重なり 4 件は、<code>cosmic-ray-detector.kicad_dru</code> のルール「Nano ESP32 over BAT54S clamps D4-D7」で U3 と D4〜D7 の組だけ許しました。ピンヘッダの高さ（約 2.5 mm）に対して SOT-23 は 1.1 mm ですが、Nano の裏面の部品との干渉は未確認です（<a href="#ME-02">ME-02</a>）。確認できたらルールを残し、ぶつかるなら D4〜D7 を動かしてルールを消します。</li>
+        <li>2 枚の基板は幅 2 mm のタブ 2 本だけでつながり、ミシン目も V カットもありません。下のタブには GND のゾーン（優先度 1）があり、DRC はこの銅で子基板の GND をつながっているとみなしています。→ 別々に発注するか、ミシン目付きでパネル化し、タブの銅を外す。タブの銅を外すと、子基板の GND（ケーブルでつながる）が DRC の未接続として出るので、そのときは理由を書いて除外します。</li>
       </ul>
     </dd>
   </dl>
 </div>
 
 <div class="f lo" id="PCB-08">
-  <div class="fh"><span class="sev s-lo">低</span><span class="fid">PCB-08</span><span class="ft">設計ルール・シルク・製造データ</span></div>
+  <div class="fh"><span class="sev s-lo">低</span><span class="fid">PCB-08</span><span class="ft">DRC の除外とルール、シルク、製造データ</span></div>
   <dl>
     <dt>内容</dt><dd>
       <ul>
-        <li>ネットクラス WIDE（5V）のクリアランスが 0.0 mm、ボード側の最小クリアランスと最小配線幅も 0 です。WIDE2 に存在しないネット ANA_IN4 のパターンが残っています。表面処理が未指定です。→ 製造メーカーの仕様に合わせる。</li>
-        <li>シルクの銅への重なり 26 件・シルクどうしの重なり 26 件、文字高 0.64 mm が 8 件（U4 は 0.32 mm）、ライブラリとの不一致 18 件。J3/J5–J7/SiPM1 のフットプリント種別が未設定（SMD にしないと座標ファイルに出ない）。重複セグメント 9 本、0.05 mm 未満のセグメント 16 本。</li>
-        <li><code>gbr/</code> は 2026-05-23（ドリルは 05-07）で、ジョブファイルの基板サイズは 105.1 × 63.1 mm（今は 105 × 67 mm）。座標ファイル（04-21／05-07）には削除した J4 が残り、新しい 31 点が入っていません。<code>gbr-split/</code>（03-01）も古いままです。最新なのは BOM（<code>cosmic-ray-detector2.csv</code>、10-04）だけです。</li>
+        <li><b>設計ルール。</b>最小クリアランス・最小配線幅を 0 → 0.15 mm、WIDE クラス（5V）のクリアランスを 0 → 0.2 mm にしました。違反は出ていません。使う製造メーカーの仕様（最小穴 0.3 mm、最小配線・間隔 0.127〜0.15 mm 程度）と照らし合わせてください。</li>
+        <li><b>除外 22 件</b>（<code>.kicad_pro</code> の <code>drc_exclusions</code>、各行に理由）：
+          <ul>
+            <li>J8.P4 の未接続 1 件。microSD ソケットのシェルの足で、シェルを通して P1〜P3 の GND とつながります。SCLK に囲まれていて、ベタにつなぐ場所がありません。</li>
+            <li>ライブラリとの不一致 21 件。J2（ピン番号がライブラリと違い、その番号で配線されている。J1 のケーブルの並びと照合が必要）、OLED1（ヘッダのパッドが 4.2 mm ずれている）、TP2〜TP5・GND1（穴 1.6 mm）、SiPM1（部品情報の欄）、J3・J5〜J7・D3・D11・D12〜D16・U9・U3（基板上でシルクを削った）。どれもパッドは変えていません。</li>
+          </ul>
+          J8.P4 の除外はゾーンの塗りの頂点の座標を、ライブラリの不一致の除外は部品の外形の中心を含んでいます。J8 の近くを変えて塗り直したり、これらの部品を動かしたりすると、除外が外れて再び表示されます。そのときは KiCad の DRC 画面で除外し直してください。</li>
+        <li><b>シルク。</b>シルクの重なり 104 件と文字高 9 件を解消しました。参照番号 46 個を部品の脇の空いた場所へ移し（文字は 0.8 mm 以上）、場所のない R14・R23・U5・SiPM1 は非表示にしました（ファブ層には残る）。フットプリントのシルクは、パッドや隣の部品のシルクに掛かる部分と、基板の外に出る部分（U3）だけを削りました。D3 の 1 番ピンの丸は消しました。BZ1 の ＋／− はライブラリと基板の両方で 0.8 mm にしました。</li>
+        <li><b>作業の方法。</b>改訂 3 の変更は、KiCad 9.0.4 の pcbnew の Python API で行い、保存も pcbnew で行いました。外形・部品の位置・ゾーンの外形は変えていません。KiCad で開いて目視してください。</li>
+        <li><code>gbr/</code> は 2026-05 のままです。目視のあとで出し直します。</li>
       </ul>
     </dd>
   </dl>
@@ -745,10 +806,11 @@ DRC（KiCad 9.0.4）は違反 128 件・未接続 43 件で、未接続の大半
 
 <h3>PCB でよくできている点</h3>
 <ul>
-  <li>新しい部品の置き方が回路の意図に沿っている：D8–D10 はジャックの信号ピンから 5.1 mm の入口、U8–U10 の入力抵抗は 2.2〜6.0 mm、R38（オフセット注入）は U2.3 から 2.5 mm とノード側、R39 は U7 と J3 の間。</li>
-  <li>振動モーターの電流ループ（5V → R49 → C30 → J11 → Q2 → GND）は基板の上辺（Y ≤ 48.5）にまとまり、U5（Y 63.9）・U2（Y 76.6）から 15 mm 以上離れていて、アナログの GND と共有していません。</li>
-  <li>コンパレータの周りがコンパクト（COMP_IN 8.7 mm、VTH 7.5 mm、U5 のパスコン 2 mm 以内）。</li>
-  <li>HV のネットは他のネットから 0.5 mm 以上離れています。クリアランス・ショート・基板端の違反は 0 件です。</li>
+  <li>整形段の部品が U2 の 5 番ピンの周りにまとまった：R47・C13 は U2.5 から 2〜4 mm、C14 は R6 の隣、C16 は R7 と並行。</li>
+  <li>HV の監視の部品は、高インピーダンスの HV_MON（R51・C17）を U3.5 の隣に、HV 側の R50 を J2 の隣に置き、91 kΩ の節点を短くしてあります。</li>
+  <li>TVS（D12〜D16）は各ジャックの信号ピンから 0.9〜1.4 mm。</li>
+  <li>振動モーターの電流ループは基板の上辺にまとまり、アナログの GND と共有していません。</li>
+  <li>HV のネットは他のネットから 0.5 mm 以上離れています。クリアランス・短絡・穴・禁止エリア・基板端の違反は 0 件です。</li>
 </ul>
 </section>
 
@@ -756,26 +818,29 @@ DRC（KiCad 9.0.4）は違反 128 件・未接続 43 件で、未接続の大半
 <section id="fw">
 <h2>9. 指摘：ファームウェア</h2>
 <p>対象は <code>arduino/v2/COSMICRAY_DETECTOR_ESP32-S3-Nano-v2.ino</code>（以下 DET、1714 行）と <code>COSMICRAY_WAVEFORM_ESP32-S3-Nano-v2.ino</code>（WF、1265 行）。行番号は現在のファイルのものです。
-コードの質は高い一方、v2.1 の回路変更には未対応で、構造上の問題が 2 つあります（BLE タスクでのコマンド実行と、イベント処理が <code>loop()</code> のポーリング任せであること）。v2.1 への移植と同時に、割り込みでタイムスタンプを取る方式へ切り替えることを勧めます。</p>
+ファームは初版から変更がありません。コードの質は高い一方、v2.1 の回路変更（DAC、HV 制御、ピンの入れ替え、整形段）には未対応で、構造上の問題が 2 つあります（BLE タスクでのコマンド実行と、イベント処理が <code>loop()</code> のポーリング任せであること）。v2.1 への移植と同時に、割り込みでタイムスタンプを取る方式へ切り替えることを勧めます。</p>
 
 <div class="f cr" id="FW-01">
   <div class="fh"><span class="sev s-cr">重大</span><span class="fid">FW-01</span><span class="ft">v2.1 のハードでは動かない（移植が必要）</span></div>
   <dl>
-    <dt>問題</dt><dd>しきい値を作る手段が PWM から DAC に変わったので、今のファームでは VTH を設定できません（<a href="#HV-01">HV-01</a> のとおり 0 V のまま）。WF は D2 に 40 kHz の PWM を出し続けるので、ブザーを鳴らし続けます。</dd>
+    <dt>問題</dt><dd>しきい値は DAC、HV は SHDN の制御が要り、ピンの割り当ても大きく変わりました。<b>今の v2 ファームを v2.1 の基板に書いても HV は出ません</b>（D0 を入力にするので HV_EN がプルダウンで Low のまま）。安全側ですが、何も測れません。
+    DET は GPIO17（D8）を TriggerReset として出力にするので、コンパレータの出力と R27（1 kΩ）越しにぶつかります（最大 3.3 mA で壊れはしない）。WF は D2 に 40 kHz の PWM を出すので、今は HV_MON の C17（100 nF）を直接駆動することになります。<b>v2 のファームは v2.1 の基板に書かない</b>でください。</dd>
     <dt>修正</dt><dd>
       <div class="scroll"><table>
-        <tr><th>項目</th><th>ファームの現状</th><th>v2.1</th><th>必要な修正</th></tr>
-        <tr><td>しきい値</td><td>PWM（DET:56, 93–105, 963–973, 1001–1068, 1156–1157）</td><td>MCP4728 ch A（R25＋C12、τ 1 ms）</td><td>I²C の書き込みに置き換え。整定待ちは 80 ms → 10 ms 程度。<code>SET_PWM</code>／<code>AUTO_PWM</code>／応答 <code>THRESH:x DUTY:y</code> は Web と同時に変える</td></tr>
-        <tr><td>ブザー</td><td><code>BUZZER_PIN=43</code>（DET:58）</td><td>GPIO5（D2）</td><td>5 に変更。PWM 側を先に消して LEDC の二重アタッチを避ける</td></tr>
-        <tr><td>ANA_IN3</td><td><code>{2,3,13}</code>（DET:61、WF:130–133）</td><td>GPIO4（A3）</td><td><code>{2,3,4}</code> にし、DET:1351–1353 に <code>perimanClearPinBus(4)</code> を足す（入れないと SCOPE が開始できなくなる）</td></tr>
-        <tr><td>D10 / CS1</td><td>GPIO21 を High 出力（DET:71, 420–421）</td><td>未接続（J4 削除）</td><td>削除</td></tr>
-        <tr><td>HV・オフセット</td><td>なし。<code>Wire.begin</code>（DET:1197）がしきい値較正（DET:1191）より後</td><td>ch B・ch C</td><td>I²C と DAC の初期化を setup の先頭へ。ベースライン → VTH → HV が整定してから較正</td></tr>
-        <tr><td>ホールド ×1</td><td>ADC カウントの固定しきい値（DET:88, 179、WF:198–200）</td><td>×1、静止レベル約 0.37 V（<a href="#AN-01">AN-01</a>）</td><td>しきい値を mV で統一し、既定値を測り直す</td></tr>
-        <tr><td>リセットパルス</td><td>20 µs（DET:114, WF:239）</td><td>放電 τ 4.7 µs</td><td>20 µs では 1.4 % 残る。33 µs（7τ）以上で 0.1 % 以下</td></tr>
-        <tr><td>起動時のトリガ</td><td>ANALOG に固定（DET:758）</td><td>コンパレータ経路が信頼できる</td><td>DIGITAL／DUAL を主経路にする</td></tr>
-        <tr><td>コメント</td><td>振動はトランジスタで駆動すること（DET:63–68）、<code>board_rev=v2</code>（WF:780）</td><td>Q2 搭載済み</td><td>更新</td></tr>
+        <tr><th>項目</th><th>ファームの現状</th><th>v2.1（改訂後）</th><th>必要な修正</th></tr>
+        <tr><td>Trigger</td><td><code>TRIGGER_IN = 44</code>（D0）</td><td>GPIO17（D8）</td><td>17 に変更。MCPWM capture でタイムスタンプを取れる</td></tr>
+        <tr><td>リセットパルス</td><td><code>TRIG_RESET = 17</code>、20 µs（DET:57, 114、WF:239）</td><td>なし（ピークホールド撤去）</td><td>削除。<code>SET_HOLDRESET</code> も削除</td></tr>
+        <tr><td>HV のオン/オフ</td><td>なし</td><td>HV_EN = GPIO44（D0）、100 kΩ↓</td><td>DAC を設定してから High（<a href="#HV-01">HV-01</a>）。<code>SET_HV:ON/OFF</code> を追加</td></tr>
+        <tr><td>HV の監視</td><td>なし</td><td>HV_MON = GPIO5（D2、ADC1_CH4）、HV/11</td><td>読み取りと係数の保存、異常時の HV 停止。<code>GET_HV</code> を追加</td></tr>
+        <tr><td>しきい値</td><td>PWM（DET:56, 93–105, 963–973, 1001–1068）</td><td>MCP4728 ch A</td><td>I²C の書き込みに置き換え。<code>SET_PWM</code>／<code>AUTO_PWM</code> は Web と同時に変える</td></tr>
+        <tr><td>ブザー</td><td><code>BUZZER_PIN = 43</code>（DET:58）、WF は D2 に PWM</td><td>GPIO13（A6）</td><td>13 に変更</td></tr>
+        <tr><td>カード検出</td><td>なし。GPIO21 を CS1 として High 出力（DET:71, 420–421）</td><td>SD_CD = GPIO21（D10）</td><td><code>INPUT_PULLUP</code> で読み、抜けたら記録を止める（<a href="#MC-06">MC-06</a>）</td></tr>
+        <tr><td>ANA_IN3</td><td><code>{2,3,13}</code>（DET:61、WF:130–133）</td><td>GPIO4（A3）</td><td><code>{2,3,4}</code> にし、<code>perimanClearPinBus(4)</code> を足す</td></tr>
+        <tr><td>波高</td><td>検出後に <code>analogRead</code>（ホールド前提）</td><td>整形パルス、約 9.7 µs でピーク</td><td>DMA で連続サンプリングしてピークを求める（<a href="#FW-06">FW-06</a>）</td></tr>
+        <tr><td>ベースライン・オフセット</td><td>ADC カウントの固定しきい値（DET:88, 179）</td><td>A0 の静止値がベースライン（24〜39 mV）</td><td>起動時に A0 を平均してベースラインを求め、ch C で持ち上げてから VTH を決める（<a href="#AN-08">AN-08</a>。R38 の値で ch C の効きが変わる）</td></tr>
+        <tr><td>コメント</td><td><code>board_rev=v2</code>（WF:780）など</td><td>—</td><td>更新</td></tr>
       </table></div>
-      <p class="src">一致しているもの：A0=1、D0=44、D8=17、D7=10、DIG_IN {9,8,7}、LED=6、SD（18/38/47/48）、I²C（11/12）、BME280 0x76、OLED 0x3C、振動 14。</p>
+      <p class="src">一致しているもの：A0=1、D7=10、DIG_IN {9,8,7}、LED=6、SD（18/38/47/48）、I²C（11/12）、BME280 0x76、OLED 0x3C、振動 14。</p>
     </dd>
   </dl>
 </div>
@@ -828,15 +893,15 @@ DRC（KiCad 9.0.4）は違反 128 件・未接続 43 件で、未接続の大半
 </div>
 
 <div class="f hi" id="FW-06">
-  <div class="fh"><span class="sev s-hi">高</span><span class="fid">FW-06</span><span class="ft">波高を読むのが遅く、ドループで約 17 % 低く出る</span></div>
+  <div class="fh"><span class="sev s-hi">高</span><span class="fid">FW-06</span><span class="ft">波高の読み方を、整形パルスのピークを取る方式に変える必要がある</span></div>
   <dl>
     <dt>問題</dt><dd>
       <ul>
-        <li>検出から約 50＋5＋47 µs 後にサンプルしています（同期待ち＋<code>ADC_SAMPLE_DELAY_US</code>＋<code>analogRead</code>）。τ = 427 µs なので exp(−80/427) ≈ 0.83 で約 17 % 低く、1 µs の揺れが 0.23 % の誤差になります。</li>
-        <li>DIGITAL／DUAL モードでは、OLED（約 25 ms）・BME280・BLE/SD の後に処理されることがあり、その間にホールドはベースラインまで垂れます。DUAL では本物の事象を棄却し（デッドタイムにも入らない）、DIGITAL では誤った波高を記録します。</li>
+        <li>DET は検出から約 50＋5＋47 µs 後に <code>analogRead</code> しています。ピークホールドがなくなったので、その時刻には整形パルスはピークの 10 % 以下で、波高になりません（<a href="#AN-07">AN-07</a>）。</li>
+        <li>DIGITAL／DUAL モードで OLED・BME280・BLE/SD の後に処理されると、さらに遅れます。</li>
       </ul>
     </dd>
-    <dt>修正</dt><dd>ISR で <code>esp_timer_get_time()</code> のタイムスタンプを取り、ADC を最優先で読みます（50 µs の同期待ちは外す）。そのうえで V·exp(Δt/τ) で補正します。</dd>
+    <dt>修正</dt><dd>WF にある ADC1 の DMA（83.3 kHz）を DET でも常時動かし、Trigger の割り込みで「その時点の DMA の書き込み位置」と <code>esp_timer_get_time()</code> を記録します。<code>loop()</code> では、その位置から約 30 µs 後までの点を取り出し、直前の数点の平均をベースラインとして引いてからピークを求めます。τ = 10 µs のままなら形の当てはめ、τ = 22 µs にするなら最大値でも十分です（<a href="#AN-07">AN-07</a>）。外部の ANA_IN（A1〜A3）も同じ方法で読みます（<a href="#IO-02">IO-02</a>）。</dd>
   </dl>
 </div>
 
@@ -969,7 +1034,7 @@ DRC（KiCad 9.0.4）は違反 128 件・未接続 43 件で、未接続の大半
       <ul>
         <li>しきい値の UI（854–872）は ADC のしきい値しか扱っていません。DAC の ch A（しきい値 mV）・ch B（HV）・ch C（オフセット）の設定・読み出し・自動較正の UI が要ります。DUTY の表示（1263/1511, 2443, 2529–2534, 2646）は DAC のコード／mV に変えます。表示の「/ 1023」は v2 でも誤り（実際は 0〜255）です。</li>
         <li>オシロ保存（.wfm）のヘッダが <code>board_rev=v2</code> 固定です（4168）。</li>
-        <li>デモの定数（4197–4203, 4233）と説明文（1620–1621）はホールド ×2 が前提です。</li>
+        <li>デモの定数（4197–4203, 4233）と説明文（1620–1621）はホールド ×2 が前提です。v2.1 では整形パルス（τ 10 µs）に合わせます。</li>
         <li>較正の保存キー <code>crd_energy_cal_v1</code>（plotter 1041）はハード版・ゲイン・基板を区別しないので、v2.1 で旧較正が黙って使われます。</li>
         <li>サーバ上で v2 と v2.1 のデータを区別できません。ハード版・ゲイン・DAC 値・HV・ファーム版を CSV のヘッダと送信データの両方に入れます。</li>
       </ul>
@@ -1051,7 +1116,7 @@ DRC（KiCad 9.0.4）は違反 128 件・未接続 43 件で、未接続の大半
   <div class="fh"><span class="sev s-lo">低</span><span class="fid">ME-02</span><span class="ft">CAD の Nano が旧型（ATmega328・Mini-USB）のモデル</span></div>
   <dl>
     <dt>問題</dt><dd>組立 STEP（<code>cad/cosmic-ray-detector-v2-assembled.stp</code>）の部品は "arduino nano"・"atmega328"・"ftdi FT232rl" です。Nano ESP32 は USB-C で、コネクタの大きさと高さ、裏面の部品が違います。筐体の USB の穴と、Nano の下に置いた D4–D7（<a href="#pcb">PCB 節</a>）との干渉は、まだ確かめられていません。</dd>
-    <dt>対策</dt><dd>Arduino が配布している Nano ESP32 の STEP に差し替えて、筐体の穴と高さを確認し直します。メイン基板は 63 × 63 mm から 63 × 67 mm に広がったので（<a href="#pcb">PCB 節</a>）、筐体（外形 76 × 74 mm）に収まるかも合わせて確かめてください。</dd>
+    <dt>対策</dt><dd>Arduino が配布している Nano ESP32 の STEP に差し替えて、筐体の穴と高さを確認し直します。メイン基板は 63 × 63 mm から 63 × 67 mm に広がったので（<a href="#pcb">PCB 節</a>）、筐体（外形 76 × 74 mm）に収まるかも合わせて確かめてください。D4〜D7 と Nano のコートヤードの重なりは、改訂 3 で DRC のカスタムルールにより許しています（<a href="#PCB-07">PCB-07</a>）。干渉が見つかったら、ルールを消して D4〜D7 を動かします。</dd>
   </dl>
 </div>
 
@@ -1064,27 +1129,26 @@ DRC（KiCad 9.0.4）は違反 128 件・未接続 43 件で、未接続の大半
 </div>
 
 <div class="f md" id="DOC-01">
-  <div class="fh"><span class="sev s-md">中</span><span class="fid">DOC-01</span><span class="ft">大きな変更が未コミット</span></div>
+  <div class="fh"><span class="sev s-md">中</span><span class="fid">DOC-01</span><span class="ft">変更が未コミット</span></div>
   <dl>
-    <dt>現状</dt><dd>回路図・PCB・BOM・sym-lib-table・シンボルの変更（差分 約 +47,000／−33,000 行）、新しい <code>lib/schlib/</code>、同軸パッドのフットプリント、circuit.html が未コミットです。<code>.playwright-mcp/</code> も追跡外のまま残っています。</dd>
-    <dt>対策</dt><dd>「回路図（DAC・バッファ類の追加）」「PCB」「ライブラリ」「文書」くらいに分けてコミットし、<code>.playwright-mcp/</code> は .gitignore に入れます。</dd>
+    <dt>現状</dt><dd>初版の後、ケース・解説ページ・シンボルライブラリなどはコミットしました（<code>9eea650</code>）。その後の v3 整形段・HV 制御・ピン変更・PCB の配線と改訂 3 の PCB の修正は、すべて未コミットです。対象は回路図・PCB・BOM・<code>.kicad_pro</code>（ルールと DRC の除外）・新規の <code>cosmic-ray-detector.kicad_dru</code>・<code>lib/SamacSys_Parts.pretty/XDCR_CPT-1117-83-SMT-TR.kicad_mod</code>（BZ1 の文字）・<code>spice.html</code>・この review.html です。<code>.playwright-mcp/</code> と <code>cad/case/src/work/</code>（12 MB）も追跡外のまま残っています。</dd>
+    <dt>対策</dt><dd>「v2.1：v3 整形段と HV 制御（回路図・BOM）」「v2.1：PCB のビアの復元と DRC の修正（PCB・.kicad_pro・.kicad_dru・ライブラリ）」「SPICE の報告とレビュー改訂 3」に分けてコミットし、<code>.playwright-mcp/</code> と <code>cad/case/src/work/</code> は .gitignore に入れます。</dd>
   </dl>
 </div>
 
 <div class="f md" id="DOC-02">
-  <div class="fh"><span class="sev s-md">中</span><span class="fid">DOC-02</span><span class="ft">MANUAL.html が v2 の時点で実機とずれ、v2.1 でさらにずれる</span></div>
+  <div class="fh"><span class="sev s-md">中</span><span class="fid">DOC-02</span><span class="ft">arduino/MANUAL.html が v2 の時点で実機とずれ、v2.1 でさらにずれた</span></div>
   <dl>
     <dt>内容</dt><dd>
       <ul>
-        <li>しきい値を「D2 の PWM Duty」で作るという記述（198, 240, 270–271, 348, 427–445, 770–772, 788）→ MCP4728 ch A。</li>
-        <li>信号の流れの図（266–273）でコンパレータがピークホールドの後ろにある → 実際はアンプ出力（TP2）を見ている（v2 でも誤り）。</li>
-        <li>ピン表（246）で D9–D13 を「SPI（未使用）」→ SD が使っている。J4 は削除済み。</li>
-        <li>振動モーターを「未接続・後付け」（253, 482–492）→ 基板に搭載。</li>
-        <li>ジャックの 5 V、外部検出器への給電、DIG 入力のプルアップ改造の指示（218, 760–763）→ 不要・不可になった。電源は USB のみ。</li>
-        <li>「BOOT＋RESET」の書き込み手順（320–321, 724）→ RESET は本当にリセットする。ダブルタップでブートローダ。</li>
-        <li>COIN_OUT・ブザー・振動を「同時計数の成立時」（277）→ 実際は自トリガのたび。</li>
-        <li>自動校正を「初回のみ」「最小値＋マージン」「マージン 40」（329, 333, 405, 408, 415）→ 毎回・最大値＋マージン・50。</li>
-        <li>ピン番号の設定（<a href="#FW-04">FW-04</a>）、ゲイン ×5〜×105 とホールド ×1、HV トリム、U.FL 出力、SD ログの書式の記載がない。</li>
+        <li>しきい値を「D2 の PWM Duty」で作るという記述 → MCP4728 ch A。D2 は今は HV_MON。</li>
+        <li>ピークホールドと D8 のリセット（12 か所）→ 整形段。D8 は Trigger。</li>
+        <li>信号の流れの図でコンパレータがピークホールドの後ろにある → 実際はアンプ出力（TP2）を見ている。</li>
+        <li>ピン表で D9–D13 を「SPI（未使用）」→ SD が使っている。D0 は HV_EN、D10 はカード検出、A6 はブザー。</li>
+        <li>振動モーターを「未接続・後付け」→ 基板に搭載。ジャックの 5 V・外部への給電 → 廃止。</li>
+        <li>「BOOT＋RESET」の書き込み手順 → RESET は本当にリセットする。ダブルタップでブートローダ。</li>
+        <li>自動校正の説明（初回のみ・最小値＋マージン）→ 実際は毎回・最大値＋マージン。v2.1 ではベースライン基準に変わる。</li>
+        <li>ピン番号の設定（<a href="#FW-04">FW-04</a>）、ゲイン ×5〜×105、HV の制御と監視、U.FL 出力、SD ログの書式の記載がない。</li>
       </ul>
     </dd>
   </dl>
@@ -1109,53 +1173,56 @@ DRC（KiCad 9.0.4）は違反 128 件・未接続 43 件で、未接続の大半
     <dt>内容</dt><dd>circuit.html は「review.html の F-17」を参照していますが、このファイルは今回のレビューで置き換わりました。前回分は <code>git show 63aac01:review.html</code> で読めます。残したい場合は <code>review-v2.html</code> として復元し、circuit.html のリンクをそちらに向けます。</dd>
   </dl>
 </div>
+
+<div class="f md" id="DOC-05">
+  <div class="fh"><span class="sev s-md">中</span><span class="fid">DOC-05</span><span class="ft">circuit.html と manual.html がピークホールドの回路を説明している</span></div>
+  <dl>
+    <dt>内容</dt><dd>ルートの <code>circuit.html</code>（ピークホールド 12 か所、TriggerReset 6 か所）と <code>manual.html</code>（ピークホールド 40 か所、TriggerReset 4 か所）は、撤去した回路を前提に書かれています。部品番号（D1・D2・C6・Q1・R24・R26・R46）、波形の説明、ピン表、デッドタイムの説明、外部アナログ入出力の使い方（<a href="#IO-02">IO-02</a>）が今の回路と合いません。</dd>
+    <dt>対策</dt><dd>circuit.html に「v3 整形段」の節を足し（等価回路、τ、spice.html の結果、ベースラインの扱い）、ピークホールドの節は「v2 まで」と明記して残します。manual.html は利用者向けなので、ピン表・波形・外部接続を v2.1 に書き換えます。</dd>
+  </dl>
+</div>
 </section>
 
 <!-- ============================================================ -->
 <section id="plan">
 <h2>12. 修正の進め方</h2>
-<p>費用と手戻りが小さい順に並べました。「確かめる」ものを先に片付けると、PCB に入れる変更が確定します。</p>
+<p>費用と手戻りが小さい順に並べました。回路図はほぼ固まり、PCB は DRC を通ったので、残りは確認とファームが中心です。</p>
 
 <div class="phase">
-<h4>段階 0：今の v2 基板で確かめる（部品代ゼロ・1〜2 日）</h4>
+<h4>段階 0：記録と確認（半日）</h4>
 <ul>
-  <li>TP2 のピークと TP3 のホールド値の関係、TP3 の静止電圧（<a href="#AN-01">AN-01</a>）。R10 を変えたときの TP2 の直流レベル（<a href="#AN-02">AN-02</a>）。</li>
-  <li>振動の ON/OFF、部屋の明暗、LED の有無でのレート（<a href="#MC-01">MC-01</a>・<a href="#ME-01">ME-01</a>）。</li>
   <li>今の変更をコミットする（<a href="#DOC-01">DOC-01</a>）。</li>
+  <li>KiCad で PCB を開いて目視し、改訂 3 のビア・配線・シルクの変更を確認する（<a href="#PCB-08">PCB-08</a>）。DRC が違反 0・未接続 0 のままか、除外 22 件が効いているかも見る。</li>
+  <li>整形時定数を決める：τ 10 µs（今のまま）か 22 µs（C13・C16 を 2.2 nF に）か（<a href="#AN-07">AN-07</a>）。</li>
+  <li>使うゲインの範囲を決め、R38 を 15 kΩ にするか決める（<a href="#AN-10">AN-10</a>）。値の変更だけで PCB は変わらない。</li>
 </ul>
 </div>
 
 <div class="phase">
-<h4>段階 1：v2.1 の発注前に回路と PCB で決める</h4>
+<h4>段階 1：PCB を発注できる状態にする</h4>
 <ul>
-  <li>U2 の品種（CMOS 入力にするか）、R4 の値（<a href="#AN-01">AN-01</a>・<a href="#AN-02">AN-02</a>）。</li>
-  <li>R1 を 10.5 kΩ に（<a href="#HV-01">HV-01</a>）。SHDN の GPIO 制御と HV モニタ、ピンの入れ替え（<a href="#HV-02">HV-02</a>・<a href="#MC-03">MC-03</a>）。</li>
-  <li>余裕があれば：R38 の T 型フィルタ（<a href="#AN-04">AN-04</a>）、ジャックの ESD（<a href="#IO-01">IO-01</a>）、カード検出（<a href="#MC-04">MC-04</a>）、子基板の温度センサ（<a href="#HV-03">HV-03</a>）、テストパルス入力（<a href="#ideas">アイデア H-1</a>）。</li>
-  <li>ビアの復元を最初に（<a href="#PCB-01">PCB-01</a>）。続いて未配線の解消、TP1 のスタブの撤去、デカップリングの移動、R37 と R10 の移動（<a href="#PCB-02">PCB-02</a>〜<a href="#PCB-05">PCB-05</a>）。</li>
-  <li>DRC 0 件・製造データの再出力、パネルにするか分けるかの決定、Nano ESP32 の 3D モデルでの干渉確認（<a href="#PCB-07">PCB-07</a>・<a href="#PCB-08">PCB-08</a>・<a href="#ME-02">ME-02</a>）。</li>
+  <li>SiPM のパッドの中のビアを外へ出す（<a href="#PCB-06">PCB-06</a>）。実装サービスを使うなら、IC のピンに掛かるビアも外す（<a href="#PCB-11">PCB-11</a>）。</li>
+  <li>回路図に U9・U10 のパスコンを足す（<a href="#PCB-04">PCB-04</a>）。余裕があれば R1 を 10.5 kΩ に（<a href="#HV-01">HV-01</a>）、R38 の T 型フィルタ（<a href="#AN-04">AN-04</a>）、R11・R13 を 1 kΩ に（<a href="#HV-05">HV-05</a>。実測の後で）、テストパルス入力（<a href="#ideas">H-1</a>）。</li>
+  <li>余裕があれば配置の整理：R10 と TP5（<a href="#PCB-05">PCB-05</a>）、整形段の帰還部品を U2 の隣へ、U7・R39・C26 を J3 の近くへ（<a href="#PCB-10">PCB-10</a>）。</li>
+  <li>製造データの再出力、パネルにするか分けるかの決定、Nano ESP32 の 3D モデルでの干渉確認（<a href="#PCB-07">PCB-07</a>・<a href="#PCB-08">PCB-08</a>・<a href="#ME-02">ME-02</a>）。</li>
 </ul>
 </div>
 
 <div class="phase">
 <h4>段階 2：v2.1 ファームの初版（基板が届くまでに）</h4>
 <ul>
-  <li>DAC のドライバと安全な起動手順（<a href="#HV-01">HV-01</a>・<a href="#FW-01">FW-01</a>）、BLE コマンドのキュー化（<a href="#FW-02">FW-02</a>・<a href="#FW-03">FW-03</a>）、ピン番号の確認（<a href="#FW-04">FW-04</a>）。</li>
-  <li>割り込みでのタイムスタンプ、COIN_OUT のタイマ化、波高の読み出しの前倒し（<a href="#FW-05">FW-05</a>・<a href="#FW-06">FW-06</a>）、出力の非同期化（<a href="#FW-09">FW-09</a>）。</li>
-  <li>Web：レート計算、BLE 送信キュー、オシロ状態の同期、DAC の UI（<a href="#SW-01">SW-01</a>〜<a href="#SW-03">SW-03</a>・<a href="#SW-07">SW-07</a>）。MANUAL の改訂（<a href="#DOC-02">DOC-02</a>）。</li>
+  <li>新しいピン割り当て、DAC のドライバ、安全な起動手順（DAC → 割り込み → HV_EN → HV_MON で確認）（<a href="#FW-01">FW-01</a>・<a href="#HV-01">HV-01</a>）。</li>
+  <li>DMA による整形パルスのピークの読み取り、ベースラインの測定と ch C による持ち上げ（<a href="#FW-06">FW-06</a>・<a href="#AN-07">AN-07</a>・<a href="#AN-10">AN-10</a>・<a href="#AN-08">AN-08</a>）。</li>
+  <li>BLE コマンドのキュー化（<a href="#FW-02">FW-02</a>・<a href="#FW-03">FW-03</a>）、ピン番号の確認（<a href="#FW-04">FW-04</a>）、COIN_OUT のタイマ化（<a href="#FW-05">FW-05</a>）、出力の非同期化（<a href="#FW-09">FW-09</a>）。</li>
+  <li>Web：レート計算、BLE 送信キュー、オシロ状態の同期、DAC と HV の UI（<a href="#SW-01">SW-01</a>〜<a href="#SW-03">SW-03</a>・<a href="#SW-07">SW-07</a>）。文書の改訂（<a href="#DOC-02">DOC-02</a>・<a href="#DOC-05">DOC-05</a>）。</li>
 </ul>
 </div>
 
 <div class="phase">
 <h4>段階 3：v2.2（機能の追加）</h4>
 <ul>
-  <li>温度補償 HV、ベースライン基準のしきい値、PCNT による S カーブ、Time-over-Threshold、ハードウェア同時計数（<a href="#ideas">13 章</a>）。</li>
-</ul>
-</div>
-
-<div class="phase">
-<h4>段階 4：v3（アナログ前段の作り直し）</h4>
-<ul>
-  <li>shaping.html の案（CSA → CR-RC 整形 → DMA で直接サンプリング）。ピークホールド・ドループ・リセットの問題がまとめて消え、計数と波形取得が同時にできるようになります。</li>
+  <li>温度補償 HV（子基板の I²C 温度センサ）、PCNT による S カーブ、Time-over-Threshold、ハードウェア同時計数（<a href="#ideas">13 章</a>）。</li>
+  <li>本物の CSA（子基板の R12 を外す改版と同時に）と、τ の切り替え。ビーム用の子基板（shaping.html）と合わせて検討する。</li>
 </ul>
 </div>
 </section>
@@ -1168,7 +1235,7 @@ DRC（KiCad 9.0.4）は違反 128 件・未接続 43 件で、未接続の大半
 <h3>ハードウェア</h3>
 <div class="cards">
   <div class="card hw"><h4>H-1 テストパルス入力</h4>
-    <p>空いた GPIO（D1/TX）から分圧と 1 pF 程度のコンデンサを通して AMP_IN に既知の電荷を注入します。ファームから「決まった大きさのパルス」を打てるので、<a href="#AN-01">AN-01</a> の不感帯の測定、ゲインの自己較正、出荷前の自己診断に使えます。</p>
+    <p>空いた GPIO（D1/TX）から分圧と 1 pF 程度のコンデンサを通して AMP_IN に既知の電荷を注入します。ファームから「決まった大きさのパルス」を打てるので、整形段の電荷あたりの波高（<a href="#AN-07">AN-07</a>）の測定、ゲインの自己較正、出荷前の自己診断に使えます。TP1 のパッドが U2.3 の真上にあるので、試作では手で当てて試せます。</p>
     <p class="meta">工数 S（部品 2〜3 個）／v2.1 に入れる価値が高い</p></div>
   <div class="card hw"><h4>H-2 ハードウェア同時計数と TRIG_OUT</h4>
     <p>コンパレータの出力をバッファしてジャックに出し、受け側で自分のトリガと AND を取ります（74LVC1G08 など）。マイコンの遅れ（数十 µs〜ms）に関係なく、ns 級の窓で同時計数できます。</p>
@@ -1177,7 +1244,7 @@ DRC（KiCad 9.0.4）は違反 128 件・未接続 43 件で、未接続の大半
     <p>NTC か 1-Wire 温度センサ（<a href="#HV-03">HV-03</a>）と、抵抗値や EEPROM による子基板の識別。60035＋GAGG とビーム用の子基板を挿し替えたときに、ゲイン・しきい値・HV の設定を自動で切り替えられます。</p>
     <p class="meta">工数 M（両基板の改版）</p></div>
   <div class="card hw"><h4>H-4 SiPM の電流モニタ</h4>
-    <p>HV の経路に小さな検出抵抗と増幅を入れ、SiPM の暗電流を測ります。光漏れ・温度・故障の診断に使え、I–V 曲線から Vbr を測ることもできます（<a href="#HV-02">HV-02</a> と組み合わせる）。</p>
+    <p>HV の経路に小さな検出抵抗と増幅を入れ、SiPM の暗電流を測ります。光漏れ・温度・故障の診断に使え、I–V 曲線から Vbr を測ることもできます（HV_EN と HV_MON（<a href="#HV-04">HV-04</a>）と組み合わせる）。</p>
     <p class="meta">工数 M</p></div>
   <div class="card hw"><h4>H-5 GPS（PPS＋UART）</h4>
     <p>GPS モジュールの PPS を空き GPIO に入れ、離れた場所の検出器どうしを µs 精度で時刻合わせします。空気シャワーの同時計数や、学校間の共同観測に使えます。</p>
@@ -1193,19 +1260,19 @@ DRC（KiCad 9.0.4）は違反 128 件・未接続 43 件で、未接続の大半
     <p>EEPROM の初期値の確認と書き込み、<code>SET_HV:&lt;mV&gt;</code>／<code>SET_VTH:&lt;mV&gt;</code>／<code>SET_BASE</code>／<code>GET_DAC</code>、HV の上限とゆっくり変える処理。</p>
     <p class="meta">必須・工数 S〜M</p></div>
   <div class="card fw"><h4>F-2 ベースライン基準のしきい値</h4>
-    <p>ch A を掃引して Trigger の静的レベルからベースラインを求め、「ベースライン＋N mV」をしきい値にします（<a href="#AN-03">AN-03</a>）。ヒステリシスがあっても確実に決まります。</p>
+    <p>A0 の静止値（整形段の直流ゲインが ×1 なので、アンプのベースラインそのもの）を平均し、「ベースライン＋N mV」をしきい値にします（<a href="#AN-08">AN-08</a>）。ch A を掃引して Trigger が切り替わる点を見る方法は、コンパレータ側の実効しきい値の確認に使えます。</p>
     <p class="meta">今の基板で可能・工数 S</p></div>
   <div class="card fw"><h4>F-3 ゲインの自己測定</h4>
-    <p>ch C を少し動かしたときの A0 の変化の傾き（0.0104 × G）から、トリマで決まるゲインを推定してログに残します（<a href="#AN-06">AN-06</a>）。</p>
+    <p>ch C を少し動かしたときの A0 の変化の傾き（注入率 × G。R38 100 kΩ なら 0.0015 × G）から、トリマで決まるゲインを推定してログに残します（<a href="#AN-06">AN-06</a>）。</p>
     <p class="meta">今の基板で可能・工数 S</p></div>
   <div class="card fw"><h4>F-4 温度補償 HV とゲイン安定化</h4>
     <p>21.5 mV/°C に合わせて ch B を動かします（内部基準で 1 LSB ≈ 0.34 mV、約 64 LSB/°C）。発展形として、MIP のピーク（ランダウ分布の最頻値）を追いかけてゲインを一定に保ちます。</p>
     <p class="meta">工数 M</p></div>
   <div class="card fw"><h4>F-5 PCNT で S カーブ</h4>
-    <p>コンパレータのエッジをパルスカウンタで数えながら VTH を掃引し、積分スペクトルを取ります。ホールド・ドループ・ADC の影響を受けない、もう一つのエネルギー測定です。</p>
+    <p>コンパレータのエッジをパルスカウンタで数えながら VTH を掃引し、積分スペクトルを取ります。ADC の読み方（<a href="#AN-07">AN-07</a>）の影響を受けない、もう一つのエネルギー測定です。</p>
     <p class="meta">今の基板で可能・工数 S</p></div>
   <div class="card fw"><h4>F-6 Time-over-Threshold</h4>
-    <p>Trigger のパルス幅を MCPWM capture（12.5 ns 分解能）で測り、波高を推定します。ピークホールドを使わず、ダイナミックレンジが広い（幅は振幅の対数に比例）のが利点です。<a href="#AN-01">AN-01</a> の不感帯を避ける回避策にもなります。</p>
+    <p>Trigger のパルス幅を MCPWM capture（12.5 ns 分解能）で測り、波高を推定します。ADC を使わず、ダイナミックレンジが広い（幅は振幅の対数に比例）のが利点です。U2A の飽和（<a href="#AN-09">AN-09</a>）の検出にも使えます。</p>
     <p class="meta">今の基板で可能・工数 M</p></div>
   <div class="card fw"><h4>F-7 タイムスタンプ方式の同時計数</h4>
     <p>Trigger と DIG_IN1〜3 の時刻を capture で取り、|Δt| &lt; W で判定して Δt もログに残します（<a href="#FW-05">FW-05</a>）。窓幅を後から解析で変えられます。</p>
@@ -1254,17 +1321,20 @@ DRC（KiCad 9.0.4）は違反 128 件・未接続 43 件で、未接続の大半
 <!-- ============================================================ -->
 <section id="verify">
 <h2>14. 実機で確認してほしいこと</h2>
-<p>計算だけでは決められない項目です。上の 4 つは PCB の発注前に確かめておくと、手戻りを防げます。</p>
+<p>計算とシミュレーションだけでは決められない項目です。上の 4 つは、ファームの読み方を決める前に確かめておくと手戻りを防げます。</p>
 <div class="scroll"><table>
 <tr><th>#</th><th>確認すること</th><th>方法</th><th>関連</th></tr>
-<tr><td class="c">1</td><td>ホールド値のずれと不感帯</td><td>R10 でゲインを変え、TP2 のピークと TP3 のホールド値をオシロで比べる。パルスがないときの TP3 の直流電圧</td><td><a href="#AN-01">AN-01</a></td></tr>
-<tr><td class="c">2</td><td>アンプのベースライン</td><td>R10 を 3〜4 点変えて TP2 の直流電圧を測る。ゲインに対する傾きから I<sub>B</sub> × 約 1 kΩ がわかる</td><td><a href="#AN-02">AN-02</a></td></tr>
-<tr><td class="c">3</td><td>振動による自己トリガ</td><td>振動 ON/OFF で計数率と TP2 の雑音を比べる</td><td><a href="#MC-01">MC-01</a></td></tr>
-<tr><td class="c">4</td><td>光漏れ</td><td>明るい部屋と暗い部屋、LED の有無、SD 書き込みの有無で計数率を比べる</td><td><a href="#ME-01">ME-01</a></td></tr>
-<tr><td class="c">5</td><td>電源投入直後の HV と割り込み数</td><td>新品の MCP4728 で、C18 の両端の電圧と D0 の割り込み数を見る</td><td><a href="#HV-01">HV-01</a></td></tr>
-<tr><td class="c">6</td><td>HV と DAC コードの対応</td><td>ch B のコードを 3〜4 点変えて HV を測り、付録の式と比べる</td><td><a href="#calc">付録 B</a></td></tr>
-<tr><td class="c">7</td><td>BLE・Wi-Fi 使用時の温度上昇</td><td>子基板の近くに温度計を置き、無線の状態ごとに測る</td><td><a href="#ME-03">ME-03</a></td></tr>
-<tr><td class="c">8</td><td>Arduino IDE のピン番号の設定</td><td>ビルド環境の「Pin Numbering」が GPIO 番号になっているか</td><td><a href="#FW-04">FW-04</a></td></tr>
+<tr><td class="c">0</td><td>低いゲインで出力が下限に張り付くか</td><td>×21 で ch C を 0 V と 2.048 V にし、TP2 の静止電圧と MIP のパルスの高さ、TP3 の波高を比べる。差がなければ、マクロモデルの下限が実物より広いだけ</td><td><a href="#AN-10">AN-10</a></td></tr>
+<tr><td class="c">1</td><td>整形パルスの形とピーク時刻</td><td>TP2（Amplifier）と TP3（ANA_OUT）を同時にオシロで見る。ピークがトリガから約 9.8 µs、1 % まで約 61 µs、その後に −2 % 前後・1 ms のアンダーシュートがあるか</td><td><a href="#AN-07">AN-07</a></td></tr>
+<tr><td class="c">2</td><td>電荷あたりの波高と直線性</td><td>TP1（φ1 mm のパッド）に小さいコンデンサ越しに既知のステップを入れ、TP3 のピークを測る。ゲインを 3〜4 点変える</td><td><a href="#AN-07">AN-07</a>・<a href="#AN-09">AN-09</a></td></tr>
+<tr><td class="c">3</td><td>ベースラインと ADC の下端</td><td>R10 を変えて TP2 と TP3 の直流電圧（24〜39 mV の想定）と A0 の読み値を比べる。ch C で持ち上げたときのヒストグラムの下端</td><td><a href="#AN-08">AN-08</a></td></tr>
+<tr><td class="c">4</td><td>DMA で取ったピークの誤差</td><td>テストパルスを数百回入れ、最大値と当てはめの両方で波高の分布の幅を比べる</td><td><a href="#FW-06">FW-06</a></td></tr>
+<tr><td class="c">5</td><td>電源投入時の HV と HV_MON</td><td>電源投入直後と HV_EN を上げた後の C18 の電圧をテスタで測り、HV_MON の読み値（÷11）と比べて係数を決める</td><td><a href="#HV-01">HV-01</a>・<a href="#HV-04">HV-04</a></td></tr>
+<tr><td class="c">6</td><td>カード検出の極性</td><td>カードの有無で D10 のレベルを見る</td><td><a href="#MC-06">MC-06</a></td></tr>
+<tr><td class="c">7</td><td>振動による自己トリガ</td><td>振動 ON/OFF で計数率と TP2 の雑音を比べる</td><td><a href="#MC-01">MC-01</a></td></tr>
+<tr><td class="c">8</td><td>光漏れ</td><td>明るい部屋と暗い部屋、LED の有無、SD 書き込みの有無で計数率を比べる</td><td><a href="#ME-01">ME-01</a></td></tr>
+<tr><td class="c">9</td><td>HV のノイズと ANA_OUT・Trigger の相関</td><td>HV をオン／オフして TP3 の揺れ（rms と FFT）を比べる。C2・C18 の交流成分を見ながら、Trigger の有無で変わるか</td><td><a href="#HV-05">HV-05</a>・<a href="#PCB-05">PCB-05</a></td></tr>
+<tr><td class="c">10</td><td>Arduino IDE のピン番号の設定</td><td>ビルド環境の「Pin Numbering」が GPIO 番号になっているか</td><td><a href="#FW-04">FW-04</a></td></tr>
 </table></div>
 </section>
 
@@ -1272,23 +1342,23 @@ DRC（KiCad 9.0.4）は違反 128 件・未接続 43 件で、未接続の大半
 <section id="appendix">
 <h2>15. 付録：ピン表・計算・資料</h2>
 
-<h3 id="pins">A. Nano ESP32 のピン割り当て（v2.1、ネットリストより）</h3>
+<h3 id="pins">A. Nano ESP32 のピン割り当て（v2.1 改訂後、ネットリストより）</h3>
 <div class="scroll"><table>
 <tr><th>ピン</th><th>GPIO</th><th>ネット</th><th>用途・備考</th></tr>
-<tr><td>D0/RX</td><td class="c">44</td><td>Trigger</td><td>コンパレータ出力（R27 1 kΩ、R28 100 kΩ↓）。UART0 RX（<a href="#MC-02">MC-02</a>）</td></tr>
-<tr><td>D1/TX</td><td class="c">43</td><td>—</td><td>空き（テストパルス・PPS 候補）</td></tr>
-<tr><td>D2</td><td class="c">5</td><td>BZ1</td><td>ブザー。ADC1_CH4 なので、ブザーを移せばアナログ入力に使える（<a href="#MC-03">MC-03</a>）</td></tr>
+<tr><td>D0/RX</td><td class="c">44</td><td>HV_EN</td><td>LT3461 の SHDN（R52 100 kΩ↓）。出力。UART0 RX と兼用なので Serial0 は使わない（<a href="#MC-05">MC-05</a>）</td></tr>
+<tr><td>D1/TX</td><td class="c">43</td><td>—</td><td>空き（テストパルス・PPS・1-Wire の候補）</td></tr>
+<tr><td>D2</td><td class="c">5</td><td>HV_MON</td><td>ADC1_CH4。HV / 11（R50 1 MΩ、R51 100 kΩ、C17 100 nF）</td></tr>
 <tr><td>D3</td><td class="c">6</td><td>LED1</td><td>R8 330 Ω</td></tr>
 <tr><td>D4 / D5 / D6</td><td class="c">7 / 8 / 9</td><td>DIG_IN3 / 2 / 1</td><td>74LVC1G17 経由</td></tr>
 <tr><td>D7</td><td class="c">10</td><td>COIN_OUT</td><td>R15 1 kΩ → J3</td></tr>
-<tr><td>D8</td><td class="c">17</td><td>TriggerReset</td><td>Q1 のゲート（R46 100 kΩ↓）</td></tr>
+<tr><td>D8</td><td class="c">17</td><td>Trigger</td><td>コンパレータ出力（R27 1 kΩ、R28 100 kΩ↓）</td></tr>
 <tr><td>D9</td><td class="c">18</td><td>CS2</td><td>microSD の CS（R43 47 kΩ↑）</td></tr>
-<tr><td>D10</td><td class="c">21</td><td>—</td><td>空き（HV の SHDN・ブザーの移動先候補）</td></tr>
+<tr><td>D10</td><td class="c">21</td><td>SD_CD</td><td>J8 のカード検出（SWB は GND）。内部プルアップで読む（<a href="#MC-06">MC-06</a>）</td></tr>
 <tr><td>D11 / D12 / D13</td><td class="c">38 / 47 / 48</td><td>MOSI / MISO / SCLK</td><td>microSD。D13 は基板上の LED も光る（<a href="#ME-01">ME-01</a>）</td></tr>
-<tr><td>A0</td><td class="c">1</td><td>ADC0</td><td>ANA_OUT ← R31 1 kΩ＋D4</td></tr>
+<tr><td>A0</td><td class="c">1</td><td>ADC0</td><td>ANA_OUT（整形出力）← R31 1 kΩ＋D4</td></tr>
 <tr><td>A1 / A2 / A3</td><td class="c">2 / 3 / 4</td><td>ADC1 / ADC2 / ADC3</td><td>ANA_IN1〜3 ← PESD＋1 kΩ＋BAT54S</td></tr>
 <tr><td>A4 / A5</td><td class="c">11 / 12</td><td>SDA / SCL</td><td>BME280（0x76）、OLED（0x3C）、MCP4728（0x60）。R29/R30 4.7 kΩ</td></tr>
-<tr><td>A6</td><td class="c">13</td><td>—</td><td>空き（ADC2。Wi-Fi 使用中は読めない）</td></tr>
+<tr><td>A6</td><td class="c">13</td><td>BUZZER</td><td>BZ1</td></tr>
 <tr><td>A7</td><td class="c">14</td><td>VIB_GATE</td><td>Q2（AO3400A）、R48 100 kΩ↓</td></tr>
 <tr><td>B0</td><td class="c">46</td><td>—</td><td>R17 は DNP（ストラッピングピン）</td></tr>
 <tr><td>B1</td><td class="c">0</td><td>—</td><td>未接続（ストラッピングピン）</td></tr>
@@ -1298,55 +1368,74 @@ DRC（KiCad 9.0.4）は違反 128 件・未接続 43 件で、未接続の大半
 <tr><td>VIN</td><td class="c">—</td><td>—</td><td>未接続（USB 専用）</td></tr>
 </table></div>
 
-<h3 id="calc">B. 計算</h3>
-<h4>HV（DAC ch B による調整）</h4>
+<h3 id="calc">B. 計算とシミュレーション</h3>
+<h4>HV（DAC ch B による調整）と監視</h4>
 <div class="formula">Vout = VFB × (1 + R2/R1) + (VFB − Vdac) × R2/R37      VFB = 1.255 V, R2 = 221 kΩ, R37 = 330 kΩ
 
 R1 = 10.0 kΩ（現状）: Vdac 0 V → 29.83 V / 1.255 V → 28.99 V / 2.048 V → 28.46 V / 3.3 V → 27.62 V
 R1 = 10.5 kΩ（案）  : Vdac 0 V → 28.51 V / 1.255 V → 27.67 V / 2.048 V → 27.14 V / 3.3 V → 26.30 V
 
 過電圧 ΔV = Vout − Vbr（24.2〜24.7 V、21 °C）、推奨 1〜5 V
-  現状・Vdac 0 V : 5.13〜5.63 V（0 °C では最大 6.08 V）
-  案・Vdac 0 V   : 3.81〜4.31 V
-HV の 1 LSB（内部基準 2.048 V / 4096）= 0.5 mV × 221/330 ≈ 0.34 mV</div>
+HV の 1 LSB（内部基準 2.048 V / 4096）= 0.5 mV × 221/330 ≈ 0.34 mV
 
-<h4>入力バイアス電流によるずれ（LT1807、I<sub>B</sub> ≈ 5 µA が各ピンから流れ出る）</h4>
-<div class="formula">アンプ（U2A）のベースライン
-  ΔVout = IB × (Rs × G − Rf)      Rs = R4 + R12 = 1.05 kΩ, Rf = R5 + R10 = (G − 1) × R3
-        ≈ IB × 950 Ω × G = 4.75 mV × G      （×105 で 0.50 V、IB 15 µA なら 1.50 V）
+HV_MON = HV × R51 / (R50 + R51) = HV / 11       29.83 V → 2.71 V、33 V → 3.0 V
+負荷 = 29.8 V / 1.1 MΩ ≈ 27 µA、τ = C17 × (R50 ∥ R51) = 100 nF × 90.9 kΩ ≈ 9.1 ms</div>
 
-ピークホールド（U2B）
-  追従中   : −IN = Vin、ピンの電流は R7 を通って C6 へ → ANA_OUT = Vpeak − IB × R7 = Vpeak − 0.5 V
-  静止時   : ピンの電流は D2 を通って U2B の出力（≈ 0 V）へ → −IN ≈ Vf(D2, 5 µA) ≈ 0.4 V
-             ANA_OUT = −IN × R24 / (R7 + R24) ≈ 0.37 V
-  保持できる条件 : Vpeak > ANA_OUT(静止) + IB × R7 ≈ 0.9 V
-  （v2 の定数 R6 = R7 = 100 kΩ, R24 = 24.9 kΩ, ×2 では Vpeak > 約 0.25〜0.3 V）</div>
+<h4>アンプの静止電圧（spice.html、spice/LinearTech.lib の LT1807、各ピンの I<sub>B</sub> ≈ 5.1 µA）</h4>
+<div class="scroll"><table>
+  <tr><th>ゲイン</th><th>×5</th><th>×21</th><th>×50</th><th>×105</th></tr>
+  <tr><td>R4 = 1 kΩ（初版）</td><td class="num">29 mV</td><td class="num">102 mV</td><td class="num">243 mV</td><td class="num">510 mV</td></tr>
+  <tr><td>R4 = 100 Ω（今）</td><td class="num">24 mV</td><td class="num">28 mV</td><td class="num">32 mV</td><td class="num">39 mV</td></tr>
+  <tr><td>線形なら出るはずの値（R4 = 100 Ω）</td><td class="num">2.4 mV</td><td class="num">8.3 mV</td><td class="num">19 mV</td><td class="num">39 mV</td></tr>
+  <tr><td>A0（整形後、R4 = 100 Ω）</td><td class="num">27 mV</td><td class="num">30 mV</td><td class="num">32 mV</td><td class="num">39 mV</td></tr>
+</table></div>
+<div class="formula">線形なら  V(TP2) = G × (IB+ × (R4 + R12) + VOS) − IB− × (R5 + R10)
+  R4 = 1 kΩ  : ≈ G × 5.0 mV       → ×5 で 25 mV、×10 で 50 mV（×10 以上は線形）
+  R4 = 100 Ω : ≈ G × 0.37 mV + 0.5 mV → ×5 で 2.4 mV、×105 で 39 mV
+  モデルの出力は 0 V から約 35 mV 以内でゲインが落ちるので、×50 以下は下限で止まる（AN-10）</div>
 
-<h4>コンパレータ・しきい値・ホールド</h4>
-<div class="formula">ヒステリシス     ≈ VDD × R35 / (R35 + R36) = 3.3 × 100 / 15,100 ≈ 22 mV
+<h4>整形段（spice.html、×105、SiPM は電流源 2.1 ns／95 ns ＋ 3400 pF ＋ R12、プラスチック相当）</h4>
+<div class="scroll"><table>
+  <tr><th>電荷 Q</th><th>Amplifier の最大値（持ち上げ後、静止 0.1 V を含む）</th><th>整形後の感度（今の回路）</th><th>整形後の感度（持ち上げ後）</th></tr>
+  <tr><td class="num">3.9 pC（0.1 MIP）</td><td class="num">0.15 V</td><td class="num">3.80 mV/pC</td><td class="num">4.22 mV/pC</td></tr>
+  <tr><td class="num">19.4 pC（0.5 MIP）</td><td class="num">0.35 V</td><td class="num">4.14 mV/pC</td><td class="num">4.22 mV/pC</td></tr>
+  <tr><td class="num">38.7 pC（MIP）</td><td class="num">0.59 V</td><td class="num">4.19 mV/pC</td><td class="num">4.22 mV/pC</td></tr>
+  <tr><td class="num">193 pC（5 MIP）</td><td class="num">2.55 V</td><td class="num">4.24 mV/pC</td><td class="num">4.22 mV/pC</td></tr>
+  <tr><td class="num">387 pC（10 MIP）</td><td class="num">4.86 V</td><td class="num">4.22 mV/pC</td><td class="num">4.18 mV/pC</td></tr>
+  <tr><td class="num">580 pC（15 MIP）</td><td class="num">4.87 V（頭打ち）</td><td class="num">3.53 mV/pC</td><td class="num">3.49 mV/pC</td></tr>
+</table></div>
+<div class="formula">τ1 = R47 × C13 = 10 kΩ × 1 nF = 10 µs      τ2 = R7 × C16 = 10 kΩ × 1 nF = 10 µs
+パルスのゲイン = 1 + R7 / R6 = 1 + 10k / 470 = 22.3      直流のゲイン = 1（C14 2.2 µF で Rg を切る）
+整形段の伝達 = 1 + s·R7·C14 / (1 + s·R6·C14) → ×21.3 の分が時定数 R6 × C14 ≈ 1.0 ms で戻る
+アンダーシュート  τ 10 µs：118 µs 後に −2.3 %（1 ms 後 −1.0 %）  τ 22 µs：223 µs 後に −4.6 %（1 ms 後 −2.2 %）
+  ※ 改訂 2 の「時定数 C14 × (R6 + R7) ≈ 23 ms、0.6 %」は誤り
+
+波形   v(t) ≈ Vpk × (t/τ) × e^(1 − t/τ)      ピーク 9.8 µs（τ 10 µs）／ 20.8 µs（τ 22 µs）
+ピークの 1 % 以下まで  61 µs（τ 10 µs）／ 118 µs（τ 22 µs）
+12 µs 間隔の最大値 ÷ ピーク  τ 10 µs：0.835〜1（平均 0.942）  τ 22 µs：0.962〜1（平均 0.987）
+トリガの 5 µs 後に 1 回読む  τ 10 µs：0.84（7.8 %/µs）     98 % 以上の時間帯  8.0〜11.8 µs ／ 17.0〜25.3 µs</div>
+
+<h4>コンパレータ・しきい値・ゲイン</h4>
+<div class="formula">ヒステリシス     ≈ VDD × R35 / (R35 + R36) = 3.3 × 100 / 15,100 ≈ 22 mV（spice.html では 20.7 mV）
 VTH の 1 LSB     = 2.048 V / 4096 = 0.5 mV（内部基準）、R25 × C12 = 1 ms
-ドループ τ       = C6 × (R7 ∥ R24) = 4.7 nF × 90.9 kΩ ≈ 427 µs
-読み出しの遅れ   80 µs → exp(−80/427) ≈ 0.83（約 17 % 低い）
-放電 τ           = R26 × C6 = 4.7 µs → 20 µs で 1.4 %、33 µs で 0.1 % 残る
 ゲイン           G = 1 + (R5 + R10) / R3 = 1 + (402 + 0〜10,000) / 100 = 5.0〜105
-オフセット注入   AMP_IN = Vdac × (R4 + R12) / (R38 + R4 + R12) ≈ 0.0104 × Vdac → 出力では × G</div>
+オフセット注入   AMP_IN = Vdac × (R4 + R12) / (R38 + R4 + R12) ≈ 0.0015 × Vdac（R4 = 100 Ω）→ 出力では × G
+                 ※ 初版の 0.0104 は R4 = 1 kΩ のときの値</div>
 
 <h3>C. 確認の方法と資料</h3>
 <ul>
-  <li>回路図：KiCad 9.0.4 でネットリストを出力し、全 82 ネットの接続をたどった。ERC 0 件。BOM（<code>cosmic-ray-detector2.csv</code>）と全部品の型番・フットプリントを突き合わせた。</li>
-  <li>PCB：KiCad 9.0.4 の DRC（違反 128 件・未接続 43 件）と、基板ファイルの部品座標・配線の解析。</li>
-  <li>ファーム・Web・文書：<code>arduino/</code> 以下のソースを読み、ファームの出力形式・コマンドと Web のパーサを突き合わせた。</li>
-  <li>Microchip MCP4728 データシート（DS22187E）：表 4-2（工場出荷時の EEPROM の値）、電源投入時の動作、内部基準 2.048 V。</li>
-  <li>Analog Devices LT1806/LT1807 データシート：入力バイアス電流（V<sub>CM</sub> = V− + 0.4 V で −5 µA 典型・−15 µA）。<code>spice/LinearTech.lib</code> の LT1807 モデル（LT1807MD：PNP 入力対、IEE 6.45 mA、BF ≈ 645）。</li>
-  <li>onsemi C-Series SiPM データシート：MicroFC-60035 の Vbr 24.2〜24.7 V、推奨過電圧 1〜5 V、温度係数 21.5 mV/°C。</li>
-  <li>Analog Devices LTC6752 データシート：LTC6752-4（SC70-6）のピン配置（Q / VEE / +IN / −IN / VDD / VCC）、入力同相範囲 VEE − 0.2 V 〜 VCC + 0.1 V。</li>
-  <li>このリポジトリ：<code>arduino/shaping.html</code>・<code>idea.html</code>・<code>circuit.html</code>（実測と解析）、前回の <code>review.html</code>（<code>63aac01</code>）。</li>
+  <li>回路図：KiCad 9.0.4 でネットリストを出力し、変更したネット（SHAPE_IN・SHAPE_FB・SHAPE_G・ANA_OUT・HV_EN・HV_MON・Trigger・SD_CD・BUZZER・COIN_JACK・DIG_JACK1〜3・ANA_EXT）の接続をたどった。ERC 0 件。BOM と全部品の値・型番を突き合わせて不一致 0 件。</li>
+  <li>PCB（改訂 3）：KiCad 9.0.4 の pcbnew の Python API で、63aac01 のビアを 1 本ずつ今の銅と照らし合わせて戻し、層移行点と GND の島を形状の当たり判定（クリアランス 0.2 mm、穴間 0.25 mm、基板端 0.5 mm）で確かめながら修正した。DRC は <code>kicad-cli pcb drc --schematic-parity</code> と KiCad の MCP サーバの DRC の両方で、違反 0・未接続 0・不一致 0（除外 22 件）を確認。外形・部品の位置・ゾーンの外形は変えていない。作業前の基板は改訂 2 の状態（違反 183 件・未接続 39 件）。</li>
+  <li>SPICE（<a href="spice.html">spice.html</a>）：KiCad 9.0 に付属の ngspice-44 を Python から実行し、<code>spice/LinearTech.lib</code> の LT1807 モデルで、直流動作点・ループゲイン・過渡応答・雑音・HV からの伝達を計算した。改訂 2 で「LTspice」と書いた数値も、同じモデルで 1〜2 % 以内で再現した。</li>
+  <li>ファーム・Web・文書：初版から変更がないことを確かめ、ピンの変更に関わる箇所を読み直した。</li>
+  <li>Microchip MCP4728 データシート（DS22187E）、Analog Devices LT1806/LT1807・LT3461・LTC6752 データシート、onsemi C-Series SiPM データシート、Espressif ESP32-S3 Technical Reference（ADC の DMA と減衰）。</li>
+  <li>このリポジトリ：<code>arduino/shaping.html</code>・<code>idea.html</code>・<code>circuit.html</code>、初版の review.html（<code>9eea650</code>）、v2 のレビュー（<code>63aac01</code>）。</li>
 </ul>
-<p class="src">数値の多くは回路定数とデータシートの典型値からの計算です。「実測」と書いたものは shaping.html と idea.html の測定結果の引用です。<a href="#AN-01">AN-01</a>・<a href="#AN-02">AN-02</a> は計算による指摘なので、まず実機で確かめてください。</p>
+<p class="src">SPICE の SiPM は簡単なモデル（電流源と端子容量）で、実際の波形は子基板の配線とシンチレータで変わります。LT1807 のマクロモデルの、出力が 0 V 近くにあるときの振る舞いも実物とは違う可能性があります。<a href="#AN-07">AN-07</a>・<a href="#AN-08">AN-08</a>・<a href="#AN-10">AN-10</a>・<a href="#HV-05">HV-05</a> は実機で確かめてください。</p>
 </section>
 
 </main>
-<footer>Accel Kitchen — Cosmic Ray Detector / review.html（v2.1 総合レビュー、2026-10-05）</footer>
+<footer>Accel Kitchen — Cosmic Ray Detector / review.html（v2.1 総合レビュー 改訂 3、2026-10-06）</footer>
 <script>
   (function () {
     var root = document.documentElement, btn = document.getElementById('themeBtn'), key = 'crd-review-theme';

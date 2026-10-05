@@ -58,7 +58,96 @@
           "width": 0.0
         }
       ],
-      "drc_exclusions": [],
+      "drc_exclusions": [
+        [
+          "unconnected_items|56324500|85720877|F.Cu|4|35761ddf-b036-4dec-8aa5-a3c8b9507901|43f04aeb-0753-4eee-9222-3ba7f7c169eb",
+          "J8.P4 is a shell lug of the microSD socket; it reaches GND through the metal shell (P1-P3 are tied to the pour)."
+        ],
+        [
+          "lib_footprint_mismatch|49000000|90811900|032023f3-7dea-4e84-933c-25795edbf828|00000000-0000-0000-0000-000000000000",
+          "J3: Board copy of the jack: outline silk trimmed around neighbouring parts, MPN fields added, no silk REF** text. Pads unchanged."
+        ],
+        [
+          "lib_footprint_mismatch|60000000|90811900|ef75f580-53eb-46b5-946a-cac842a08902|00000000-0000-0000-0000-000000000000",
+          "J5: Board copy of the jack: outline silk trimmed around neighbouring parts, MPN fields added, no silk REF** text. Pads unchanged."
+        ],
+        [
+          "lib_footprint_mismatch|71000000|90811900|429cec9b-91a4-4a4f-889e-e62da234549c|00000000-0000-0000-0000-000000000000",
+          "J6: Board copy of the jack: outline silk trimmed around neighbouring parts, MPN fields added, no silk REF** text. Pads unchanged."
+        ],
+        [
+          "lib_footprint_mismatch|82000000|90811900|9f2c046b-0a88-412e-a374-5f85ecbec8ee|00000000-0000-0000-0000-000000000000",
+          "J7: Board copy of the jack: outline silk trimmed around neighbouring parts, MPN fields added, no silk REF** text. Pads unchanged."
+        ],
+        [
+          "lib_footprint_mismatch|45250000|96610000|fee71bd6-17d3-4022-b47e-840c0223472f|00000000-0000-0000-0000-000000000000",
+          "D12: Silkscreen trimmed on the board where it ran onto pads or neighbouring silk (fab would clip it). Pads unchanged."
+        ],
+        [
+          "lib_footprint_mismatch|52700000|93160000|c93af9b3-8b80-4349-b5cc-0cf317d11a36|00000000-0000-0000-0000-000000000000",
+          "D13: Silkscreen trimmed on the board where it ran onto pads or neighbouring silk (fab would clip it). Pads unchanged."
+        ],
+        [
+          "lib_footprint_mismatch|58000000|93000000|7653b09b-7d7b-4f6d-9952-150df6f4ee42|00000000-0000-0000-0000-000000000000",
+          "D14: Silkscreen trimmed on the board where it ran onto pads or neighbouring silk (fab would clip it). Pads unchanged."
+        ],
+        [
+          "lib_footprint_mismatch|67350000|91330000|4721932c-4127-48c6-8fb4-51a4ae984c45|00000000-0000-0000-0000-000000000000",
+          "D15: Silkscreen trimmed on the board where it ran onto pads or neighbouring silk (fab would clip it). Pads unchanged."
+        ],
+        [
+          "lib_footprint_mismatch|78300000|96580000|d2521641-0ca2-402e-88a5-05dcee1b2d69|00000000-0000-0000-0000-000000000000",
+          "D16: Silkscreen trimmed on the board where it ran onto pads or neighbouring silk (fab would clip it). Pads unchanged."
+        ],
+        [
+          "lib_footprint_mismatch|76412500|74500000|2341a560-81ee-44cd-b2ea-79690551bea3|00000000-0000-0000-0000-000000000000",
+          "D3: Silkscreen trimmed on the board where it ran onto pads or neighbouring silk (fab would clip it). Pads unchanged."
+        ],
+        [
+          "lib_footprint_mismatch|88772500|46300000|7e5eb0a6-084d-449d-a80b-08b1c416afed|00000000-0000-0000-0000-000000000000",
+          "D11: Silkscreen trimmed on the board where it ran onto pads or neighbouring silk (fab would clip it). Pads unchanged."
+        ],
+        [
+          "lib_footprint_mismatch|68912500|85750000|bda6d62f-1d51-4407-862a-7b6a0fc8b658|00000000-0000-0000-0000-000000000000",
+          "U9: Silkscreen trimmed on the board where it ran onto pads or neighbouring silk (fab would clip it). Pads unchanged."
+        ],
+        [
+          "lib_footprint_mismatch|61390000|46630000|4096f0e1-c63d-4d8b-ad78-ae104cbf2276|00000000-0000-0000-0000-000000000000",
+          "U3: Nano ESP32 overhangs the board edge (USB-C); silk outline trimmed at the board edge. Pads unchanged."
+        ],
+        [
+          "lib_footprint_mismatch|98429200|70390000|0aa34ae2-2d90-4092-a439-916277325574|00000000-0000-0000-0000-000000000000",
+          "OLED1: Header pads offset 4.2 mm from the library copy to match the OLED module; extra 3D models. Keep the board copy."
+        ],
+        [
+          "lib_footprint_mismatch|70100100|68961900|4bee3c04-a103-4608-aba4-d677e79a983d|00000000-0000-0000-0000-000000000000",
+          "J2: Pad numbering differs from the library copy and is routed that way; check against the J1 cable pinout before updating."
+        ],
+        [
+          "lib_footprint_mismatch|102000000|94300000|75f62969-1031-47d0-a6d1-3eae8fa5300d|00000000-0000-0000-0000-000000000000",
+          "TP2: Test pad drill 1.6 mm (library 1.5 mm) for wire, 3D model and BOM/position attributes set on the board."
+        ],
+        [
+          "lib_footprint_mismatch|102000000|89600000|9436289d-6482-4d43-97e1-a1fa23fbcd28|00000000-0000-0000-0000-000000000000",
+          "TP3: Test pad drill 1.6 mm (library 1.5 mm) for wire, 3D model and BOM/position attributes set on the board."
+        ],
+        [
+          "lib_footprint_mismatch|44000000|58200000|fc388678-bf43-4d0a-8d14-a80412b12ece|00000000-0000-0000-0000-000000000000",
+          "TP4: Test pad drill 1.6 mm (library 1.5 mm) for wire, 3D model and BOM/position attributes set on the board."
+        ],
+        [
+          "lib_footprint_mismatch|44000000|62200000|e1b42fbe-f3d2-49ea-90d4-08e469e779b4|00000000-0000-0000-0000-000000000000",
+          "TP5: Test pad drill 1.6 mm (library 1.5 mm) for wire, 3D model and BOM/position attributes set on the board."
+        ],
+        [
+          "lib_footprint_mismatch|102000000|84900000|a18fbbe2-87a9-4787-afe3-11b00584f26a|00000000-0000-0000-0000-000000000000",
+          "GND1: Test pad drill 1.6 mm (library 1.5 mm) for wire, 3D model and BOM/position attributes set on the board."
+        ],
+        [
+          "lib_footprint_mismatch|126000000|56237500|4ed4160f-5dca-4ec0-975b-157f15c692e8|00000000-0000-0000-0000-000000000000",
+          "SiPM1: Supplier fields (MPN, distributor) added and reference hidden on the board. Pads unchanged."
+        ]
+      ],
       "meta": {
         "version": 2
       },
@@ -123,7 +212,7 @@
       },
       "rules": {
         "max_error": 0.005,
-        "min_clearance": 0.0,
+        "min_clearance": 0.15,
         "min_connection": 0.0,
         "min_copper_edge_clearance": 0.5,
         "min_groove_width": 0.0,
@@ -136,7 +225,7 @@
         "min_text_height": 0.8,
         "min_text_thickness": 0.08,
         "min_through_hole_diameter": 0.3,
-        "min_track_width": 0.0,
+        "min_track_width": 0.15,
         "min_via_annular_width": 0.1,
         "min_via_diameter": 0.5,
         "solder_mask_to_copper_clearance": 0.0,
@@ -489,7 +578,7 @@
         "wire_width": 6
       },
       {
-        "clearance": 0.0,
+        "clearance": 0.2,
         "diff_pair_gap": 0.2,
         "diff_pair_width": 0.1,
         "microvia_diameter": 0.3,

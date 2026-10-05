@@ -1,0 +1,11 @@
+(version 1)
+
+# U3 (Arduino Nano ESP32) is mounted on the bottom side on 2.54 mm pin headers.
+# The BAT54S ADC clamps D4-D7 (SOT-23, 1.1 mm tall) are placed on the bottom side
+# under the module, inside the header standoff. Their courtyards overlap U3's on
+# purpose. The real clearance to the Nano's underside still has to be checked on
+# hardware (review.html ME-02). Delete this rule to bring the check back.
+(rule "Nano ESP32 over BAT54S clamps D4-D7"
+  (constraint courtyard_clearance (min 0mm))
+  (severity ignore)
+  (condition "(A.Reference == 'U3' && (B.Reference == 'D4' || B.Reference == 'D5' || B.Reference == 'D6' || B.Reference == 'D7')) || (B.Reference == 'U3' && (A.Reference == 'D4' || A.Reference == 'D5' || A.Reference == 'D6' || A.Reference == 'D7'))"))
