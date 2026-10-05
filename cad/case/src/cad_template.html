@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D CAD とケース設計</title>
+<style>
+  :root {
+    color-scheme: light;
+    --accent: #00BCD4;
+    --accent-dark: #0097A7;
+    --bg: #fafafa;
+    --card: #ffffff;
+    --text: #263238;
+    --muted: #607D8B;
+    --border: #CFD8DC;
+    --hi: #E53935;
+    --mid: #FB8C00;
+    --lo: #43A047;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+    background: var(--bg); color: var(--text); margin: 0; line-height: 1.7;
+  }
+  header { background: linear-gradient(135deg, #006064, var(--accent-dark)); color: #fff; padding: 28px 24px 20px; }
+  header h1 { margin: 0 0 4px; font-size: 1.5rem; }
+  header p { margin: 0; opacity: 0.88; font-size: 0.9rem; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 64px; }
+  section { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 20px 24px; margin-bottom: 24px; }
+  h2 { margin: 0 0 12px; font-size: 1.15rem; color: var(--accent-dark); border-bottom: 2px solid var(--accent); padding-bottom: 6px; }
+  h3 { margin: 22px 0 6px; font-size: 1.0rem; }
+  p { margin: 8px 0; }
+  ul, ol { margin: 8px 0; padding-left: 1.4em; }
+  li { margin: 3px 0; }
+  a { color: var(--accent-dark); }
+  code { background: #ECEFF1; border-radius: 3px; padding: 1px 5px; font-family: Consolas, "Courier New", monospace; font-size: 0.85em; }
+  .note, .warn, .bad, .good { padding: 10px 14px; border-radius: 0 6px 6px 0; font-size: 0.92rem; margin: 12px 0; }
+  .note { background: #E0F7FA; border-left: 4px solid var(--accent); }
+  .warn { background: #FFF3E0; border-left: 4px solid var(--mid); }
+  .bad  { background: #FFEBEE; border-left: 4px solid var(--hi); }
+  .good { background: #E8F5E9; border-left: 4px solid var(--lo); }
+  .note b:first-child, .warn b:first-child, .bad b:first-child, .good b:first-child { display: inline-block; margin-right: 4px; }
+  .ref { font-size: 0.8rem; color: var(--muted); }
+  nav.toc { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px 22px; margin-bottom: 24px; }
+  nav.toc h2 { border: none; margin: 0 0 6px; font-size: 1.0rem; }
+  nav.toc ol { columns: 2; column-gap: 28px; font-size: 0.9rem; margin: 0; }
+  @media (max-width: 560px) { nav.toc ol { columns: 1; } section { padding: 16px 14px; } header h1 { font-size: 1.25rem; } }
+  .scroll { overflow-x: auto; margin: 10px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.88rem; min-width: 520px; }
+  th, td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #ECEFF1; white-space: nowrap; }
+  td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .readout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 8px; margin: 10px 0; }
+  .ro { border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; background: #fff; }
+  .ro .k { font-size: 0.75rem; color: var(--muted); }
+  .ro .v { font-size: 1.05rem; font-weight: bold; font-variant-numeric: tabular-nums; }
+
+  /* ---- viewer ---- */
+  .viewer { position: relative; height: clamp(380px, 66vh, 660px); border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+            background: radial-gradient(ellipse at 50% 30%, #ffffff 0%, #eef3f5 55%, #dbe4e8 100%); touch-action: none; user-select: none; }
+  .viewer canvas { display: block; width: 100%; height: 100%; outline: none; }
+  .viewer .loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 10px;
+                     color: var(--muted); font-size: 0.92rem; background: rgba(250,250,250,.75); }
+  .viewer .loading .bar { width: 220px; height: 4px; border-radius: 2px; background: #E0E0E0; overflow: hidden; }
+  .viewer .loading .bar i { display: block; height: 100%; width: 40%; background: var(--accent-dark); animation: slide 1.1s infinite ease-in-out; }
+  @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+  .ann { position: absolute; left: 0; top: 0; pointer-events: none; font-size: 0.72rem; line-height: 1.35; white-space: nowrap;
+         background: rgba(255,255,255,.93); color: #263238; border: 1px solid var(--accent-dark); border-radius: 10px; padding: 1px 8px;
+         --lift: 9px; transform: translate(-50%, calc(-100% - var(--lift))); transition: opacity .15s; }
+  .ann::after { content: ''; position: absolute; left: 50%; top: 100%; width: 1px; height: calc(var(--lift) - 1px); background: var(--accent-dark); }
+  .ann::before { content: ''; position: absolute; left: calc(50% - 3px); top: calc(100% + var(--lift) - 3px); width: 7px; height: 7px; border-radius: 50%; background: var(--accent-dark); }
+  .tip { position: absolute; pointer-events: none; background: rgba(38,50,56,.94); color: #fff; font-size: 0.78rem; padding: 3px 9px; border-radius: 4px;
+         white-space: nowrap; display: none; z-index: 3; }
+  .hud { position: absolute; left: 10px; bottom: 8px; font-size: 0.72rem; color: var(--muted); pointer-events: none; }
+  .vbtn { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .vbtn button { background: rgba(255,255,255,.92); }
+
+  .panel { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin: 12px 0; background: #FBFCFC; }
+  .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 12px 22px; align-items: start; }
+  .ctl > label, .ctl .lbl { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 3px; }
+  .ctl output { font-weight: bold; color: var(--text); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent-dark); }
+  button { font: inherit; font-size: 0.85rem; border: 1px solid var(--accent-dark); background: #fff; color: var(--accent-dark); border-radius: 16px; padding: 3px 12px; cursor: pointer; }
+  button:hover { background: #E0F7FA; }
+  button.primary { background: var(--accent-dark); color: #fff; }
+  button.primary:hover { background: #00838F; }
+  .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--accent-dark); border-radius: 16px; overflow: hidden; }
+  .seg button { border: none; border-radius: 0; padding: 3px 11px; }
+  .seg button + button { border-left: 1px solid #B2EBF2; }
+  .seg button.on { background: var(--accent-dark); color: #fff; }
+  .checks { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 0.86rem; }
+  .checks label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; color: var(--text); }
+  .checks i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; border: 1px solid rgba(0,0,0,.25); }
+  .info { min-height: 3.2em; font-size: 0.9rem; }
+  .info .nm { font-weight: bold; }
+  .info .gp { font-size: 0.75rem; color: #fff; background: var(--accent-dark); border-radius: 8px; padding: 0 7px; margin-left: 6px; vertical-align: 1px; }
+  .hint { font-size: 0.8rem; color: var(--muted); margin: 6px 2px 0; }
+
+  svg.stack { width: 100%; height: auto; display: block; background: #fff; border: 1px solid var(--border); border-radius: 6px; }
+  svg.stack .lb { font-size: 11px; fill: #37474F; font-family: "Segoe UI", "Yu Gothic", Meiryo, sans-serif; }
+  svg.stack .sm { font-size: 9.5px; }
+  svg.stack .c { fill: #102027; }
+  svg.stack .cb { fill: #607D8B; }
+  svg.stack .cl { fill: #37474F; }
+  svg.stack .pcb { fill: #2f6b47; }
+  svg.stack .pt { fill: #9E9E9E; stroke: #616161; stroke-width: .6; }
+  svg.stack .sipm { fill: #22305c; }
+  svg.stack .pad { fill: #E1F5FE; stroke: #81D4FA; stroke-width: .6; }
+  svg.stack .sc { fill: #B3E5FC; stroke: #4FC3F7; stroke-width: .8; }
+  svg.stack .fm { fill: #78909C; opacity: .55; }
+  svg.stack .oled { fill: #1565C0; }
+  svg.stack .glass { fill: #263238; }
+  svg.stack .hid { fill: none; stroke: #90A4AE; stroke-width: 1; stroke-dasharray: 4 3; }
+  svg.stack .lg { stroke: #B0BEC5; stroke-width: .8; stroke-dasharray: 2 2; }
+  svg.stack .ld { stroke: #78909C; stroke-width: .8; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.8rem; color: var(--muted); margin: 6px 2px; }
+  .legend i { display: inline-block; width: 14px; height: 10px; vertical-align: -1px; margin-right: 5px; border-radius: 2px; }
+  .twocol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 8px 24px; }
+  kbd { font-family: inherit; font-size: 0.78rem; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cosmic Ray Detector v2.1 — 3D CAD とケース設計</h1>
+  <p>KiCad 9 の基板データから組み立てた検出器の 3D モデルと、それを収める 3D プリント用ケースの解説（2026-10-05）</p>
+</header>
+<main>
+
+<nav class="toc">
+  <h2>目次</h2>
+  <ol>
+    <li><a href="#viewer">3D モデル（組立図）</a></li>
+    <li><a href="#overview">全体の構成と寸法</a></li>
+    <li><a href="#model">基板の 3D モデル化</a></li>
+    <li><a href="#stack">高さ方向の積み重ね</a></li>
+    <li><a href="#case">ケースの設計</a></li>
+    <li><a href="#openings">開口部の一覧</a></li>
+    <li><a href="#assembly">組立手順</a></li>
+    <li><a href="#findings">設計で見つかった注意点</a></li>
+    <li><a href="#bom">機構部品表</a></li>
+    <li><a href="#files">ファイルと作り直し方</a></li>
+  </ol>
+</nav>
+
+<section id="viewer">
+<h2>1. 3D モデル（組立図）</h2>
+<div class="viewer" id="vw">
+  <div class="loading" id="loading"><div>3D データを展開しています…</div><div class="bar"><i></i></div></div>
+  <div class="tip" id="tip"></div>
+  <div class="vbtn">
+    <button id="btnExplode" title="分解／組立をアニメーション">分解 ⇄ 組立</button>
+  </div>
+  <div class="hud" id="hud"></div>
+</div>
+<p class="hint">ドラッグで回転、右ドラッグ（または <kbd>Shift</kbd>＋ドラッグ）で移動、ホイールで拡大。部品にカーソルを合わせると名前、クリックすると説明が出ます。</p>
+
+<div class="panel">
+  <div class="controls">
+    <div class="ctl">
+      <span class="lbl">視点</span>
+      <div class="seg" id="views">
+        <button data-v="iso" class="on">斜め</button><button data-v="top">上</button><button data-v="front">前（ジャック）</button><button data-v="right">右（OLED）</button><button data-v="left">左（USB）</button><button data-v="bottom">下</button>
+      </div>
+    </div>
+    <div class="ctl">
+      <label for="explode">分解：<output id="explodeOut">0 %</output></label>
+      <input type="range" id="explode" min="0" max="100" step="1" value="0">
+    </div>
+    <div class="ctl">
+      <span class="lbl">カバー</span>
+      <div class="seg" id="lidMode"><button data-m="solid">表示</button><button data-m="ghost" class="on">半透明</button><button data-m="hide">非表示</button></div>
+    </div>
+    <div class="ctl">
+      <span class="lbl">断面</span>
+      <div class="seg" id="secMode"><button data-s="off" class="on">なし</button><button data-s="x">X（左右に切る）</button><button data-s="z">Y（前後に切る）</button></div>
+      <input type="range" id="secPos" min="0" max="1000" step="1" value="500" disabled aria-label="断面の位置">
+    </div>
+    <div class="ctl">
+      <span class="lbl">表示する部品</span>
+      <div class="checks" id="groups"></div>
+    </div>
+    <div class="ctl">
+      <span class="lbl">注記と書き出し</span>
+      <div class="checks"><label><input type="checkbox" id="annOn" checked>開口部の注記を表示</label></div>
+      <div class="btns" style="margin-top:6px">
+        <button id="dlBase">ベース STL</button><button id="dlLid">カバー STL</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="panel info" id="info"><span class="ref">部品をクリックすると、ここに説明が出ます。</span></div>
+</section>
+
+<section id="overview">
+<h2>2. 全体の構成と寸法</h2>
+<p>検出器は、<b>メイン基板</b>（63 × 67 mm）の上に <b>SiPM 基板</b>（40 × 40 mm）を 10 mm のスペーサで重ね、その上に <b>50 × 50 × 10 mm のプラスチックシンチレータ</b>を載せた 3 段構成です。Arduino Nano ESP32 はメイン基板の裏面（B 面）にソケットで差し、下向きにぶら下がります。OLED は直角ソケットで基板の右端（+X 側）に垂直に立ちます。</p>
+<p>ケースは<b>ベース（トレー）とカバーの 2 部品</b>で、四隅の柱を底から M3 ねじで締めます。ジャックは前面（+Y）、OLED・リセット・LED は右面（+X）、USB-C と microSD は左面（−X）に出ます。</p>
+<div class="readout">
+  <div class="ro"><div class="k">本体の外形（W × D × H）</div><div class="v">79.3 × 72.4 × 52.5 mm</div></div>
+  <div class="ro"><div class="k">四隅の柱を含む外形</div><div class="v">90.3 × 83.4 mm</div></div>
+  <div class="ro"><div class="k">内寸（W × D × 床〜天井）</div><div class="v">75.3 × 68.4 × 48.5 mm</div></div>
+  <div class="ro"><div class="k">ゴム足を含む高さ</div><div class="v">54.5 mm</div></div>
+  <div class="ro"><div class="k">樹脂量 ベース／カバー</div><div class="v">__BASEVOL__ ／ __LIDVOL__ cm³</div></div>
+  <div class="ro"><div class="k">3D モデル（部品 __NPARTS__・三角形）</div><div class="v">__TRIS__</div></div>
+</div>
+<p class="ref">座標は KiCad の基板座標（mm）で書きます。X は右、Y は画面下向き（＝ジャック側が +Y）、高さ Z はメイン基板の下面を 0 として F 面側を ＋ にとります。ビューアの「前」はジャック側（+Y）から見た向きです。</p>
+</section>
+
+<section id="model">
+<h2>3. 基板の 3D モデル化</h2>
+<p>KiCad 9.0.4 の 3D 書き出し（GLB）を出発点にしました。GLB は部品ごとにノードが分かれているので、リファレンス（R26、J5 など）単位で扱えます。そこに次の加工をして組立状態にしています。</p>
+<h3>パネルの分割と SiPM 基板の重ね合わせ</h3>
+<p>基板データは 1 枚のパネル（105 × 67 mm）で、メイン基板（x 41〜104）と SiPM 基板（x 106〜146）が 2 本のブリッジ（x 104〜106、y 36〜38.1 と 74〜76）でつながっています。これを x = 104 と 106 で切り離し、切り口の側面を閉じました。</p>
+<p>SiPM 基板は、M2 穴 (136, 41)・(136, 71) をメイン基板の M2 穴 (90, 54)・(90, 84) に合わせ、<b>X −46 mm、Y +13 mm 平行移動し、11.6 mm 持ち上げ</b>ています。11.6 mm は「メイン基板の上面 1.6 mm ＋ M2×10 スペーサ」で、J1（SMT ピンヘッダ、樹脂部の下面が基板から 3.64 mm）を J2（ソケット上面 7.82 mm）に差したときの高さ 11.46 mm ともほぼ一致します（差は 0.14 mm で、ピンの差し込み深さで吸収されます）。</p>
+<h3>足りなかったモデルの補完と差し替え</h3>
+<div class="scroll"><table>
+<tr><th>部品</th><th>KiCad の状態</th><th>このモデルでの扱い</th></tr>
+<tr><td>U3 Arduino Nano ESP32</td><td>フットプリントに<b>旧 Arduino Nano</b>（Mini-USB、ICSP ヘッダ付き）のモデルが付いている。ICSP ピンが基板下 21.2 mm まで伸びる</td><td>外形寸法から Nano ESP32（USB-C、u-blox NORA-W106）の簡略モデルを作って差し替え。最下点は USB-C の −15.9 mm</td></tr>
+<tr><td>SiPM1 MICROFC-60035-SMT</td><td>3D モデル未割当（<code>lib/cosmic-ray-detector.3dshapes</code> に STEP はある）</td><td>7.0 × 7.0 × 0.65 mm のパッケージ、6.07 mm 角の受光面、透明樹脂で作成</td></tr>
+<tr><td>D4〜D7 BAT54S</td><td>3D モデル未割当（同じフットプリントの D3 には付いている）</td><td>D3 のモデルを B 面向きに回して流用</td></tr>
+<tr><td>U3 のピンソケット（2 列目）</td><td>モデルの位置がパッド列から 0.26 mm ずれている</td><td>パッド列（y = 39.00）に合わせて補正</td></tr>
+</table></div>
+<p>基板の表面は、KiCad から書き出した銅箔・レジスト開口・シルクの各層（SVG）をブラウザ上で重ねてテクスチャにしています。銅箔はレジスト越しの淡い緑、レジスト開口の銅は金色、シルクは白です。</p>
+</section>
+
+<section id="stack">
+<h2>4. 高さ方向の積み重ね</h2>
+<p>SiPM の中心（y = 69 mm）で縦に切り、ジャック側（+Y）から見た図です。高さはメイン基板の下面を 0 にしています。</p>
+<!--__STACKSVG__-->
+<div class="legend">
+  <span><i style="background:#607D8B"></i>ベース</span><span><i style="background:#37474F"></i>カバー</span><span><i style="background:#2f6b47"></i>基板</span>
+  <span><i style="background:#B3E5FC;border:1px solid #4FC3F7"></i>シンチレータ</span><span><i style="background:#78909C;opacity:.55"></i>フォーム</span>
+  <span><i style="background:#E1F5FE;border:1px solid #81D4FA"></i>光学パッド</span><span><i style="border:1px dashed #90A4AE"></i>断面より奥にある部品</span>
+</div>
+<div class="scroll"><table>
+<tr><th>要素</th><th>下端</th><th>上端</th><th>メモ</th></tr>
+<tr><td>ケース底（ベースの床）</td><td class="num">−21.5</td><td class="num">−19.5</td><td>床厚 2 mm。ゴム足 2 mm が下に出る</td></tr>
+<tr><td>Nano ESP32（USB-C 下端）</td><td class="num">−15.9</td><td class="num">−11.1</td><td>ソケット 8.5 mm ＋ ピンヘッダの樹脂 2.5 mm の下。床まで 3.6 mm</td></tr>
+<tr><td>分割面（ベース上端）</td><td class="num" colspan="2">−3.0</td><td>この上に 2.2 mm の位置決めリップ</td></tr>
+<tr><td>メイン基板</td><td class="num">0</td><td class="num">1.6</td><td>5 本のボスに載る</td></tr>
+<tr><td>M2×10 スペーサ</td><td class="num">1.6</td><td class="num">11.6</td><td>(90, 54)・(90, 84)</td></tr>
+<tr><td>SiPM 基板</td><td class="num">11.6</td><td class="num">13.2</td><td>J1 を J2 に差して 3 点で支持</td></tr>
+<tr><td>SiPM</td><td class="num">13.2</td><td class="num">13.85</td><td></td></tr>
+<tr><td>光学シリコンパッド</td><td class="num">13.85</td><td class="num">15.35</td><td>M2 ねじ頭（上端 14.5）を逃がす厚み</td></tr>
+<tr><td>シンチレータ</td><td class="num">15.35</td><td class="num">25.35</td><td>50 × 50 × 10 mm、中心 (80, 69)</td></tr>
+<tr><td>押さえフォーム</td><td class="num">25.35</td><td class="num">29.0</td><td>厚さ 4 mm を約 0.35 mm つぶして入れる</td></tr>
+<tr><td>OLED モジュール上端</td><td class="num">—</td><td class="num">27.7</td><td>天井まで 1.3 mm</td></tr>
+<tr><td>カバーの天井</td><td class="num">29.0</td><td class="num">31.0</td><td>天井厚 2 mm</td></tr>
+</table></div>
+</section>
+
+<section id="case">
+<h2>5. ケースの設計</h2>
+<h3>基本方針</h3>
+<ul>
+  <li><b>2 部品・FDM 印刷前提</b>。肉厚 2 mm、材料は<b>黒の PETG</b>（ABS/ASA でも可）。黒にするのは、外光が SiPM に届く量を減らすためです（遮光の本体はシンチレータの巻き込みで、ケースは補助）。</li>
+  <li>内寸は基板ぎりぎりにしました。基板端と壁のすき間は ±Y が 0.7 mm、−X が 1.7 mm です。−X は Nano ESP32 の USB-C が基板端から約 1.2 mm はみ出しているので、その先端と壁の間を 0.5 mm にしています。+X は OLED のガラス面（x = 114.2）まで広げ、0.4 mm あけています。</li>
+  <li><b>四隅の柱は外側に出しました</b>。−X 側は基板と壁の間が 1.7 mm しかなく、内側にねじ柱を置く場所がありません。柱を内側に入れるには箱を 6 mm 以上広げる必要があり、そうすると USB-C やジャックが壁の奥に引っ込みます。柱（Φ9）の中心は内壁の角から X・Y とも 3 mm 外側にあり、M3 インサートの周りに 1 mm の肉が残ります。</li>
+  <li><b>分割面は z = −3 mm</b>（メイン基板の下面から 3 mm 下）です。USB-C はベース側、ジャック・OLED・リセット・LED・通気はすべてカバー側に入り、どの穴も分割面をまたぎません。microSD だけはカバー下端の切り欠きとベース上端で溝をつくります。</li>
+</ul>
+<div class="twocol">
+<div>
+<h3>ベース（トレー）</h3>
+<ul>
+  <li>床 2 mm。メイン基板の M2 穴 5 か所の下に <b>Φ5.5 のボス</b>（根元はテーパで補強、上面に M2 インサート）。</li>
+  <li>上端の内側に <b>1.4 mm の棚と 2.2 mm のリップ</b>。カバーの内壁がこのリップに沿って位置決めされます。棚の下側は 45° にしてサポートなしで印刷できます。</li>
+  <li>リップと棚は、microSD の差し込み経路と、USB-C が通る部分（y 41.4〜51.8）を切り欠いています。USB-C は基板端から出ているので、切り欠きがないと基板を真上から入れられません。</li>
+  <li>+X の壁に<b>舌片</b>を立て、カバー側のリセット用 U 溝の下半分を塞ぎます。</li>
+  <li>床に R10（ゲイントリマ）の<b>調整穴 Φ5</b>、Nano の真下に<b>スリット 6 本</b>、四隅に M3 ねじの座ぐり、ゴム足の浅い座ぐり。</li>
+</ul>
+</div>
+<div>
+<h3>カバー</h3>
+<ul>
+  <li>天井 2 mm、上端の外周は 1.2 mm の面取り。天面にシンチレータの位置（50 mm 角）を示す溝を彫っています。</li>
+  <li>天井から<b>シンチレータの位置決め枠</b>（内寸 51 mm 角、高さ 5.5 mm）を下ろし、フォームとシンチレータが横にずれないようにしています。</li>
+  <li>OLED は直角ソケットだけで立っているので、天井から<b>背面受けのリブ</b>を下ろし、壁とリブで挟みます。</li>
+  <li>四隅の柱の下端に M3 インサート（穴 Φ4.0 × 6）。</li>
+</ul>
+</div>
+</div>
+<h3>印刷</h3>
+<ul>
+  <li>ベースは床を下、カバーは天井を下（逆さ）に置きます。どちらもサポートは不要です。ブリッジになるのは USB-C 開口の上辺（13 mm）と OLED 窓の辺（23 mm）です。</li>
+  <li>積層 0.2 mm、外周 3〜4 本（2 mm の壁はほぼ中実）、インフィル 20〜30 %。熱圧入インサートは 220〜230 ℃ のこてで入れます。</li>
+  <li>寸法公差：リップとカバー内壁のすき間は片側 0.2 mm、ジャック穴 Φ7.5（プラグ外径 7 mm 程度まで）。プリンタに合わせて調整してください。</li>
+  <li>USB-C の位置は Nano ESP32 の外形寸法から見積もったものです（開口は上下左右に約 2 mm の余裕）。最初に試し刷りして実物で確認してください。</li>
+</ul>
+</section>
+
+<section id="openings">
+<h2>6. 開口部の一覧</h2>
+<div class="scroll"><table>
+<tr><th>開口</th><th>面</th><th>位置（KiCad 座標）</th><th>寸法</th><th>対応する部品・メモ</th></tr>
+<tr><td>USB-C</td><td>−X（ベース）</td><td>y 40.1〜53.1、z −18.5〜−10.1</td><td>13.0 × 8.4、R2.5、外側 C0.8</td><td>Nano ESP32 の USB-C（中心 z −14.3）。受け口の面は外壁から 2.5 mm 奥</td></tr>
+<tr><td>microSD</td><td>−X（カバー下端）</td><td>y 84.3〜96.3、z −3.0〜−0.25</td><td>12.0 × 2.75 ＋ 指掛け R7</td><td>J8 DM3AT（プッシュ・プッシュ）。カード端は外壁から約 4 mm 奥なので爪かピンセットで押す</td></tr>
+<tr><td>SMA ノックアウト</td><td>−X（カバー）</td><td>y 70、z 16</td><td>Φ6.5、内側 0.6 mm を残す</td><td>J9（U.FL、FAST 出力）を外に出したいときだけ抜く。SMA バルクヘッド＋U.FL ピグテール</td></tr>
+<tr><td>ジャック ×4</td><td>+Y（カバー）</td><td>x 48.97 / 59.97 / 70.97 / 81.97、z 4.1</td><td>Φ7.5、外側 C0.8</td><td>J3 出力、J5 CH1、J6 CH2、J7 CH3。受け口は外壁から 4.1 mm 奥</td></tr>
+<tr><td>OLED 窓</td><td>+X（カバー）</td><td>y 58.6〜81.8、z 7.0〜20.5</td><td>23.2 × 13.5、R1、外側 45° 面取り 1 mm</td><td>SSD1306 0.96"。ガラス面と壁の内面のすき間 0.4 mm</td></tr>
+<tr><td>リセット</td><td>+X（カバー）</td><td>y 42.0、z 5.6</td><td>幅 4.2 の U 溝（下はベースの舌片）</td><td>TL1105 の軸（Φ3.25）。先端は外面から 0.3 mm 出る</td></tr>
+<tr><td>LED 窓</td><td>+X（カバー）</td><td>y 50.24、z 8.4</td><td>Φ3.2</td><td>LED1。後述の注意点を参照</td></tr>
+<tr><td>通気スリット ×8</td><td>−Y（カバー）</td><td>x 58.0〜82.5（3.5 mm ピッチ）、z 2.5〜10.5</td><td>1.6 × 8</td><td>BME280（U4）とブザー（BZ1）の近く</td></tr>
+<tr><td>床スリット ×6</td><td>底（ベース）</td><td>x 51〜71（4 mm ピッチ）、y 41〜52</td><td>1.6 × 11</td><td>Nano ESP32 の真下。側面のスリットと合わせて空気が抜ける</td></tr>
+<tr><td>ゲイン調整穴</td><td>底（ベース）</td><td>(62.0, 69.54)</td><td>Φ5 ＋ 皿</td><td>R10（3362P）。床から 14.5 mm 奥にあるので細身のドライバで回す</td></tr>
+</table></div>
+</section>
+
+<section id="assembly">
+<h2>7. 組立手順</h2>
+<ol>
+  <li>ベースとカバーを印刷し、熱圧入インサートを入れる（ベースのボスに M2 × 5 個、カバーの柱に M3 × 4 個）。</li>
+  <li>パネルのブリッジを折って SiPM 基板を切り離し、切り口をやすりで整える。</li>
+  <li>Nano ESP32 をメイン基板の裏のソケットに差す。</li>
+  <li>メイン基板をベースに真上から入れ、(90, 54)・(90, 84) に <b>M2×10 オス−メス スペーサ</b>を通してボスのインサートにねじ込む。残りの 3 穴 (91, 39)・(91, 96)・(62.5, 63) は M2×5 で留める。</li>
+  <li>SiPM 基板の J1 をメイン基板の J2 に差し、2 本のスペーサに M2×4 で固定する。</li>
+  <li>SiPM に光学パッドを載せ（両面に薄く光学グリスを塗ると確実）、SiPM 基板の空き穴 4 か所の上に支えパッドを貼る。</li>
+  <li>反射材と黒テープで包んだシンチレータを載せる。SiPM の位置に巻き材を開けておく。</li>
+  <li>OLED を直角ソケットに差す（画面を外向き）。振動モータを使うなら天井に両面テープで貼る。</li>
+  <li>カバーの天井の枠の中に押さえフォームを貼り、リセットの軸を U 溝に通しながら真上から被せる。</li>
+  <li>底から M3×20 を 4 本締め、ゴム足を貼る。</li>
+</ol>
+</section>
+
+<section id="findings">
+<h2>8. 設計で見つかった注意点</h2>
+<p>3D で組み、干渉と組立順を自動で確かめた結果です（部品の凸包どうしの交差、基板をベースへ入れる動き・カバーを被せる動きの掃引）。ケースと部品の干渉はありません。基板側で確認してほしい点が次のとおりです。</p>
+<div class="bad"><b>J1–J2 と M2 穴の位置が約 0.57 mm ずれている。</b>J1 と J2 の中心を合わせると、SiPM 基板の移動量は (−45.80, +12.47) mm になります。M2 穴どうしを合わせると (−46.00, +13.00) mm です。差は X 0.20 mm、Y 0.53 mm で、M2 ねじと穴 Φ2.2 のすき間（片側 0.1 mm）では吸収できず、スペーサを締めるとコネクタに力がかかります。SiPM 基板の J1 を (115.84, 55.96) に動かす（または メイン基板の J2 を (69.64, 69.49) に動かす）と一致します。このモデルは穴に合わせています。</div>
+<div class="warn"><b>SiPM 基板の M2 ねじ頭がシンチレータの下に来る。</b>(136, 41)・(136, 71) のねじはシンチレータ（50 mm 角）の真下にあり、なべ頭の上端（14.5 mm）が SiPM の上面（13.85 mm）より 0.65 mm 高くなります。シンチレータを SiPM に直に載せると、ねじ頭に乗って光学結合が切れます。このケースでは <b>1.5 mm の光学シリコンパッド</b>で持ち上げて逃がしました（すき間 0.85 mm）。グリスで直付けしたい場合は、頭の高さ 0.6 mm 以下の極低頭ねじにするか、ねじ位置をシンチレータの外に出す必要があります。</div>
+<div class="warn"><b>LED1 がケースの外から見えにくい。</b>LED1 は垂直実装で、SiPM 基板の角の下（壁から 12 mm 内側）にあります。+X 面に Φ3.2 の窓を開けましたが、正面からは横方向の光しか届きません。リードを 90° 曲げて +X 面に向けるか、直角ライトパイプを使うのがおすすめです。また LED の光はケースの中に漏れるので、シンチレータの遮光が不十分だとノイズの原因になります。</div>
+<div class="warn"><b>U3 の 3D モデルが旧 Nano のまま。</b>KiCad のモデルは ICSP ヘッダが基板下 21.2 mm まで伸びています。KiCad 上でケースを検討すると実物より 5 mm 以上深く見えるので、Arduino 公式の Nano ESP32 の STEP に差し替えるのがよいです。SiPM1 と D4〜D7 もモデルを割り当てておくと、KiCad の 3D 表示とこのモデルが一致します。</div>
+<div class="note"><b>J11（振動モータ）の配線。</b>J11 のピン列は y = 48.25 で、上の SiPM 基板の端（y = 49）から 0.75 mm しか離れていません。XH プラグの電線は −Y 側（BME280 側）へ逃がしてください。</div>
+<div class="note"><b>BME280 の温度。</b>U4（BME280）は Nano ESP32 のほぼ真上（基板の反対面）にあり、ケースに入れると ESP32 の発熱で温度が高めに出ます。側面と床のスリットで空気が抜けるようにしましたが、温度は補正が必要になる見込みです。</div>
+<div class="note"><b>遮光はシンチレータ側で。</b>ケースには通気スリット・窓・コネクタ穴があり、光は完全には遮れません。シンチレータと SiPM の周りを黒テープで包み、蛍光灯の点灯・消灯でカウントが変わらないことを確かめてください。</div>
+</section>
+
+<section id="bom">
+<h2>9. 機構部品表</h2>
+<div class="scroll"><table>
+<tr><th>部品</th><th>数</th><th>用途</th></tr>
+<tr><td>六角スペーサ M2×10 オス−メス（真鍮）</td><td class="num">2</td><td>メイン基板 → ベース、SiPM 基板の支持</td></tr>
+<tr><td>なべ小ねじ M2×5</td><td class="num">3</td><td>メイン基板 → ベースのボス</td></tr>
+<tr><td>なべ小ねじ M2×4</td><td class="num">2</td><td>SiPM 基板 → スペーサ</td></tr>
+<tr><td>熱圧入インサート M2（L4、下穴 Φ3.2）</td><td class="num">5</td><td>ベースのボス</td></tr>
+<tr><td>なべ小ねじ M3×20</td><td class="num">4</td><td>ベース → カバー（底から）</td></tr>
+<tr><td>熱圧入インサート M3（L5.7、下穴 Φ4.0）</td><td class="num">4</td><td>カバーの四隅の柱</td></tr>
+<tr><td>光学シリコンパッド 8 × 8 × 1.5 mm（EJ-560 など）</td><td class="num">1</td><td>SiPM ↔ シンチレータ</td></tr>
+<tr><td>EVA パッド Φ5 × 2 mm（粘着付）</td><td class="num">4</td><td>シンチレータの支え</td></tr>
+<tr><td>フォーム 50 × 50 × 4 mm（ウレタン/EPDM）</td><td class="num">1</td><td>シンチレータの押さえ</td></tr>
+<tr><td>ゴム足 Φ10 × 2 mm</td><td class="num">4</td><td>底面</td></tr>
+<tr><td>プラスチックシンチレータ 50 × 50 × 10 mm、反射材、黒テープ</td><td class="num">1</td><td>検出部</td></tr>
+<tr><td>（任意）SMA バルクヘッド＋U.FL ピグテール、Φ10 コイン型振動モータ</td><td class="num">—</td><td>FAST 出力の引き出し、振動通知</td></tr>
+</table></div>
+</section>
+
+<section id="files">
+<h2>10. ファイルと作り直し方</h2>
+<ul>
+  <li><code>cad.html</code> — このページ。3D データ（約 __TRIS__ 三角形）を中に埋め込んでいるので、単体で開けます（three.js だけ CDN から読みます）。</li>
+  <li><code>cad/case/cosmic-ray-detector-v2.1-case-base.stl</code>、<code>…-case-lid.stl</code> — 印刷向きに置いた STL（mm）。上の「ベース STL」「カバー STL」ボタンでも同じものを保存できます。</li>
+  <li><code>cad/case/src/</code> — 生成スクリプト一式。ケースの寸法はすべて <code>build_cad.py</code> 冒頭の定数（壁厚、内寸、分割高さ、穴位置）で決まります。<code>work/</code> には KiCad から書き出した GLB と各層の SVG（約 11 MB）が入っています。基板を変えたら書き出し直して（手順は <code>pack.py</code> の先頭に記載）、プロジェクトのフォルダで <code>python cad/case/src/pack.py</code> を実行すると STL とこのページが作り直されます。<code>check_fit.py</code> は干渉と組立順のチェックです（Python 3、numpy・trimesh・manifold3d が必要）。</li>
+</ul>
+<p class="ref">出典：cosmic-ray-detector.kicad_pcb（2026-10-04 版）、KiCad 9.0.4 の GLB／SVG 書き出し。MICROFC-60035-SMT・TL1105・SSD1306 モジュール・Arduino Nano ESP32 の寸法は各データシート値。ケースは manifold3d による CSG で作成。</p>
+</section>
+</main>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script id="pack" type="application/octet-stream">__PACK__</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const GROUPS = {
+  lid:    { label: 'カバー',        ex: 66, sw: '#2a2f36' },
+  foam:   { label: 'フォーム',      ex: 50, sw: '#4b4f55' },
+  scint:  { label: 'シンチレータ',  ex: 38, sw: '#9fd8ff' },
+  pad:    { label: 'パッド',        ex: 26, sw: '#e9f6ff' },
+  sipm:   { label: 'SiPM 基板',     ex: 16, sw: '#2f6b47' },
+  main:   { label: 'メイン基板',    ex: 0,  sw: '#3d8a5e' },
+  nano:   { label: 'Nano ESP32',    ex: -14, sw: '#0e7c86' },
+  base:   { label: 'ベース',        ex: -36, sw: '#3a4048' },
+  basehw: { label: 'ねじ・足',      ex: -54, sw: '#b7bcc2' },
+};
+const TOGGLES = [
+  ['カバー', ['lid']], ['ベース', ['base', 'basehw']], ['シンチレータ類', ['scint', 'foam', 'pad']],
+  ['SiPM 基板', ['sipm']], ['メイン基板', ['main']], ['Nano ESP32', ['nano']],
+];
+
+const vw = document.getElementById('vw');
+const tip = document.getElementById('tip');
+const infoBox = document.getElementById('info');
+const hud = document.getElementById('hud');
+
+// ---------------------------------------------------------------- renderer / scene
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 0.95;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.localClippingEnabled = true;
+vw.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb0bec5, 0.35));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(90, 220, 140);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -150, right: 150, top: 150, bottom: -150, near: 10, far: 600 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.4;
+scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.ShadowMaterial({ opacity: 0.16 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
+scene.add(ground);
+
+const camera = new THREE.PerspectiveCamera(32, 1, 1, 3000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.09;
+controls.minDistance = 40; controls.maxDistance = 900;
+controls.screenSpacePanning = true;
+
+const root = new THREE.Group(); scene.add(root);
+const groupObj = {};
+for (const g in GROUPS) { groupObj[g] = new THREE.Group(); groupObj[g].name = g; root.add(groupObj[g]); }
+
+// ---------------------------------------------------------------- state
+const clipPlanes = [];
+const secPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
+const capOn = { value: 0 };
+const state = { explode: 0, explodeTarget: 0, lid: 'ghost', sec: 'off', secPos: 0.5, hidden: new Set(), ann: true };
+const allMats = [];
+let parts = [], meta = null, annEls = [], hovered = null, selected = null;
+const lidMats = [];
+
+// ---------------------------------------------------------------- data
+function b64bytes(s) {
+  const bin = atob(s.replace(/\s+/g, ''));
+  const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return u;
+}
+async function loadPack() {
+  const bytes = b64bytes(document.getElementById('pack').textContent);
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const buf = await new Response(stream).arrayBuffer();
+  const dv = new DataView(buf);
+  const jl = dv.getUint32(4, true);
+  const json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, jl)));
+  let base = 8 + jl; base += (4 - base % 4) % 4;
+  return { json, buf, base };
+}
+
+async function svgImage(body, color, W, H, b) {
+  const s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.x0} ${b.y0} ${b.w} ${b.h}" width="${W}" height="${H}">${body.replaceAll('CLR', color)}</svg>`;
+  const url = URL.createObjectURL(new Blob([s], { type: 'image/svg+xml' }));
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  URL.revokeObjectURL(url);
+  return img;
+}
+async function boardTexture(side, svg, b) {
+  const W = 2048, H = Math.round(W * b.h / b.w);
+  const L = side === 'F' ? { cu: svg.fcu, mask: svg.fmask, silk: svg.fsilk } : { cu: svg.bcu, mask: svg.bmask, silk: svg.bsilk };
+  const [cuG, cuL, mk, sk] = await Promise.all([
+    svgImage(L.cu, '#d8b45f', W, H, b), svgImage(L.cu, '#2c7149', W, H, b),
+    svgImage(L.mask, '#c9bd90', W, H, b), svgImage(L.silk, '#f5f5ef', W, H, b)]);
+  const mkc = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+  const cv = mkc(), g = cv.getContext('2d');
+  g.fillStyle = '#1d5536'; g.fillRect(0, 0, W, H);
+  g.drawImage(cuL, 0, 0);
+  const t = mkc(), tg = t.getContext('2d');
+  tg.drawImage(cuG, 0, 0); tg.globalCompositeOperation = 'destination-in'; tg.drawImage(mk, 0, 0);
+  const t2 = mkc(), t2g = t2.getContext('2d');
+  t2g.drawImage(mk, 0, 0); t2g.drawImage(t, 0, 0);
+  g.drawImage(t2, 0, 0);
+  g.drawImage(sk, 0, 0);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return tex;
+}
+
+function makeMaterial(m, tex) {
+  const opts = { color: tex ? 0xffffff : new THREE.Color(m.color), metalness: m.metal, roughness: m.rough,
+                 side: THREE.DoubleSide, clippingPlanes: clipPlanes, clipShadows: true };
+  if (tex) opts.map = tex;
+  if (m.opacity < 0.999) Object.assign(opts, { transparent: true, opacity: m.opacity, depthWrite: false });
+  const mat = new THREE.MeshStandardMaterial(opts);
+  if (m.cap) {
+    const capCol = new THREE.Color(m.cap);
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uCap = { value: capCol }; sh.uniforms.uCapOn = capOn;
+      sh.fragmentShader = 'uniform vec3 uCap;\nuniform float uCapOn;\n' + sh.fragmentShader.replace(
+        '#include <dithering_fragment>',
+        '#include <dithering_fragment>\n  if (uCapOn > 0.5 && !gl_FrontFacing) gl_FragColor = vec4(uCap, 1.0);');
+    };
+  }
+  mat.userData.base = { opacity: opts.opacity ?? 1, transparent: !!opts.transparent };
+  allMats.push(mat);
+  return mat;
+}
+
+function decodeChunk(ch, buf, base) {
+  const n = ch.n;
+  const q = new Uint16Array(buf, base + ch.o, n * 3);
+  const pos = new Float32Array(n * 3);
+  const s0 = (ch.bmax[0] - ch.bmin[0]) / 65535, s1 = (ch.bmax[1] - ch.bmin[1]) / 65535, s2 = (ch.bmax[2] - ch.bmin[2]) / 65535;
+  for (let i = 0, k = 0; i < n; i++, k += 3) {
+    pos[k] = ch.bmin[0] + q[k] * s0; pos[k + 1] = ch.bmin[1] + q[k + 1] * s1; pos[k + 2] = ch.bmin[2] + q[k + 2] * s2;
+  }
+  const idx = ch.it === 16 ? new Uint16Array(buf, base + ch.io, ch.c) : new Uint32Array(buf, base + ch.io, ch.c);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  if (ch.uo !== undefined) {
+    const uq = new Uint16Array(buf, base + ch.uo, n * 2);
+    const uv = new Float32Array(n * 2);
+    for (let i = 0; i < n * 2; i++) uv[i] = uq[i] / 65535;
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  }
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  return g;
+}
+
+// ---------------------------------------------------------------- build
+async function build() {
+  const { json, buf, base } = await loadPack();
+  meta = json;
+  const [texF, texB] = await Promise.all([boardTexture('F', json.svg, json.board), boardTexture('B', json.svg, json.board)]);
+  const mats = json.mats.map(m => makeMaterial(m, m.tex === 'F' ? texF : m.tex === 'B' ? texB : null));
+  json.mats.forEach((m, i) => { if (m.key === 'caseLid') lidMats.push(mats[i]); });
+  let tris = 0;
+  json.parts.forEach((p, pi) => {
+    const grp = new THREE.Group();
+    grp.userData = { part: pi };
+    const raw = [];
+    for (const ch of p.chunks) {
+      const g0 = decodeChunk(ch, buf, base);
+      raw.push(g0);
+      const crease = (p.group === 'base' || p.group === 'lid') ? 0.35 : 0.6;
+      const g = toCreasedNormals(g0, crease);
+      const mesh = new THREE.Mesh(g, mats[ch.m]);
+      mesh.castShadow = json.mats[ch.m].opacity >= 0.999;
+      mesh.receiveShadow = true;
+      mesh.userData.part = pi;
+      grp.add(mesh);
+      tris += ch.c / 3;
+      if (p.group === 'base' || p.group === 'lid') {
+        const eg = new THREE.EdgesGeometry(g0, 28);
+        const lm = new THREE.LineBasicMaterial({ color: 0x0d1114, transparent: true, opacity: p.group === 'lid' ? 0.28 : 0.35, clippingPlanes: clipPlanes });
+        allMats.push(lm);
+        const ls = new THREE.LineSegments(eg, lm);
+        ls.userData.edge = true; ls.raycast = () => {};
+        grp.add(ls);
+      }
+    }
+    groupObj[p.group].add(grp);
+    parts.push({ ...p, obj: grp, raw });
+  });
+  hud.textContent = `${parts.length} 部品・${Math.round(tris).toLocaleString()} 三角形`;
+  buildAnnotations();
+  buildToggles();
+  applyLid(); applyExplode(); fitGround();
+  setView('iso', false);
+  document.getElementById('loading').remove();
+}
+
+// ---------------------------------------------------------------- view helpers
+const VIEWS = {
+  iso:    { p: [122, 98, 146] },
+  top:    { p: [0, 232, 0.01] },
+  front:  { p: [0, 22, 215] },
+  right:  { p: [215, 22, 0] },
+  left:   { p: [-215, 22, 0] },
+  bottom: { p: [0, -232, 0.01] },
+};
+let camAnim = null;
+function setView(name, animate = true) {
+  const v = VIEWS[name];
+  const tgt = new THREE.Vector3(0, EX_TGT * state.explode, 0);
+  const fit = Math.max(1, 1.2 / camera.aspect);          // narrow (portrait) viewers need more distance
+  const to = new THREE.Vector3(...v.p).multiplyScalar(fit * (1 + EX_ZOOM * state.explode)).add(tgt);
+  if (!animate) { camera.position.copy(to); controls.target.copy(tgt); controls.update(); return; }
+  const o0 = camera.position.clone().sub(controls.target), o1 = to.clone().sub(tgt);
+  let d0 = o0.clone().normalize(), d1 = o1.clone().normalize();
+  if (d0.dot(d1) < -0.98) d0 = d0.add(new THREE.Vector3(0, 0.35, 0.2)).normalize();   // go round, not through
+  camAnim = { t: 0, r0: o0.length(), r1: o1.length(), q: new THREE.Quaternion().setFromUnitVectors(d0, d1), d0,
+              c0: controls.target.clone(), c1: tgt };
+}
+document.querySelectorAll('#views button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#views button').forEach(x => x.classList.toggle('on', x === b));
+  setView(b.dataset.v);
+});
+
+const EX_TGT = 15, EX_ZOOM = 0.62;
+let lastE = 0;
+function applyExplode() {
+  const e = state.explode;
+  for (const g in GROUPS) groupObj[g].position.y = GROUPS[g].ex * e;
+  const dE = e - lastE;
+  if (dE !== 0 && !camAnim) {   // keep the exploded stack in frame
+    const off = camera.position.clone().sub(controls.target).multiplyScalar((1 + EX_ZOOM * e) / (1 + EX_ZOOM * lastE));
+    controls.target.y += EX_TGT * dE;
+    camera.position.copy(controls.target).add(off);
+  }
+  lastE = e;
+  document.getElementById('explodeOut').textContent = Math.round(e * 100) + ' %';
+  fitGround();
+}
+function fitGround() {
+  let minY = Infinity;
+  const box = new THREE.Box3();
+  for (const g in groupObj) {
+    if (!groupObj[g].visible || groupObj[g].children.length === 0) continue;
+    box.setFromObject(groupObj[g]);
+    if (box.min.y < minY) minY = box.min.y;
+  }
+  ground.position.y = (isFinite(minY) ? minY : -30) - 0.5;
+}
+const explodeIn = document.getElementById('explode');
+explodeIn.oninput = () => { state.explode = state.explodeTarget = explodeIn.value / 100; applyExplode(); };
+document.getElementById('btnExplode').onclick = () => {
+  state.explodeTarget = state.explode > 0.5 ? 0 : 1;
+};
+
+function applyLid() {
+  const m = state.lid;
+  groupObj.lid.visible = m !== 'hide' && !state.hidden.has('lid');
+  for (const mat of lidMats) {
+    const ghost = m === 'ghost';
+    mat.transparent = ghost; mat.opacity = ghost ? 0.22 : 1; mat.depthWrite = !ghost;
+    mat.side = ghost ? THREE.FrontSide : THREE.DoubleSide;
+    mat.needsUpdate = true;
+  }
+  groupObj.lid.traverse(o => { if (o.isMesh) o.castShadow = m === 'solid'; });
+}
+document.querySelectorAll('#lidMode button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#lidMode button').forEach(x => x.classList.toggle('on', x === b));
+  state.lid = b.dataset.m; applyLid(); fitGround();
+});
+
+const secPos = document.getElementById('secPos');
+function applySection() {
+  const on = state.sec !== 'off';
+  clipPlanes.length = 0;
+  if (on) {
+    const t = state.secPos;
+    if (state.sec === 'x') { secPlane.normal.set(-1, 0, 0); secPlane.constant = -50 + 100 * t; }
+    else { secPlane.normal.set(0, 0, -1); secPlane.constant = -45 + 90 * t; }
+    clipPlanes.push(secPlane);
+  }
+  capOn.value = on ? 1 : 0;
+  secPos.disabled = !on;
+  for (const m of allMats) m.needsUpdate = true;
+}
+document.querySelectorAll('#secMode button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#secMode button').forEach(x => x.classList.toggle('on', x === b));
+  state.sec = b.dataset.s;
+  if (state.sec === 'z') { secPos.value = Math.round((69 - meta.origin[1] + 45) / 90 * 1000); }
+  if (state.sec === 'x') { secPos.value = Math.round((80 - meta.origin[0] + 50) / 100 * 1000); }
+  state.secPos = secPos.value / 1000;
+  if (state.sec !== 'off' && state.lid === 'ghost') {
+    state.lid = 'solid';
+    document.querySelectorAll('#lidMode button').forEach(x => x.classList.toggle('on', x.dataset.m === 'solid'));
+    applyLid();
+  }
+  applySection();
+  if (state.sec !== 'off') {
+    const v = state.sec === 'x' ? 'right' : 'front';
+    document.querySelectorAll('#views button').forEach(x => x.classList.toggle('on', x.dataset.v === v));
+    setView(v);
+  }
+});
+secPos.oninput = () => {
+  state.secPos = secPos.value / 1000;
+  if (state.sec === 'x') secPlane.constant = -50 + 100 * state.secPos;
+  if (state.sec === 'z') secPlane.constant = -45 + 90 * state.secPos;
+};
+
+function buildToggles() {
+  const box = document.getElementById('groups');
+  for (const [label, gs] of TOGGLES) {
+    const l = document.createElement('label');
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = true;
+    const sw = document.createElement('i'); sw.style.background = GROUPS[gs[0]].sw;
+    cb.onchange = () => {
+      for (const g of gs) { if (cb.checked) state.hidden.delete(g); else state.hidden.add(g); }
+      for (const g of gs) groupObj[g].visible = cb.checked && !(g === 'lid' && state.lid === 'hide');
+      fitGround();
+    };
+    l.append(cb, sw, document.createTextNode(label));
+    box.append(l);
+  }
+}
+
+// ---------------------------------------------------------------- annotations
+function buildAnnotations() {
+  for (const a of meta.ann) {
+    const el = document.createElement('div');
+    el.className = 'ann'; el.textContent = a.t;
+    if (a.lift) el.style.setProperty('--lift', a.lift + 'px');
+    vw.append(el);
+    annEls.push({ a, el, p: new THREE.Vector3(...a.p), n: new THREE.Vector3(...a.n) });
+  }
+}
+document.getElementById('annOn').onchange = (e) => { state.ann = e.target.checked; };
+const _v = new THREE.Vector3(), _d = new THREE.Vector3();
+function updateAnnotations(w, h) {
+  for (const it of annEls) {
+    const g = groupObj[it.a.g];
+    let show = state.ann && g.visible && state.sec === 'off';
+    if (show) {
+      _v.copy(it.p); _v.y += g.position.y;
+      _d.copy(camera.position).sub(_v).normalize();
+      show = _d.dot(it.n) > 0.18;
+      if (show) {
+        _v.project(camera);
+        show = _v.z < 1;
+        it.el.style.left = ((_v.x + 1) / 2 * w).toFixed(1) + 'px';
+        it.el.style.top = ((1 - _v.y) / 2 * h).toFixed(1) + 'px';
+      }
+    }
+    it.el.style.opacity = show ? 1 : 0;
+  }
+}
+
+// ---------------------------------------------------------------- picking
+const ray = new THREE.Raycaster();
+const ptr = new THREE.Vector2();
+let ptrDirty = false, ptrEvt = null, downAt = null;
+const hlBox = new THREE.Box3Helper(new THREE.Box3(), 0x0097a7);
+hlBox.visible = false; hlBox.material.depthTest = false; hlBox.renderOrder = 10; scene.add(hlBox);
+const selBox = new THREE.Box3Helper(new THREE.Box3(), 0xe53935);
+selBox.visible = false; selBox.material.depthTest = false; selBox.renderOrder = 11; scene.add(selBox);
+
+function pick(ev) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ptr.set((ev.clientX - r.left) / r.width * 2 - 1, -(ev.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const objs = [];
+  root.traverseVisible(o => { if (o.isMesh) objs.push(o); });
+  const hits = ray.intersectObjects(objs, false);
+  for (const h of hits) {
+    if (clipPlanes.length && clipPlanes[0].distanceToPoint(h.point) < 0) continue;
+    const m = h.object.material;
+    if (m.transparent && m.opacity < 0.3) continue;
+    return h.object.userData.part;
+  }
+  return null;
+}
+renderer.domElement.addEventListener('pointermove', (ev) => { ptrEvt = ev; ptrDirty = true; });
+renderer.domElement.addEventListener('pointerleave', () => { ptrEvt = null; ptrDirty = true; });
+renderer.domElement.addEventListener('pointerdown', (ev) => { downAt = [ev.clientX, ev.clientY]; });
+renderer.domElement.addEventListener('pointerup', (ev) => {
+  if (!downAt || Math.hypot(ev.clientX - downAt[0], ev.clientY - downAt[1]) > 4) return;
+  const pi = pick(ev);
+  selected = pi;
+  showInfo(pi);
+});
+function showInfo(pi) {
+  if (pi == null) { infoBox.innerHTML = '<span class="ref">部品をクリックすると、ここに説明が出ます。</span>'; selBox.visible = false; return; }
+  const p = parts[pi];
+  infoBox.innerHTML = '';
+  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = p.name;
+  const gp = document.createElement('span'); gp.className = 'gp'; gp.textContent = GROUPS[p.group].label;
+  const d = document.createElement('div'); d.textContent = p.info || '';
+  infoBox.append(nm, gp, d);
+}
+function updateHover() {
+  if (!ptrDirty) return;
+  ptrDirty = false;
+  hovered = ptrEvt ? pick(ptrEvt) : null;
+  if (hovered == null) { tip.style.display = 'none'; return; }
+  const r = vw.getBoundingClientRect();
+  tip.textContent = parts[hovered].name;
+  tip.style.display = 'block';
+  const x = ptrEvt.clientX - r.left + 14, y = ptrEvt.clientY - r.top + 12;
+  tip.style.left = Math.min(x, r.width - tip.offsetWidth - 6) + 'px';
+  tip.style.top = Math.min(y, r.height - 28) + 'px';
+}
+function updateBoxes() {
+  if (hovered != null) { hlBox.box.setFromObject(parts[hovered].obj); hlBox.visible = true; } else hlBox.visible = false;
+  if (selected != null && parts[selected].obj.parent.visible) { selBox.box.setFromObject(parts[selected].obj); selBox.visible = true; }
+  else selBox.visible = false;
+}
+
+// ---------------------------------------------------------------- STL export (print orientation)
+function exportSTL(id, flip, fname) {
+  const p = parts.find(q => q.id === id);
+  if (!p) return;
+  const tris = [];
+  for (const g of p.raw) {
+    const pos = g.attributes.position.array, idx = g.index.array;
+    for (let i = 0; i < idx.length; i++) {
+      const k = idx[i] * 3; const X = pos[k], Y = pos[k + 1], Z = pos[k + 2];
+      tris.push(flip ? [X, Z, -Y] : [X, -Z, Y]);
+    }
+  }
+  const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+  for (const v of tris) for (let a = 0; a < 3; a++) { mn[a] = Math.min(mn[a], v[a]); mx[a] = Math.max(mx[a], v[a]); }
+  const off = [-(mn[0] + mx[0]) / 2, -(mn[1] + mx[1]) / 2, -mn[2]];
+  const nt = tris.length / 3;
+  const out = new DataView(new ArrayBuffer(84 + nt * 50));
+  const hdr = 'cosmic-ray-detector v2.1 ' + id;
+  for (let i = 0; i < 80; i++) out.setUint8(i, i < hdr.length ? hdr.charCodeAt(i) : 32);
+  out.setUint32(80, nt, true);
+  let o = 84;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+  for (let t = 0; t < nt; t++) {
+    a.fromArray(tris[3 * t]).add({ x: off[0], y: off[1], z: off[2] });
+    b.fromArray(tris[3 * t + 1]).add({ x: off[0], y: off[1], z: off[2] });
+    c.fromArray(tris[3 * t + 2]).add({ x: off[0], y: off[1], z: off[2] });
+    n.subVectors(c, b).cross(new THREE.Vector3().subVectors(a, b)).normalize();
+    for (const v of [n, a, b, c]) { out.setFloat32(o, v.x, true); out.setFloat32(o + 4, v.y, true); out.setFloat32(o + 8, v.z, true); o += 12; }
+    out.setUint16(o, 0, true); o += 2;
+  }
+  const url = URL.createObjectURL(new Blob([out.buffer], { type: 'model/stl' }));
+  const el = document.createElement('a'); el.href = url; el.download = fname; el.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+document.getElementById('dlBase').onclick = () => exportSTL('CASE_BASE', false, 'cosmic-ray-detector-v2.1-case-base.stl');
+document.getElementById('dlLid').onclick = () => exportSTL('CASE_LID', true, 'cosmic-ray-detector-v2.1-case-lid.stl');
+
+// ---------------------------------------------------------------- loop
+function resize() {
+  const w = vw.clientWidth, h = vw.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(vw);
+resize();
+const clock = new THREE.Clock();
+function tick() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (Math.abs(state.explode - state.explodeTarget) > 1e-3) {
+    const d = state.explodeTarget - state.explode;
+    state.explode += Math.sign(d) * Math.min(Math.abs(d), dt * 1.1);
+    explodeIn.value = Math.round(state.explode * 100);
+    applyExplode();
+  }
+  if (camAnim) {
+    camAnim.t = Math.min(1, camAnim.t + dt * 1.8);
+    const e = camAnim.t < 0.5 ? 2 * camAnim.t * camAnim.t : 1 - Math.pow(-2 * camAnim.t + 2, 2) / 2;
+    const q = new THREE.Quaternion().slerp(camAnim.q, e);
+    controls.target.lerpVectors(camAnim.c0, camAnim.c1, e);
+    camera.position.copy(camAnim.d0).applyQuaternion(q).multiplyScalar(camAnim.r0 + (camAnim.r1 - camAnim.r0) * e).add(controls.target);
+    if (camAnim.t >= 1) camAnim = null;
+  }
+  controls.update();
+  updateHover();
+  updateBoxes();
+  renderer.render(scene, camera);
+  updateAnnotations(vw.clientWidth, vw.clientHeight);
+  requestAnimationFrame(tick);
+}
+controls.addEventListener('start', () => { camAnim = null; });
+build().then(() => requestAnimationFrame(tick)).catch(err => {
+  console.error(err);
+  const l = document.getElementById('loading');
+  if (l) l.innerHTML = '<div>3D データを読み込めませんでした：' + String(err.message || err) + '</div>';
+});
+</script>
+</body>
+</html>

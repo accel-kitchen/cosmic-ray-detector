@@ -1,0 +1,128 @@
+(footprint "Coax_SolderPads_1.13-1.8mm"
+	(version 20241229)
+	(generator "pcbnew")
+	(generator_version "9.0")
+	(layer "F.Cu")
+	(descr "Solder pads for a thin coax (1.13 mm micro coax to RG-178/RG-316). Pad 1 = centre conductor, pad 2 = shield. The cable comes in from +X; the two NPTH holes take a thread or a small cable tie around the jacket.")
+	(tags "coax solder pad pigtail")
+	(property "Reference" "REF**"
+		(at 2.4 -3.2 0)
+		(layer "F.SilkS")
+		(uuid "6b1c2f0e-3d41-4f7a-9a52-0c1f6a8e2b11")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.12)
+			)
+		)
+	)
+	(property "Value" "Coax_SolderPads_1.13-1.8mm"
+		(at 2.4 3.2 0)
+		(layer "F.Fab")
+		(uuid "a8d3e5f1-7c22-4b6e-8f19-3e4d5c6b7a22")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.12)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(unlocked yes)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "c1e2d3f4-5a6b-4c7d-8e9f-0a1b2c3d4e33")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(unlocked yes)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "d2f3e4a5-6b7c-4d8e-9fa0-1b2c3d4e5f44")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr smd exclude_from_bom)
+	(fp_text user "SIG"
+		(at -0.2 -1.3 0)
+		(layer "F.SilkS")
+		(uuid "e3a4b5c6-7d8e-4f90-a1b2-2c3d4e5f6a55")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.12)
+			)
+		)
+	)
+	(fp_line
+		(start 1.1 -2.4)
+		(end 6.2 -2.4)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "f4b5c6d7-8e9f-4a01-b2c3-3d4e5f6a7b66")
+	)
+	(fp_line
+		(start 1.1 2.4)
+		(end 6.2 2.4)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "05c6d7e8-9fa0-4b12-c3d4-4e5f6a7b8c77")
+	)
+	(fp_rect
+		(start -1.1 -2.9)
+		(end 6.3 2.9)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "16d7e8f9-a0b1-4c23-d4e5-5f6a7b8c9d88")
+	)
+	(pad "1" smd roundrect
+		(at 0 0)
+		(size 1.6 1)
+		(layers "F.Cu" "F.Mask")
+		(roundrect_rratio 0.25)
+		(uuid "27e8f9a0-b1c2-4d34-e5f6-6a7b8c9d0e99")
+	)
+	(pad "2" smd roundrect
+		(at 2.6 0)
+		(size 2.4 3)
+		(layers "F.Cu" "F.Mask")
+		(roundrect_rratio 0.15)
+		(uuid "38f9a0b1-c2d3-4e45-f6a7-7b8c9d0e1faa")
+	)
+	(pad "" np_thru_hole circle
+		(at 5.2 -1.9)
+		(size 1 1)
+		(drill 1)
+		(layers "*.Cu" "*.Mask")
+		(uuid "49a0b1c2-d3e4-4f56-a7b8-8c9d0e1f2abb")
+	)
+	(pad "" np_thru_hole circle
+		(at 5.2 1.9)
+		(size 1 1)
+		(drill 1)
+		(layers "*.Cu" "*.Mask")
+		(uuid "5ab1c2d3-e4f5-4a67-b8c9-9d0e1f2a3bcc")
+	)
+	(embedded_fonts no)
+)
