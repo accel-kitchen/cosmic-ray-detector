@@ -9644,6 +9644,14 @@
 	(at 81.28 36.83)
 	(uuid "60532d94-8d5e-45b5-b945-455d975b7ee5")
 )
+	(no_connect
+	(at 252.73 125.73)
+	(uuid "e73df360-81f1-4f5f-82a2-16a4ea22e603")
+)
+	(no_connect
+	(at 149.86 80.01)
+	(uuid "8c36dd5a-89e6-4b0f-ad72-9868ac718467")
+)
 	(wire
 		(pts
 			(xy 128.27 35.56) (xy 128.27 31.75)
@@ -10606,16 +10614,6 @@
 	)
 	(wire
 		(pts
-			(xy 31.75 80.01) (xy 31.75 82.55)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "79043aca-1d28-4b25-ad2f-b573b15d1f2b")
-	)
-	(wire
-		(pts
 			(xy 224.79 152.4) (xy 224.79 149.86)
 		)
 		(stroke
@@ -10766,16 +10764,6 @@
 	)
 	(wire
 		(pts
-			(xy 241.3 125.73) (xy 252.73 125.73)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "8aa79c4c-89b2-4234-ad5e-2bca956a9730")
-	)
-	(wire
-		(pts
 			(xy 142.24 35.56) (xy 142.24 41.91)
 		)
 		(stroke
@@ -10833,16 +10821,6 @@
 			(type default)
 		)
 		(uuid "9160978d-bdd3-4362-94e8-1b38e164161e")
-	)
-	(wire
-		(pts
-			(xy 161.29 74.93) (xy 163.83 74.93)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "94a4da7b-74de-4729-a41f-adb595397d5f")
 	)
 	(wire
 		(pts
@@ -10973,16 +10951,6 @@
 			(type default)
 		)
 		(uuid "a3f33349-3d5e-4adc-8fe3-2127055012c5")
-	)
-	(wire
-		(pts
-			(xy 168.91 74.93) (xy 171.45 74.93)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "a462476a-f3f9-4ae2-8eed-ea183827308d")
 	)
 	(wire
 		(pts
@@ -11276,16 +11244,6 @@
 	)
 	(wire
 		(pts
-			(xy 26.67 74.93) (xy 24.13 74.93)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "4b6a581e-b972-492d-a651-a56f0fdfd5f5")
-	)
-	(wire
-		(pts
 			(xy 358.14 27.94) (xy 353.06 27.94)
 		)
 		(stroke
@@ -11433,16 +11391,6 @@
 			(type default)
 		)
 		(uuid "e5ebcc55-5022-4dec-a93f-68fd44610bc5")
-	)
-	(wire
-		(pts
-			(xy 149.86 80.01) (xy 152.4 80.01)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "e71dfe81-89f0-401b-887e-94f7157bb0bd")
 	)
 	(wire
 		(pts
@@ -11826,26 +11774,6 @@
 )
 	(wire
 	(pts
-		(xy 260.35 227.33) (xy 260.35 224.79)
-	)
-	(stroke
-		(width 0)
-		(type default)
-	)
-	(uuid "34e799f3-918e-4be0-a1fc-67388006bdc4")
-)
-	(wire
-	(pts
-		(xy 260.35 234.95) (xy 260.35 237.49)
-	)
-	(stroke
-		(width 0)
-		(type default)
-	)
-	(uuid "ea12ff19-63dc-42fb-8a1a-383303dceb60")
-)
-	(wire
-	(pts
 		(xy 259.08 111.76) (xy 265.43 111.76)
 	)
 	(stroke
@@ -12176,16 +12104,6 @@
 )
 	(wire
 	(pts
-		(xy 160.02 31.75) (xy 162.56 31.75)
-	)
-	(stroke
-		(width 0)
-		(type default)
-	)
-	(uuid "f4171d0a-b625-433e-ab8a-f052f35bd2b5")
-)
-	(wire
-	(pts
 		(xy 165.1 144.78) (xy 165.1 146.05)
 	)
 	(stroke
@@ -12294,6 +12212,26 @@
 	)
 	(uuid "84c90209-c520-499e-b19a-f0ea521cd464")
 )
+	(wire
+	(pts
+		(xy 160.02 31.75) (xy 162.56 31.75)
+	)
+	(stroke
+		(width 0)
+		(type default)
+	)
+	(uuid "5a66d1a2-9bb2-4aa8-8f86-b4cd74952e07")
+)
+	(wire
+	(pts
+		(xy 162.56 31.75) (xy 162.56 26.67)
+	)
+	(stroke
+		(width 0)
+		(type default)
+	)
+	(uuid "c7b2e37b-082d-4b3e-a9cd-fb03361f6e14")
+)
 	(label "ANA_BUF"
 		(at 227.33 82.55 0)
 		(effects
@@ -12302,15 +12240,6 @@
 			)
 		)
 		(uuid "098e4b75-d1b8-42b6-b1e9-8b2f0b56a940")
-	)
-	(label "HV_FB"
-		(at 171.45 74.93 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-		)
-		(uuid "0bd21a6d-bed7-4e53-a5f4-9877165b4e04")
 	)
 	(label "AMP_IN"
 		(at 68.58 130.81 0)
@@ -12338,15 +12267,6 @@
 			)
 		)
 		(uuid "28cd0573-ea07-4144-a885-7d4f9cda2e2c")
-	)
-	(label "DAC_HV"
-		(at 152.4 80.01 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-		)
-		(uuid "3be891fb-eb94-42f1-b414-5f8b1bdb885e")
 	)
 	(label "ANA_EXT"
 		(at 355.6 25.4 0)
@@ -12447,15 +12367,6 @@
 		)
 		(uuid "9b0c8133-22a4-4795-9667-ef366439bf6f")
 	)
-	(label "SIPM_FAST"
-		(at 24.13 74.93 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-		)
-		(uuid "13b61452-938c-4955-8206-8afb60380b8c")
-	)
 	(label "ANA_BUF"
 		(at 247.65 80.01 0)
 		(effects
@@ -12500,15 +12411,6 @@
 			)
 		)
 		(uuid "c10c7e95-d0a1-4425-8702-a24920e89ae6")
-	)
-	(label "DAC_HV"
-		(at 163.83 74.93 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-		)
-		(uuid "c5b0363c-464e-4094-91c4-9a1a9cc056c2")
 	)
 	(label "DIGX3"
 		(at 214.63 162.56 0)
@@ -12681,15 +12583,6 @@
 	)
 	(uuid "a6e18f8b-7c40-4631-a446-4fb1ad06c9eb")
 )
-	(label "HV_EN"
-	(at 260.35 224.79 90)
-	(effects
-		(font
-			(size 1.27 1.27)
-		)
-	)
-	(uuid "3dd3dc86-bc0a-45dc-8e0d-9c65dbe68077")
-)
 	(label "HV_MON"
 	(at 250.19 130.81 180)
 	(effects
@@ -12716,15 +12609,6 @@
 		)
 	)
 	(uuid "71b7077f-5f3f-42fa-918b-82f366bfeb00")
-)
-	(label "HV_EN"
-	(at 162.56 31.75 0)
-	(effects
-		(font
-			(size 1.27 1.27)
-		)
-	)
-	(uuid "cd5139bb-6fed-42d3-8d9e-026439746419")
 )
 	(label "HV_MON"
 	(at 168.91 146.05 0)
@@ -12824,15 +12708,6 @@
 		)
 	)
 	(uuid "1bfdb314-fe06-414f-ad37-ee48a6ceb2eb")
-)
-	(label "HV_EN"
-	(at 241.3 125.73 180)
-	(effects
-		(font
-			(size 1.27 1.27)
-		)
-	)
-	(uuid "4a8d83fd-edb7-444c-8d09-0167885db1ba")
 )
 	(label "SD_CD"
 	(at 250.19 151.13 180)
@@ -14970,7 +14845,7 @@
 				)
 			)
 		)
-		(property "Value" "49.9"
+		(property "Value" "1k"
 			(at 20.32 21.59 90)
 			(effects
 				(font
@@ -15005,7 +14880,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "RC0805FR-0749R9L"
+		(property "MPN" "RC0805FR-071KL"
 		(at 20.32 21.59 0)
 		(effects
 			(font
@@ -15055,7 +14930,7 @@
 				)
 			)
 		)
-		(property "Value" "49.9"
+		(property "Value" "1k"
 			(at 33.02 21.59 90)
 			(effects
 				(font
@@ -15090,7 +14965,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "RC0805FR-0749R9L"
+		(property "MPN" "RC0805FR-071KL"
 		(at 33.02 21.59 0)
 		(effects
 			(font
@@ -17453,90 +17328,6 @@
 			(project ""
 				(path "/19bb7c32-09a5-4761-b857-640eed6e1330"
 					(reference "C19")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Device:R")
-		(at 165.1 74.93 90)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "1aeae801-17c3-435b-8d55-34a5a3299025")
-		(property "Reference" "R37"
-			(at 165.1 71.12 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "330k"
-			(at 165.1 78.74 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
-			(at 165.1 74.93 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" "~"
-			(at 165.1 74.93 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" ""
-			(at 165.1 74.93 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "MPN" "RC0805FR-07330KL"
-			(at 165.1 74.93 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Manufacturer" "YAGEO"
-		(at 165.1 74.93 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(hide yes)
-		)
-	)
-	(pin "1"
-			(uuid "c1ea4852-1297-4a67-86bd-483b2fb4ae3a")
-		)
-		(pin "2"
-			(uuid "667c12a8-d09d-4d68-95d3-64cdcd4ea137")
-		)
-		(instances
-			(project "cosmic-ray-detector"
-				(path "/19bb7c32-09a5-4761-b857-640eed6e1330"
-					(reference "R37")
 					(unit 1)
 				)
 			)
@@ -23195,7 +22986,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "10k"
+		(property "Value" "47k"
 			(at 127 137.16 90)
 			(effects
 				(font
@@ -23231,7 +23022,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "RC0805FR-0710KL"
+		(property "MPN" "RC0805FR-0747KL"
 		(at 124.46 137.16 0)
 		(effects
 			(font
@@ -27283,90 +27074,6 @@
 		)
 	)
 	(symbol
-		(lib_id "Connector:Conn_Coaxial")
-		(at 31.75 74.93 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board yes)
-		(dnp no)
-		(uuid "9046eaec-39c3-4079-bbd2-860efc1fc5c9")
-		(property "Reference" "J10"
-			(at 31.75 71.12 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "Coax pads (FAST)"
-			(at 31.75 78.74 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "cosmic-ray-detector:Coax_SolderPads_1.13-1.8mm"
-			(at 31.75 74.93 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" "~"
-			(at 31.75 74.93 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" "J9（U.FL）と同じファスト出力。U.FL を使わないときに同軸ケーブルを直接ハンダ付けする（パッドのみ、部品なし）"
-			(at 31.75 74.93 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "MPN" ""
-			(at 31.75 74.93 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Manufacturer" ""
-		(at 31.75 74.93 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(hide yes)
-		)
-	)
-	(pin "1"
-			(uuid "756aa7c7-0b32-4029-b907-e81d80799ce3")
-		)
-		(pin "2"
-			(uuid "c9dbcc6c-8cf0-4a04-838c-0487e6288833")
-		)
-		(instances
-			(project "cosmic-ray-detector"
-				(path "/19bb7c32-09a5-4761-b857-640eed6e1330"
-					(reference "J10")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
 		(lib_id "power:GND")
 		(at 29.21 116.84 270)
 		(unit 1)
@@ -28726,62 +28433,6 @@
 	(symbol
 	(lib_name "power:GND")
 	(lib_id "power:GND")
-	(at 31.75 82.55 0)
-	(unit 1)
-	(exclude_from_sim no)
-	(in_bom yes)
-	(on_board yes)
-	(dnp no)
-	(uuid "74ebb109-357d-4df4-b7ac-e002098b4fb0")
-	(property "Reference" "#PWR0162"
-		(at 31.75 78.74 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-		)
-	)
-	(property "Value" "GND"
-		(at 31.75 86.36 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-		)
-	)
-	(property "Footprint" ""
-		(at 31.75 82.55 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(hide yes)
-		)
-	)
-	(property "Datasheet" "~"
-		(at 31.75 82.55 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(hide yes)
-		)
-	)
-	(pin "1"
-	(uuid "e890a6bb-6a94-4a06-b7ee-f36ec3d2db55")
-)
-	(instances
-		(project "cosmic-ray-detector"
-			(path "/19bb7c32-09a5-4761-b857-640eed6e1330"
-				(reference "#PWR0162")
-				(unit 1)
-			)
-		)
-	)
-)
-	(symbol
-	(lib_name "power:GND")
-	(lib_id "power:GND")
 	(at 102.87 175.26 0)
 	(unit 1)
 	(exclude_from_sim no)
@@ -29506,7 +29157,7 @@
 			)
 		)
 	)
-	(property "Value" "10k"
+	(property "Value" "47k"
 		(at 113.03 124.46 0)
 		(effects
 			(font
@@ -29532,7 +29183,7 @@
 			(hide yes)
 		)
 	)
-	(property "MPN" "RC0805FR-0710KL"
+	(property "MPN" "RC0805FR-0747KL"
 	(id 0)
 	(at 113.03 120.65 0)
 	(effects
@@ -29664,7 +29315,7 @@
 			)
 		)
 	)
-	(property "Value" "2.2u"
+	(property "Value" "10u"
 		(at 177.8 114.3 0)
 		(effects
 			(font
@@ -29690,7 +29341,7 @@
 			(hide yes)
 		)
 	)
-	(property "MPN" "C0805C225K4RACTU"
+	(property "MPN" "CL21A106KAYNNNE"
 	(id 0)
 	(at 177.8 110.49 0)
 	(effects
@@ -29911,85 +29562,6 @@
 		(project "cosmic-ray-detector"
 			(path "/19bb7c32-09a5-4761-b857-640eed6e1330"
 				(reference "#PWR0202")
-				(unit 1)
-			)
-		)
-	)
-)
-	(symbol
-	(lib_name "Device:R")
-	(lib_id "Device:R")
-	(at 260.35 231.14 0)
-	(unit 1)
-	(exclude_from_sim no)
-	(in_bom yes)
-	(on_board yes)
-	(dnp no)
-	(uuid "d5324ccc-8440-44b0-8edc-279864e7d5b2")
-	(property "Reference" "R52"
-		(at 260.35 227.33 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-		)
-	)
-	(property "Value" "100k"
-		(at 260.35 234.95 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-		)
-	)
-	(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
-		(at 260.35 231.14 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(hide yes)
-		)
-	)
-	(property "Datasheet" "~"
-		(at 260.35 231.14 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(hide yes)
-		)
-	)
-	(property "MPN" "RC0805FR-07100KL"
-	(id 0)
-	(at 260.35 231.14 0)
-	(effects
-		(font
-			(size 1.27 1.27)
-		)
-		(hide yes)
-	)
-)
-	(property "Manufacturer" "YAGEO"
-	(id 1)
-	(at 260.35 231.14 0)
-	(effects
-		(font
-			(size 1.27 1.27)
-		)
-		(hide yes)
-	)
-)
-	(pin "1"
-	(uuid "2cfcd3ce-204a-428e-ac2a-0fe59f5dabed")
-)
-	(pin "2"
-	(uuid "7aedefd4-4753-4ef8-b2b7-87689bf50998")
-)
-	(instances
-		(project "cosmic-ray-detector"
-			(path "/19bb7c32-09a5-4761-b857-640eed6e1330"
-				(reference "R52")
 				(unit 1)
 			)
 		)
@@ -31472,7 +31044,7 @@
 		(path "/19bb7c32-09a5-4761-b857-640eed6e1330/57916647-ab83-499e-b89a-ba6c0b237e07"
 			(reference "R47")
 			(unit 1)
-			(value "10k")
+			(value "47k")
 			(footprint "Resistor_SMD:R_0805_2012Metric")
 		)
 		(path "/19bb7c32-09a5-4761-b857-640eed6e1330/dbf67195-4b0c-4c2e-857f-4aa7c1e0069d"
@@ -31484,7 +31056,7 @@
 		(path "/19bb7c32-09a5-4761-b857-640eed6e1330/c9d3de43-ea87-4e58-84c4-7a276736743f"
 			(reference "C14")
 			(unit 1)
-			(value "2.2u")
+			(value "10u")
 			(footprint "Capacitor_SMD:C_0805_2012Metric")
 		)
 		(path "/19bb7c32-09a5-4761-b857-640eed6e1330/d7fc03f0-0f6f-492c-829a-1875e56d36e1"
@@ -31508,19 +31080,13 @@
 		(path "/19bb7c32-09a5-4761-b857-640eed6e1330/94c47b0e-5ce6-47ab-9b81-2de3db05f7ae"
 			(reference "R7")
 			(unit 1)
-			(value "10k")
+			(value "47k")
 			(footprint "Resistor_SMD:R_0805_2012Metric")
 		)
 		(path "/19bb7c32-09a5-4761-b857-640eed6e1330/58d196b5-4f9e-431d-b5e4-c4dba54b0299"
 			(reference "R4")
 			(unit 1)
 			(value "100")
-			(footprint "Resistor_SMD:R_0805_2012Metric")
-		)
-		(path "/19bb7c32-09a5-4761-b857-640eed6e1330/d5324ccc-8440-44b0-8edc-279864e7d5b2"
-			(reference "R52")
-			(unit 1)
-			(value "100k")
 			(footprint "Resistor_SMD:R_0805_2012Metric")
 		)
 		(path "/19bb7c32-09a5-4761-b857-640eed6e1330/a845d6ff-acc6-4a27-a6e0-dc25be650ba8"
@@ -31636,6 +31202,18 @@
 			(unit 1)
 			(value "CPT-1117-83-SMT-TR")
 			(footprint "SamacSys_Parts:XDCR_CPT-1117-83-SMT-TR")
+		)
+		(path "/19bb7c32-09a5-4761-b857-640eed6e1330/00000000-0000-0000-0000-00005de3d488"
+			(reference "R11")
+			(unit 1)
+			(value "1k")
+			(footprint "Resistor_SMD:R_0805_2012Metric")
+		)
+		(path "/19bb7c32-09a5-4761-b857-640eed6e1330/00000000-0000-0000-0000-00005de3b25d"
+			(reference "R13")
+			(unit 1)
+			(value "1k")
+			(footprint "Resistor_SMD:R_0805_2012Metric")
 		)
 )
 	(sheet_instances
