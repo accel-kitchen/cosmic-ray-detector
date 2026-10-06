@@ -412,7 +412,7 @@ v2.1 基板では、しきい値電圧が DAC（MCP4728）から出るように�
 
 <h3>安全のために</h3>
 <ul>
-  <li>基板上で SiPM 用の約 28〜30 V を作っています。電流はごく小さいものの、通電中はセンサ子基板と J2 のまわりに触れず、<b>センサ子基板の抜き差しは USB を抜いてから</b>行ってください。</li>
+  <li>基板上で SiPM 用の約 29 V を作っています。電流はごく小さいものの、通電中はセンサ子基板と J2 のまわりに触れず、<b>センサ子基板の抜き差しは USB を抜いてから</b>行ってください。</li>
   <li>SiPM はわずかな光でも反応します。バイアスをかけたまま明るい光に当てると大きな電流が流れ、測定にもなりません。<b>シンチレータとセンサを遮光してから</b>電源を入れてください。</li>
   <li>静電気に弱い部品（SiPM、オペアンプ、マイコン）があります。触る前に金属に触れて放電してください。</li>
   <li>この装置は自然の宇宙線を数えるためのものです。放射線量の測定器（線量計）としての校正はしていません。</li>
@@ -491,13 +491,13 @@ v2.1 基板では、しきい値電圧が DAC（MCP4728）から出るように�
 <div class="scroll"><table>
 <tr><th>記号</th><th>名前</th><th>中身</th></tr>
 <tr><td><code>U3</code> USB-C</td><td>電源・通信</td><td>Nano ESP32 の USB-C。5 V 給電と USB シリアル（9600 bps）を兼ねます。VIN ピンは使っていないので、<b>電源は USB から</b>入れてください。</td></tr>
-<tr><td><code>J2</code> ⇄ <code>J1</code></td><td>センサ接続（6 ピン）</td><td>1–2：SiPM バイアス（HV、約 28〜30 V）／ 3–4：GND ／ 5–6：SiPM 信号（R12 49.9 Ω の電圧）</td></tr>
+<tr><td><code>J2</code> ⇄ <code>J1</code></td><td>センサ接続（6 ピン）</td><td>1–2：SiPM バイアス（HV、約 29 V）／ 3–4：GND ／ 5–6：SiPM 信号（R12 49.9 Ω の電圧）</td></tr>
 <tr><td><code>J3</code></td><td>OUT（同時計測の出力）</td><td>COIN_OUT（3.3 V のデジタルパルス、1 kΩ 経由）と ANA_EXT（自分のピークホールド電圧を U7 でバッファ、1 kΩ 経由）</td></tr>
 <tr><td><code>J5</code>・<code>J6</code>・<code>J7</code></td><td>IN1・IN2・IN3（外部検出器）</td><td>デジタル入力（シュミットトリガ経由で D6・D5・D4）とアナログ入力（保護つきで A1・A2・A3）</td></tr>
 <tr><td><code>J8</code></td><td>microSD</td><td>SPI 接続。FAT32 のカードを入れると <code>/LOG0001.TXT</code> から順にログを書きます。</td></tr>
 <tr><td><code>OLED1</code></td><td>OLED ヘッダ（4 ピン）</td><td>1：SDA ／ 2：SCL ／ 3：3.3 V ／ 4：GND。SSD1306（128 × 64、I²C 0x3C）を差します。</td></tr>
 <tr><td><code>J11</code></td><td>振動モーター</td><td>JST XH 2 ピン（1 = ＋、2 = −）。1027 型などのコイン形モーター用。</td></tr>
-<tr><td><code>J9</code> ／ <code>J10</code></td><td>ファスト出力（子基板）</td><td>SiPM のファスト出力をそのまま U.FL（J9）か同軸ケーブルの直付けパッド（J10）に出します。オシロスコープで速い波形を見るとき用。</td></tr>
+<tr><td><code>J9</code></td><td>ファスト出力（子基板）</td><td>SiPM のファスト出力を U.FL（J9）に出します。オシロスコープで速い波形を見るとき用。50 Ω で受けるなら、J9 のすぐ手前の R45（49.9 Ω、未実装）を付けて終端します。</td></tr>
 <tr><td><code>TP1</code>〜<code>TP4</code>、<code>GND1</code></td><td>テストポイント</td><td>TP1：AMP_IN（アンプ入力）／ TP2：Amplifier（アンプ出力）／ TP3：ANA_OUT（ピークホールド）／ TP4：R10 の電圧（裏）／ GND1：グラウンド</td></tr>
 </table></div>
 </section>
@@ -595,27 +595,26 @@ v2.1 基板では、しきい値電圧が DAC（MCP4728）から出るように�
   <g class="blk"><rect x="430" y="220" width="180" height="60" rx="8"/><text x="520" y="246">L2＋C18 フィルタ</text><text class="sub" x="520" y="264">HV のリップル除去</text></g>
   <g class="blk"><rect x="660" y="220" width="130" height="60" rx="8"/><text x="725" y="246">J2 → 子基板</text><text class="sub" x="725" y="264">R13・C11・R11・C8〜C10</text></g>
   <g class="blk"><rect x="820" y="220" width="70" height="60" rx="8"/><text x="855" y="246">SiPM</text><text class="sub" x="855" y="264">カソード</text></g>
-  <text class="dimtxt" x="706" y="200">DAC ch B → R37 → FB（HV の微調整）</text>
+  <text class="dimtxt" x="706" y="200">R1・R2 で 29.0 V に固定</text>
   <text class="dimtxt" x="125" y="140">5 V</text>
-  <text class="dimtxt" x="395" y="240">約 28〜30 V</text>
+  <text class="dimtxt" x="395" y="240">約 29 V</text>
 </svg>
 <p class="small muted">ほかに、5 V から直接：U7（ANA_EXT バッファ）と、R49 18 Ω 経由で振動モーター（J11）。</p>
 
 <h3>SiPM のバイアス電圧（HV）</h3>
 <p>SiPM は、降伏電圧 V<sub>br</sub>（60035 で 24.2〜24.7 V）より少し高い電圧をかけて使います。超えたぶんを<b>過電圧</b>と呼び、これが大きいほど 1 個の光子で出るパルスが大きく、光を捉える確率（PDE）も上がりますが、暗いときのノイズ（ダークカウント）も増えます。</p>
-<p>U1（LT3461A）は、FB ピンが 1.255 V になるように出力を調整します。R2（221 kΩ）と R1（10 kΩ）で分圧しているので、それだけなら約 29.0 V です。v2.1 では DAC ch B から R37（330 kΩ）を通して FB に電流を足し引きでき、HV を約 27.6〜29.8 V の範囲で変えられます。</p>
-<div class="formula">HV = 1.255 + R2 × ( 1.255 / R1 + (1.255 − V_DAC) / R37 )
-   = 1.255 + 221k × ( 1.255 / 10k + (1.255 − V_DAC) / 330k )
-   → V_DAC = 0 V で約 29.8 V、1.255 V で約 29.0 V、3.3 V で約 27.6 V（−0.67 V/V）</div>
+<p>U1（LT3461A）は、FB ピンが 1.255 V になるように出力を調整します。R2（221 kΩ）と R1（10 kΩ）で分圧しているので、HV は約 29.0 V に決まります。v2 と同じ値で、USB をつなげばファームとは関係なくすぐに出ます。ファームから HV を変えることはできません（DAC で微調整する回路は v2.1 の途中でやめ、固定に戻しました）。</p>
+<div class="formula">HV = 1.255 × ( 1 + R2 / R1 )
+   = 1.255 × ( 1 + 221k / 10k ) ≈ 29.0 V
+   → 過電圧は V_br（24.2〜24.7 V）に対して 4.3〜4.8 V。推奨（V_br + 1〜5 V）の範囲内</div>
 <div class="panel">
   <div class="ctls">
-    <div class="ctl"><label for="hvD">DAC ch B の電圧 <output id="hvDo"></output></label><input type="range" id="hvD" min="0" max="3.3" step="0.01" value="1.26"></div>
     <div class="ctl"><label for="hvT">センサの温度 <output id="hvTo"></output></label><input type="range" id="hvT" min="-5" max="40" step="0.5" value="21"></div>
     <div class="ctl"><label for="hvB"><span>V<sub>br</sub>（21 °C、個体差）</span> <output id="hvBo"></output></label><input type="range" id="hvB" min="24.2" max="24.7" step="0.05" value="24.45"></div>
   </div>
   <div class="readout" id="hvRead"></div>
   <canvas class="plot" id="hvCv" height="150" aria-label="バイアス電圧と降伏電圧の関係"></canvas>
-  <p class="note-sim">抵抗の誤差や LT3461A の FB 電圧のばらつき（±1 % 程度）で、実際の HV は数百 mV ずれます。V<sub>br</sub> は温度が 1 °C 上がると約 21.5 mV 上がる（onsemi C シリーズの代表値）ので、HV が一定でも夏と冬で過電圧が変わり、波高や計数率がずれます。温度を一緒に記録しているのはそのためです。推奨範囲（V<sub>br</sub> + 1〜5 V）はデータシートの値です。いまのファームは DAC に書き込まないので、16 章も見てください。</p>
+  <p class="note-sim">抵抗の誤差や LT3461A の FB 電圧のばらつき（±1 % 程度）で、実際の HV は数百 mV ずれます。V<sub>br</sub> は温度が 1 °C 上がると約 21.5 mV 上がる（onsemi C シリーズの代表値）ので、HV が一定でも夏と冬で過電圧が変わり、波高や計数率がずれます。HV は固定なので、この変化はファームでは補正しません。温度を一緒に記録しているのはそのためです。推奨範囲（V<sub>br</sub> + 1〜5 V）はデータシートの値です。</p>
 </div>
 </section>
 
@@ -1059,13 +1058,13 @@ coinc = df[df.dig1 == 1]                          # IN1 と同時だったイベ
 <!-- ============================================================ 16 -->
 <section class="sec" id="v21">
 <h2><span class="no">16</span>v2.1 基板とファームの対応状況</h2>
-<p>v2.1 では、レビューで見つかった問題を直すために回路を変えました（しきい値やバイアスを DAC で決める、ブザーのピンを移す、外部入力を保護する、など）。<b>ファームはまだ v2 基板用のまま</b>なので、回路図（ネットリスト）とファームのピン定義を突き合わせた結果を下にまとめます。</p>
+<p>v2.1 では、レビューで見つかった問題を直すために回路を変えました（しきい値とアンプのオフセットを DAC で決める、ブザーのピンを移す、外部入力を保護する、など）。<b>ファームはまだ v2 基板用のまま</b>なので、回路図（ネットリスト）とファームのピン定義を突き合わせた結果を下にまとめます。</p>
 <div class="scroll"><table>
 <tr><th>機能</th><th>v2.1 基板</th><th>ファーム v2</th><th>状態</th><th>いま起きること</th></tr>
 <tr><td>コンパレータのしきい値 VTH</td><td>DAC（MCP4728）ch A → R25/C12</td><td>D2 に PWM（<code>analogWrite</code>）</td><td><span class="tag bad">未対応</span></td><td>ファームが DAC に書かないので、VTH は DAC が電源投入時に出す値のまま（未設定の新品なら 0 V）。DIGITAL / DUAL と AUTO_PWM は正しく動きません。</td></tr>
 <tr><td>ブザー</td><td>D2（GPIO5）</td><td>D1（GPIO43）に <code>tone()</code></td><td><span class="tag bad">未対応</span></td><td>イベントで鳴りません。代わりに、しきい値用の 40 kHz PWM が D2 からブザーにかかり続けます（耳には聞こえません）。</td></tr>
 <tr><td>外部アナログ入力 3</td><td>A3（GPIO4）</td><td>A6（GPIO13）を読む</td><td><span class="tag bad">未対応</span></td><td>Ana3 列は何もつながっていないピンの値になります。</td></tr>
-<tr><td>SiPM バイアスの調整</td><td>DAC ch B → R37 → FB</td><td>なし</td><td><span class="tag warn">機能なし</span></td><td>ch B が 0 V なら HV は約 29.8 V（過電圧 約 5.3 V）で、推奨範囲の上限付近です（<a href="#power">5 章</a>）。</td></tr>
+<tr><td>SiPM バイアス</td><td>R1・R2 で 29.0 V に固定（電源投入で出る）</td><td>（回路だけ）</td><td><span class="tag ok">そのまま</span></td><td>v2 と同じ 29.0 V（過電圧 4.3〜4.8 V）が出ます（<a href="#power">5 章</a>）。</td></tr>
 <tr><td>アンプ入力のオフセット</td><td>DAC ch C → R38（100 kΩ）</td><td>なし</td><td><span class="tag gray">影響小</span></td><td>0 V ならオフセットなしで動きます。</td></tr>
 <tr><td>振動モーター</td><td>A7 → Q2 → J11（基板に実装）</td><td>A7（GPIO14）</td><td><span class="tag ok">そのまま</span></td><td>動きます。ファームのコメントにある「後付け配線」は v2.1 では不要です。</td></tr>
 <tr><td>外部デジタル入力</td><td>74LVC1G17 経由で D6・D5・D4</td><td>D6・D5・D4</td><td><span class="tag ok">そのまま</span></td><td>動きます。</td></tr>
@@ -1076,7 +1075,7 @@ coinc = df[df.dig1 == 1]                          # IN1 と同時だったイベ
 <h3>ファームを v2.1 に合わせるときにやること</h3>
 <ol>
   <li><code>BUZZER_PIN</code> を 5（D2）にし、D2 への <code>analogWrite</code> をやめる。</li>
-  <li>MCP4728（I²C 0x60、LDAC は GND 固定）を制御する：ch A を VTH にして <code>SET_PWM</code> / <code>AUTO_PWM</code> を DAC のコード（12 bit）で置き換える。ch B は v2 と同じ 29.0 V になる 1.255 V 付近を初期値にし、温度補償にも使える。ch C はオフセット。電源投入時の値は EEPROM に書いておける。</li>
+  <li>MCP4728（I²C 0x60、LDAC は GND 固定）を制御する：ch A を VTH にして <code>SET_PWM</code> / <code>AUTO_PWM</code> を DAC のコード（12 bit）で置き換える。ch C はオフセット。ch B は使わない（HV は 29.0 V 固定）。電源投入時の値は EEPROM に書いておける。</li>
   <li><code>ANA_IN_PINS[2]</code> を 4（A3）にする。A3 は ADC1 なので、オシロモードの開始時（<code>scopeAdcStart()</code>）に <code>perimanClearPinBus()</code> で外すピンにも加える（いまのコメントは「A6 は ADC2 なので無関係」の前提）。</li>
   <li>振動モーターのコメントを v2.1 の回路（Q2・R49・D11 が基板上）に合わせる。</li>
 </ol>
@@ -1153,11 +1152,11 @@ coinc = df[df.dig1 == 1]                          # IN1 と同時だったイベ
 <div class="scroll"><table>
 <tr><th>項目</th><th>内容</th></tr>
 <tr><td>検出のしかた</td><td>プラスチックシンチレータ ＋ SiPM（onsemi MICROFC-60035-SMT：受光 6 × 6 mm、マイクロセル 35 µm、V<sub>br</sub> 24.2〜24.7 V）</td></tr>
-<tr><td>SiPM バイアス</td><td>LT3461A 昇圧、約 27.6〜29.8 V（DAC ch B で調整。R37 がなければ 29.0 V）</td></tr>
+<tr><td>SiPM バイアス</td><td>LT3461A 昇圧、29.0 V 固定（R1 10 kΩ・R2 221 kΩ）、電源を入れると常に出る</td></tr>
 <tr><td>アンプ</td><td>LT1807（U2A）非反転、×5.0〜×105（R3 100 Ω、R5 402 Ω、R10 0〜10 kΩ、C7 2.2 pF）</td></tr>
 <tr><td>ピークホールド</td><td>LT1807（U2B）、C6 4.7 nF C0G、保持の時定数 約 427 µs、Q1（2N7002）で放電</td></tr>
 <tr><td>コンパレータ</td><td>LTC6752-4（入力 5VA ／ 出力 3.3 V）、ヒステリシス 約 22 mV（R35 100 Ω、R36 15 kΩ）</td></tr>
-<tr><td>DAC</td><td>MCP4728（4 ch、12 bit、I²C 0x60）：A = VTH、B = バイアス調整、C = オフセット、D = 未使用</td></tr>
+<tr><td>DAC</td><td>MCP4728（4 ch、12 bit、I²C 0x60）：A = VTH、B = 未使用、C = オフセット、D = 未使用</td></tr>
 <tr><td>マイコン</td><td>Arduino Nano ESP32（ESP32-S3、BLE）</td></tr>
 <tr><td>波高</td><td>12 bit ADC（0〜4095）</td></tr>
 <tr><td>環境センサ</td><td>BME280（温度・湿度・気圧、I²C 0x76）</td></tr>
@@ -1618,7 +1617,7 @@ window.addEventListener("redraw", () => redrawers.forEach(f => f()));
     ["J5", "F", "conn", "r", [56.3, 84, 63.7, 101], "IN1", "J5：IN1 ジャック", "外部検出器 1 の入力。デジタル（R14 → U8 シュミットトリガ → D6）とアナログ（D8 ESD 保護 → R32 → D5 クランプ → A1）。ログの Dig1・Ana1 になります。"],
     ["J6", "F", "conn", "r", [67.3, 84, 74.7, 101], "IN2", "J6：IN2 ジャック", "外部検出器 2 の入力。デジタルは U9 経由で D5、アナログは A2。ログの Dig2・Ana2。"],
     ["J7", "F", "conn", "r", [78.3, 84, 85.7, 101], "IN3", "J7：IN3 ジャック", "外部検出器 3 の入力。デジタルは U10 経由で D4、アナログは A3（現行ファームは A6 を読んでいるので、16 章を参照）。ログの Dig3・Ana3。"],
-    ["J2", "F", "conn", "r", [67.1, 64.9, 73.0, 73.0], "J2", "J2：センサ接続", "センサ子基板の J1 を差す 6 ピンのコネクタ。1–2：HV（SiPM バイアス、約 28〜30 V）、3–4：GND、5–6：SiPM の信号。通電中は抜き差ししないでください。"],
+    ["J2", "F", "conn", "r", [67.1, 64.9, 73.0, 73.0], "J2", "J2：センサ接続", "センサ子基板の J1 を差す 6 ピンのコネクタ。1–2：HV（SiPM バイアス、約 29 V）、3–4：GND、5–6：SiPM の信号。通電中は抜き差ししないでください。"],
     ["OLED1", "F", "ui", "r", [96.4, 65.4, 98.8, 75.4], "OLED", "OLED1：OLED ヘッダ", "SSD1306 128 × 64 の OLED モジュールを差す 4 ピン。1：SDA、2：SCL、3：3.3 V、4：GND（I²C アドレス 0x3C）。"],
     ["LED1", "F", "ui", "c", [101, 50.45, 1.7], "LED", "LED1：検出表示 LED", "イベントごとに 20 ms 光ります。D3 から R8（330 Ω）経由。"],
     ["RESET1", "F", "ui", "r", [96.6, 37.6, 103.6, 46.4], "RESET", "RESET1：リセットボタン", "Nano ESP32 の RST につながっています。押すと再起動し、しきい値の自動校正もやり直します。素早く 2 回押すと書き込み待ちになります。"],
@@ -1638,8 +1637,8 @@ window.addEventListener("redraw", () => redrawers.forEach(f => f()));
     ["R10", "B", "analog", "r", [58.3, 66, 65.7, 73.1], "R10", "R10：ゲイン調整トリマ", "アンプのゲインを ×5.0〜×105 で調整します（G = 1 + (R5 + R10) / R3）。TP2 の波形か、ダッシュボードの ADC ヒストグラムを見ながら回します。TP4 で R10 の電圧も見られます。"],
     ["U2", "B", "analog", "r", [76, 73.8, 83.4, 79.3], "U2", "U2：オペアンプ LT1807", "2 回路入り。U2A が非反転アンプ（×5〜×105）、U2B がピークホールド。5VA で動きます。"],
     ["HOLD", "B", "analog", "r", [87, 62.6, 91.4, 79.2], "D1/C6", "ピークホールドの部品（D1・D2・C6・R7・R24）", "D1 を通して C6（4.7 nF C0G）を充電し、パルスの最大値を保持します。保持した電圧は R7 ∥ R24 を通して約 427 µs の時定数でゆっくり下がります。"],
-    ["U6", "B", "analog", "r", [86.3, 59, 92.7, 62.5], "U6", "U6：DAC MCP4728", "4 ch・12 bit の DAC（I²C 0x60）。ch A = コンパレータのしきい値 VTH、ch B = SiPM バイアスの微調整、ch C = アンプ入力のオフセット。現行ファームはまだ使っていません。"],
-    ["U1", "B", "power", "r", [74, 66.2, 78, 69.6], "U1", "U1：昇圧 IC LT3461A", "5 V から SiPM のバイアス（約 28〜30 V）をつくります。L1 とセットで動きます。"],
+    ["U6", "B", "analog", "r", [86.3, 59, 92.7, 62.5], "U6", "U6：DAC MCP4728", "4 ch・12 bit の DAC（I²C 0x60）。ch A = コンパレータのしきい値 VTH、ch C = アンプ入力のオフセット。ch B は使っていません（HV は固定）。現行ファームはまだ使っていません。"],
+    ["U1", "B", "power", "r", [74, 66.2, 78, 69.6], "U1", "U1：昇圧 IC LT3461A", "5 V から SiPM のバイアス（29.0 V）をつくります。L1 とセットで動きます。SHDN を VIN につないであるので、電源を入れると常に動きます。"],
     ["L1", "B", "power", "r", [73.7, 70.3, 78.2, 73.5], "L1", "L1：昇圧用インダクタ（47 µH）", "U1 の昇圧回路のコイル。"],
     ["L2", "B", "power", "r", [73.6, 62.9, 75.4, 65], "L2", "L2：HV のフィルタ", "フェライトビーズと C18 で、昇圧回路のリップルを SiPM に入れないようにします。"],
     ["L3", "B", "power", "r", [78.4, 70, 80.1, 73.5], "L3", "L3：5VA の分離", "フェライトビーズ。デジタル側のノイズがアナログ回路（アンプ・コンパレータ）の 5 V に入らないようにします。"],
@@ -1648,10 +1647,9 @@ window.addEventListener("redraw", () => redrawers.forEach(f => f()));
     // ---- sensor board
     ["SiPM1", "F", "analog", "r", [122.6, 52.6, 129.4, 59.4], "SiPM", "SiPM1：MICROFC-60035", "onsemi の SiPM。受光面 6 × 6 mm、マイクロセル 35 µm（約 1 万 9 千個）、降伏電圧 24.2〜24.7 V。この面にシンチレータを密着させます。"],
     ["J1", "B", "conn", "r", [110.6, 51.7, 120.7, 61.3], "J1", "J1：読み出し基板への接続", "読み出し基板の J2 に差す 6 ピン。HV を受け取り、SiPM の信号を送ります。"],
-    ["FILT", "B", "power", "r", [121.4, 44, 130.6, 51.4], "HV フィルタ", "HV フィルタ（R11・R13・C11・C8〜C10）", "49.9 Ω と 100 nF、4.7 µF × 3 で HV をきれいにしてから SiPM のカソードに入れます。C8〜C10 はパルスの電荷を供給するコンデンサでもあります。"],
+    ["FILT", "B", "power", "r", [121.4, 44, 130.6, 51.4], "HV フィルタ", "HV フィルタ（R11・R13・C11・C8〜C10）", "R13・R11（1 kΩ）と C11（100 nF）、C8〜C10（4.7 µF × 3）で HV のノイズを落としてから SiPM のカソードに入れます。昇圧回路の kHz 帯の揺れが信号に回り込まないよう、抵抗を 1 kΩ にしてあります。C8〜C10 はパルスの電荷を供給するコンデンサでもあります。"],
     ["R12", "B", "analog", "r", [125, 60.6, 126.8, 63], "R12", "R12：信号の負荷抵抗（49.9 Ω）", "SiPM のアノード電流をここで電圧に変えます。MIP で数 mV。"],
-    ["J9", "B", "conn", "r", [139.5, 50.2, 143.8, 55.2], "U.FL", "J9：ファスト出力（U.FL）", "SiPM のファスト出力。数 ns の速い波形をオシロスコープで見るときに使います。R45（49.9 Ω、未実装）で終端できます。"],
-    ["J10", "B", "conn", "r", [138.3, 55.6, 145.7, 61.1], "J10", "J10：同軸ケーブル直付けパッド", "J9 と同じファスト出力。U.FL を使わずに、細い同軸ケーブルを直接はんだ付けするためのパッドです。"],
+    ["J9", "B", "conn", "r", [139.5, 50.2, 143.8, 55.2], "U.FL", "J9：ファスト出力（U.FL）", "SiPM のファスト出力。数 ns の速い波形をオシロスコープで見るときに使います。J9 のすぐ手前の線路上にある R45（49.9 Ω、未実装）を付けると 50 Ω で終端できます。"],
   ];
   const HOLES = [[62.5, 63], [90, 54], [90, 84], [91, 39], [91, 96], [111, 41], [136, 41], [141, 41], [111, 71], [136, 71], [141, 71]];
   let side = "F", cat = "all", sel = null;
@@ -1797,7 +1795,7 @@ function adcCounts(v) { return Math.round(clamp(v / 3.1, 0, 1) * 4095); }
     buf: "<b>U7 バッファ → J3</b>　ピークホールドの電圧を ×1 でバッファし、R39（1 kΩ）を通して OUT ジャックの ANA_EXT に出します。ほかの検出器の Ana 列に入ります。",
     mcu: "<b>Arduino Nano ESP32</b>　A0 でピークホールドを 12 bit で読み、D0 でトリガーを受け、D8 でピークホールドを空にします。I²C で DAC・BME280・OLED、SPI で microSD を扱います。",
     fast: "<b>J9 ファスト出力</b>　SiPM の専用ファスト出力（容量結合の速い信号）を、そのまま U.FL に出します。基板上の回路は通りません。",
-    dac: "<b>U6 DAC（MCP4728）</b>　I²C で設定する 4 ch の電圧源。ch A = VTH、ch B = SiPM バイアス、ch C = オフセット。v2.1 で追加しました（現行ファームは未対応）。",
+    dac: "<b>U6 DAC（MCP4728）</b>　I²C で設定する 4 ch の電圧源。ch A = VTH、ch C = オフセット（ch B は未使用）。v2.1 で追加しました（現行ファームは未対応）。",
   };
   sv.addEventListener("click", e => { const b = e.target.closest(".blk"); if (!b) return; $$(".blk", sv).forEach(x => x.classList.toggle("sel", x === b)); info.innerHTML = TXT[b.dataset.k]; });
   function flowDots() {
@@ -1893,11 +1891,11 @@ function adcCounts(v) { return Math.round(clamp(v / 3.1, 0, 1) * 4095); }
 
 // ============================================================ 05 HV calculator
 (function hv() {
-  const D = $("#hvD"), Tm = $("#hvT"), B = $("#hvB"), read = $("#hvRead"), cv = $("#hvCv");
-  const HV = v => 1.255 + 221e3 * (1.255 / 10e3 + (1.255 - v) / 330e3);
+  const Tm = $("#hvT"), B = $("#hvB"), read = $("#hvRead"), cv = $("#hvCv");
+  const HV = 1.255 * (1 + 221e3 / 10e3);
   function update() {
-    const vd = +D.value, t = +Tm.value, vb21 = +B.value, hv = HV(vd), vbr = vb21 + 0.0215 * (t - 21), ov = hv - vbr;
-    $("#hvDo").textContent = vd.toFixed(2) + " V"; $("#hvTo").textContent = t.toFixed(1) + " °C"; $("#hvBo").textContent = vb21.toFixed(2) + " V";
+    const t = +Tm.value, vb21 = +B.value, hv = HV, vbr = vb21 + 0.0215 * (t - 21), ov = hv - vbr;
+    $("#hvTo").textContent = t.toFixed(1) + " °C"; $("#hvBo").textContent = vb21.toFixed(2) + " V";
     const ok = ov >= 1 && ov <= 5;
     read.innerHTML = ro("HV（バイアス）", hv.toFixed(2) + " V") + ro("この温度の V<sub>br</sub>", vbr.toFixed(2) + " V") + ro("過電圧", ov.toFixed(2) + " V", ok ? "good" : "warn") + ro("判定", ok ? "推奨範囲内" : (ov > 5 ? "推奨より高い" : "推奨より低い"), ok ? "good" : "warn");
     const c = cv2d(cv), g = c.g, L = 20, R = 20, X = v => L + (v - 23) / 8 * (c.w - L - R), y0 = 40, y1 = 90;
@@ -1910,11 +1908,9 @@ function adcCounts(v) { return Math.round(clamp(v / 3.1, 0, 1) * 4095); }
     g.fillText("V_br", X(24.45 + 0.0215 * (t - 21)), y1 - 8);
     g.fillStyle = cssv("--ok"); g.fillText("推奨（V_br + 1〜5 V）", X(vbr + 3), y0 + 16);
     const mark = (v, col, lab, dash, ly) => { g.save(); g.strokeStyle = col; g.lineWidth = 2; if (dash) g.setLineDash(dash); g.beginPath(); g.moveTo(X(v), y0 - 4); g.lineTo(X(v), y1 + 4); g.stroke(); g.restore(); g.fillStyle = col; g.font = "bold 11px " + FONT; g.textAlign = "center"; g.fillText(lab, clamp(X(v), L + 40, c.w - R - 40), ly); };
-    mark(29.0, cssv("--muted"), "v2 相当 29.0 V", [5, 4], y1 + 32);
-    mark(HV(0), cssv("--muted"), "DAC 0 V で 29.8 V", [2, 3], y1 + 48);
-    mark(hv, cssv("--accent"), "いま " + hv.toFixed(2) + " V", null, 22);
+    mark(hv, cssv("--accent"), "HV " + hv.toFixed(2) + " V（固定）", null, 22);
   }
-  [D, Tm, B].forEach(e => e.addEventListener("input", update));
+  [Tm, B].forEach(e => e.addEventListener("input", update));
   onRedraw(update); update();
 })();
 </script>
