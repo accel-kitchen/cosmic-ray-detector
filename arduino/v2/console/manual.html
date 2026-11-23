@@ -512,7 +512,7 @@ python -m http.server 8000</code></pre>
       </figure>
       <div>
         <ol class="legend one">
-          <li><span class="n">1</span><span><b>サーバー URL</b>（例: <code>http://accel-kitchen.com:3000</code>）</span></li>
+          <li><span class="n">1</span><span><b>サーバー URL</b> — <a href="https://cosmicray.accel-kitchen.com" target="_blank" rel="noopener"><code>https://cosmicray.accel-kitchen.com</code></a> に決まっていて、変えられない（観測局の登録・グラフ・地図は、このページで）</span></li>
           <li><span class="n">2</span><span><b>観測局 ID とパスワード</b> — ID がサーバー上の保存先の名前になる。必要なら装置ラベル（1 か所に何台もあるときの区別）と緯度・経度も</span></li>
           <li><span class="n">3</span><span><b>パスワードを保存</b> — 共用のパソコンでは使わない（下の注意）</span></li>
           <li><span class="n">4</span><span><b>送る量</b> — 回線が細いときや計数率が高いときは減らす（自動保存は全件のまま）</span></li>
@@ -682,9 +682,8 @@ python -m http.server 8000</code></pre>
     </details>
     <details><summary>サーバーに「接続できません」と出る<svg class="i"><use href="#i-chevron"/></svg></summary>
       <ul>
-        <li>ページを <code>https://</code> で開いていないか確かめてください。<code>http://localhost</code> で開き直すのが確実です。</li>
-        <li>サーバー URL の綴りとポート番号（ふつうは <code>3000</code>）を確かめてください。</li>
-        <li>サーバーで CORS が有効になっているか、管理者に確かめてください。</li>
+        <li>インターネットにつながっているか確かめてください。<a href="https://cosmicray.accel-kitchen.com" target="_blank" rel="noopener"><code>https://cosmicray.accel-kitchen.com</code></a> をブラウザで開けるかが、目安になります。</li>
+        <li>サーバー側の都合で止まっていることもあります。しばらくしてから、もう一度試してください。</li>
       </ul>
     </details>
     <details><summary>ログインはできるのに、送信でエラーになる / 「拒否」が増える<svg class="i"><use href="#i-chevron"/></svg></summary>

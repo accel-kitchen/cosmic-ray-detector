@@ -125,6 +125,8 @@ const I18N = {
     'nav.manualOpen': 'マニュアルを開く',
     'nav.flash': '書き込み',
     'nav.flashTitle': 'ファームウェアを書き込む（別のタブで開きます）',
+    'nav.server': '観測サーバー',
+    'nav.serverTitle': '観測サーバー（観測局の登録・グラフ・地図）を開く。別のタブで開きます',
     'nav.desktop': 'アプリ',
     'nav.desktopTitle': 'アプリ版（Windows・Mac）をダウンロードする。長時間の記録向け（別のタブで開きます）',
 
@@ -468,8 +470,9 @@ const I18N = {
 
     // --- サーバー送信 ---
     'upload.desc': '測定データを観測サーバーへリアルタイムに送ります。正式な記録はこのパソコンの自動保存です。',
-    'upload.server': 'サーバー URL',
+    'upload.server': 'サーバー URL（固定）',
     'upload.serverPlaceholder': 'https://server.example.com',
+    'upload.serverOpen': '観測サーバーのページを開く（観測局の登録・グラフ・地図）',
     'upload.stationId': '観測局 ID',
     'upload.password': 'パスワード',
     'upload.remember': 'このパソコンにパスワードを保存する',
@@ -708,6 +711,8 @@ const I18N = {
     'nav.manualOpen': 'Open the manual',
     'nav.flash': 'Flash',
     'nav.flashTitle': 'Flash the firmware (opens in a new tab)',
+    'nav.server': 'Server',
+    'nav.serverTitle': 'Open the observation server (register a station, charts, map) in a new tab',
     'nav.desktop': 'App',
     'nav.desktopTitle': 'Download the desktop app (Windows, Mac) for long recordings (opens in a new tab)',
 
@@ -1044,8 +1049,9 @@ const I18N = {
     'alert.pwmTarget': 'The Auto PWM target must be a non-negative integer.',
 
     'upload.desc': 'Send events to a measurement server in real time. Auto-save on this computer remains the primary record.',
-    'upload.server': 'Server URL',
+    'upload.server': 'Server URL (fixed)',
     'upload.serverPlaceholder': 'https://server.example.com',
+    'upload.serverOpen': 'Open the observation server (register a station, charts, map)',
     'upload.stationId': 'Station ID',
     'upload.password': 'Password',
     'upload.remember': 'Remember the password on this computer',

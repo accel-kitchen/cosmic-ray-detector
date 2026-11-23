@@ -886,7 +886,7 @@ function uploadSetButtons() {
   $('btnUploadLogout').disabled = !loggedIn || u.enabled;
   // Locking the identity fields while running avoids silently switching streams
   // mid-run; everything else stays editable.
-  ['uploadServer', 'uploadStationId', 'uploadPassword'].forEach(id => { $(id).disabled = u.enabled; });
+  ['uploadStationId', 'uploadPassword'].forEach(id => { $(id).disabled = u.enabled; });
 }
 
 function updateUploadUI() {
@@ -930,7 +930,7 @@ function updateUploadUI() {
 
 Hooks.readUploadForm = () => {
   const u = state.upload;
-  u.serverUrl   = $('uploadServer').value.trim().replace(/\/+$/, '');
+  u.serverUrl   = UPLOAD_SERVER_URL;   // fixed; the box only shows it
   u.stationId   = $('uploadStationId').value.trim();
   u.deviceLabel = $('uploadDeviceLabel').value.trim();
   u.lat         = $('uploadLat').value.trim();
@@ -1783,7 +1783,7 @@ function bindControls() {
     uploadPassword = $('uploadPassword').value;
     saveUploadConfig();
   });
-  ['uploadServer', 'uploadStationId', 'uploadDeviceLabel', 'uploadLat', 'uploadLon', 'uploadDecimate'].forEach(id => {
+  ['uploadStationId', 'uploadDeviceLabel', 'uploadLat', 'uploadLon', 'uploadDecimate'].forEach(id => {
     $(id).addEventListener('change', () => {
       readUploadForm();
       saveUploadConfig();

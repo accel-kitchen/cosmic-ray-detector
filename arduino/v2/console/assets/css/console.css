@@ -132,6 +132,7 @@ input::placeholder, textarea::placeholder { color: var(--ink-4); }
 .field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--ink-2); font-weight: 500; }
 .field > span { display: inline-flex; align-items: center; }
 .field input, .field select { width: 100%; }
+.field input[readonly] { opacity: .75; cursor: default; }   /* a value that is shown, not edited (the upload server) */
 .field-row { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
 .field-row input, .field-row select { width: auto; flex: 1; max-width: 170px; }
 .field-inline input { width: 96px; }

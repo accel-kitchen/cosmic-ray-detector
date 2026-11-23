@@ -103,6 +103,9 @@ const UPLOAD_LEGACY_BATCH  = 20;     // events taken per tick in legacy mode
 const UPLOAD_BACKOFF_MAX   = 60000;  // 60 s ceiling
 const UPLOAD_REJECT_CAP    = 100;    // cap on the remembered reject list
 const UPLOAD_HTTP_TIMEOUT  = 15000;  // ms per request
+// The upload server is fixed: the Console always talks to this one, and the field in the settings only shows it.
+// Whatever an older version stored in the browser is ignored (see loadUploadConfig).
+const UPLOAD_SERVER_URL    = 'https://cosmicray.accel-kitchen.com';
 const UPLOAD_STORE_KEY     = 'crd_upload_v1';
 const UPLOAD_SECRET_KEY    = 'crd_upload_secret_v1';   // only written when "remember" is on
 const UPLOAD_TOKEN_KEY     = 'crd_upload_token_v1';    // sessionStorage, used when "remember" is off
@@ -255,7 +258,7 @@ const state = {
   // (disk must never drop; the network mirror may, because disk is the record).
   upload: {
     // configuration (persisted, except the password -- see saveUploadConfig)
-    serverUrl: '',
+    serverUrl: UPLOAD_SERVER_URL,
     stationId: '',
     deviceLabel: '',
     lat: '',
@@ -2510,7 +2513,7 @@ function loadUploadConfig() {
     const raw = localStorage.getItem(UPLOAD_STORE_KEY);
     if (raw) {
       const c = JSON.parse(raw);
-      u.serverUrl   = c.serverUrl || '';
+      u.serverUrl   = UPLOAD_SERVER_URL;
       u.stationId   = c.stationId || '';
       u.deviceLabel = c.deviceLabel || '';
       u.lat         = (c.gps && c.gps.lat != null) ? c.gps.lat : '';
@@ -2518,7 +2521,9 @@ function loadUploadConfig() {
       u.decimate    = Number(c.decimate) > 0 ? Number(c.decimate) : 1;
       u.remember    = !!c.rememberPassword;
       // The token is only kept across browser restarts when "remember" is on.
-      if (u.remember) {
+      // A token that was issued by some other server (an older version let the address be changed) is no use here.
+      const sameServer = String(c.serverUrl || '').replace(/\/+$/, '') === UPLOAD_SERVER_URL;
+      if (u.remember && sameServer) {
         u.token      = c.token || null;
         u.tokenExpMs = Number(c.tokenExpMs) || 0;
       }
@@ -2694,7 +2699,7 @@ function enqueueUpload(ev) {
 // --- HTTP ------------------------------------------------------------------
 
 function uploadUrl(path) {
-  return state.upload.serverUrl + path;
+  return UPLOAD_SERVER_URL + path;
 }
 
 // Single choke point for every request. Never throws: returns a result object,
