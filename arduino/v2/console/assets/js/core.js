@@ -50,6 +50,7 @@ const settings = {
   scopeTrig: 'NORMAL',       // 'NORMAL' (trigger on the threshold) | 'FREE' (free-run, no trigger)
   scopePersist: 20,
   scopeAutoY: false,         // off: the axis stays 0..4095, so a threshold being dragged does not make it jump
+  scopeExtThr: [120, 120, 120],  // trigger level of external detector 1..3 while its input is shown (SET_SCOPE_THR:<ch>,<n>). Separate from the board's own threshold
 };
 
 // ========== Firmware constants (match description.md) ==========
@@ -132,6 +133,18 @@ function newStats() {
     // v2.1（FMT:3）のイベントだけ: Flags の内訳（1 = 前後と重なり、2 = ADC 飽和、16 = ベースライン 55 mV 未満）
     nFmt3: 0, flagPile: 0, flagSat: 0, flagLowBase: 0,
   };
+}
+
+// OTAMA（LED リング版）だけにある基板の値。RING-PROTOCOL.md の RING: / RINGCFG: の応答から取る。
+// 他の機種のファームはこの行を出さないので、ずっと初期値のまま。
+//   on        : リングが ON か（RING:ON / RING:OFF）。null = まだ分からない
+//   cfg       : { br, style, pal, idle, rare }。null = RINGCFG が来ていない
+//   checked   : 接続直後の問い合わせが終わった（このときまだ cfg が null なら、ファームがリングの設定に未対応）
+//   msg       : 最後の "### RING: ..." の行（範囲外・保存して再起動・試し光りの結果など）
+const RING_LIMITS = { br: [4, 120], style: [0, 2], pal: [0, 1], idle: [0, 2], rare: [0, 1] };
+const RING_DEFAULTS = { br: 48, style: 0, pal: 0, idle: 1, rare: 1 };
+function newRingState() {
+  return { on: null, cfg: null, checked: false, msg: null };
 }
 
 // v2.1 だけにある基板の値（MCP4728 の VTH / OFS、A0 の静止値、ゲインの推定、HV の監視値、NOISE の結果）。
@@ -223,6 +236,7 @@ const state = {
   pwmCalibrating: false,  // AUTO_PWM in progress
   hv: null,               // OKOME only: SiPM bias setting in V (25.9 | 27.1 | 27.9) | null
   v21: newV21State(),     // v2.1 only (see newV21State)
+  ring: newRingState(),   // OTAMA only (see newRingState)
   sdEnabled: null,        // bool | null
   extEnabled: null,       // bool | null
   oledEnabled: null,      // bool | null
@@ -843,30 +857,49 @@ let refreshGen = 0;
 //                保存ファイルの列も v2.1 の形（GPS の列の代わりに Base / Peak / PeakT / Flags / Dt1〜3）
 //   scopeTrig  : オシロの撮り方（SET_SCOPE_TRIG）と再アーム（SET_SCOPE_REARM）がある
 //   scopePausesCount : オシロを開いている間、計数が止まる（v2.1 は DMA が回り続けるので止まらない）
-//   esp32      : ESP32-S3 の USB-Serial-JTAG（DTR/RTS でリセットできる）。黙ったままの基板を通常起動へ戻す対処に使う
+//   scopeExt   : オシロで外部検出器 1〜3 の入力（ANA_IN）も見られる（SET_SCOPE_CH / SET_SCOPE_THR。2026-12 以降の v2 のファーム）。
+//                古いファームは知らないコマンドに何も返さないので、選んでも確認が来なければ元に戻して知らせる
+//   esp32     : ESP32-S3 の USB-Serial-JTAG（DTR/RTS でリセットできる）。黙ったままの基板を通常起動へ戻す対処に使う
 //   ver        : GET_VER で版を聞き、SET_TIME で PC の時刻を渡す（2026-11-20 以降の v2 のファーム）。
 //                古い v2 のファームは知らないコマンドに何も返さないので、送っても害はない。
 //                OKOME と v2.1 のファームは "Unknown command" を返すので送らない
+//   ring       : OTAMA（LED リング版）。GET_RING / SET_RING_* / RING_TEST が使える。ファームは v2 の本体に
+//                リングを足したもの（RING-PROTOCOL.md）。リングの設定の画面を出す
+//   pwm        : コンパレータの PWM（SET_PWM）がある。v2 と OTAMA。GPS は v2 だけ（OTAMA は GPIO21 をリングが使う）
+//   fwCheck    : 書き込みページの manifest（v2 のファーム）と版を比べて更新を知らせる。OTAMA は別のファーム
+//                （リング版）なので比べない（v2 のファームを書くとリングが消える）
 const MODEL_PROFILES = {
   v2: {
     id: 'v2',
     bleDefault: 'CosmicRay', blePrefix: false, bleKey: 'bleName',
     refresh: REFRESH_COMMANDS.concat('GET_VER'),
-    hv: false, fmt3: false, scopeTrig: true, scopePausesCount: true, esp32: true, ver: true,
+    hv: false, fmt3: false, scopeTrig: true, scopePausesCount: true, scopeExt: true, esp32: true, ver: true,
+    ring: false, pwm: true, gps: true, fwCheck: true,
+  },
+  // OTAMA（お玉）: 宇宙線で光る LED リング版。基板・ファームは v2 と同じ行・同じコマンドで話し、
+  // リングの設定（GET_RING / SET_RING_* / RING_TEST）が加わる。GPS はリングと GPIO21 を取り合うので付けられない。
+  otama: {
+    id: 'otama',
+    bleDefault: 'CosmicRay', blePrefix: false, bleKey: 'bleName_otama',
+    refresh: REFRESH_COMMANDS.filter(c => c !== 'GET_GPS').concat('GET_VER', 'GET_RING'),
+    hv: false, fmt3: false, scopeTrig: true, scopePausesCount: true, scopeExt: true, esp32: true, ver: true,
+    ring: true, pwm: true, gps: false, fwCheck: false,
   },
   okome: {
     id: 'okome',
     bleDefault: 'MuonFob', blePrefix: true, bleKey: 'bleName_okome',
     // OKOME には GPS が無い（GET_GPS は "Unknown command" になる）。GET_HV は OKOME だけ。
     refresh: REFRESH_COMMANDS.filter(c => c !== 'GET_GPS').concat('GET_HV'),
-    hv: true, fmt3: false, scopeTrig: true, scopePausesCount: true, esp32: false,
+    hv: true, fmt3: false, scopeTrig: true, scopePausesCount: true, scopeExt: false, esp32: false,
+    ring: false, pwm: false, gps: false, fwCheck: false,
   },
   v21: {
     id: 'v21',
     // 実機の既定名は v2 と同じ CosmicRay。覚えておく名前は v2 と別のキーにする（混ざらないように）。
     bleDefault: 'CosmicRay', blePrefix: false, bleKey: 'bleName_v21',
     refresh: REFRESH_COMMANDS_V21,
-    hv: false, fmt3: true, scopeTrig: false, scopePausesCount: false, esp32: true,
+    hv: false, fmt3: true, scopeTrig: false, scopePausesCount: false, scopeExt: false, esp32: true,
+    ring: false, pwm: false, gps: false, fwCheck: false,
   },
 };
 let modelProfile = MODEL_PROFILES.v2;
@@ -885,6 +918,8 @@ async function refreshDeviceState() {
   if (modelProfile.hv) state.hv = null;   // GET_HV の応答が来るまで「取得中」
   // v2.1: 前の基板（や再起動前）の値・NOISE の結果・警告を持ち越さない。応答が来るまで「取得中」
   if (modelProfile.fmt3) { state.v21 = newV21State(); Bus.emit('device', 'v21'); }
+  // OTAMA: 前の基板（や再起動前）のリングの値を持ち越さない。GET_RING の答えが来るまで「取得中」
+  if (modelProfile.ring) { state.ring = newRingState(); Bus.emit('device', 'ring'); }
   // 版と時計も聞き直す（再起動で PC の時刻は消える）。
   const c = state.conn;
   c.fw = null; c.fwBuild = null; c.fwState = modelProfile.ver ? 'fetching' : null; c.fwChecked = false;
@@ -903,6 +938,11 @@ async function refreshDeviceState() {
     await sendCommand(() => 'SET_TIME:' + Date.now());
   }
   await sleep(1500);
+  // OTAMA: GET_RING に RINGCFG が返ってこなければ、リングの設定に未対応のファーム（古いリング版か、リングの無い v2）。
+  if (modelProfile.ring && gen === refreshGen && state.isConnected) {
+    state.ring.checked = true;
+    Bus.emit('device', 'ring');
+  }
   if (gen === refreshGen && state.isConnected && !state.conn.btAddr) {
     state.conn.btAddrTimedOut = true;
     Bus.emit('connDetail');
@@ -1035,6 +1075,43 @@ function recordInfoLine(line) {
   }
 }
 
+// OTAMA のリングの応答（行頭が RING: / RINGCFG:）。拾ったら true。
+//   "RING:ON" / "RING:OFF"、"RINGCFG: BR:48 STYLE:0 PAL:0 IDLE:1 RARE:1"
+function parseRingLine(line) {
+  if (line.startsWith('RINGCFG:')) {
+    const kv = kvPairs(line.slice(8), ':');
+    const cfg = Object.assign({}, state.ring.cfg || RING_DEFAULTS);
+    for (const k of Object.keys(RING_LIMITS)) {
+      const raw = kv[k.toUpperCase()];
+      if (raw === undefined) continue;
+      const n = Number(raw);
+      if (Number.isInteger(n) && n >= RING_LIMITS[k][0] && n <= RING_LIMITS[k][1]) cfg[k] = n;
+    }
+    state.ring.cfg = cfg;
+    Bus.emit('device', 'ring');
+    return true;
+  }
+  if (line.startsWith('RING:')) {
+    const val = line.slice(5).trim().toUpperCase();
+    if (val === 'ON' || val === 'OFF') {
+      state.ring.on = val === 'ON';
+      Bus.emit('device', 'ring');
+      return true;
+    }
+  }
+  return false;
+}
+
+// "### RING: bad value (BR 4-120)" / "### RING: setting saved. Restarting in 1s..." / "### RING: test x=0.50" など。
+// 画面に 1 行出すために覚えておく（拾っても他の処理は止めない: 生ログには残る）。
+function parseRingInfo(line) {
+  const m = line.match(/^#+\s*RING:\s*(.*)$/i);
+  if (!m) return false;
+  state.ring.msg = m[1].trim();
+  Bus.emit('device', 'ring');
+  return true;
+}
+
 // v2 のファーム（2026-11-20 以降）の情報行。拾ったら true。
 //   "### TIME <t_us> <utc_epoch_s> src=PC" : Time[us] の t_us の瞬間の UTC がちょうど utc_epoch_s 秒（PC の時刻から）。
 //                                            GPS の "### PPS <t_us> <utc_epoch_s>" と同じ並びなので、同じく保存に入れる
@@ -1083,7 +1160,7 @@ function latestFirmwareBuild() {
 
 async function checkFirmwareUpdate() {
   const c = state.conn;
-  if (!modelProfile.ver || state.connectionType === 'demo' || c.fwChecked) return;
+  if (!modelProfile.ver || !modelProfile.fwCheck || state.connectionType === 'demo' || c.fwChecked) return;
   if (c.fwState !== 'known' && c.fwState !== 'none') return;
   if (c.fwState === 'known' && c.board && c.board !== 'v2') return;   // 別の機種のファーム
   c.fwChecked = true;
@@ -1428,6 +1505,10 @@ function processLine(line) {
     return;
   }
 
+  // OTAMA のリング: "RING:ON" / "RING:OFF" と "RINGCFG: BR:48 STYLE:0 PAL:0 IDLE:1 RARE:1"（RING-PROTOCOL.md）。
+  // 他の機種のファームはこの行を出さない。知らないキーは読み飛ばす。範囲外の値は捨てる。
+  if (parseRingLine(line)) return;
+
   // Feature toggle responses: "SD:ON" / "SD:OFF" / "EXT:..." / "OLED:..." / "BUZZER:..." / "VIB:..."
   for (const [prefix, key, btnId] of [
     ['SD:',     'sdEnabled',     'featSD'],
@@ -1460,6 +1541,7 @@ function processLine(line) {
       Bus.emit('device', 'hv');
       return;
     }
+    if (parseRingInfo(line)) return;
     if (parseV21Info(line)) return;
     // "### Signal threshold: 120 (Duty 30)" (v2 / OKOME) or "### Signal threshold: 152 (VTH 212.0 mV)" (v2.1)
     const m = line.match(/Signal threshold:\s*(\d+)\s*\((?:Duty\s*(\d+)|VTH\s*(\d+(?:\.\d+)?)\s*mV)\)/i);
@@ -1506,6 +1588,18 @@ function processLine(line) {
   if (line.startsWith('SCOPE_TRIG:')) {
     const a = line.substring(11).trim().toUpperCase();
     if (a === 'FREE' || a === 'NORMAL') { settings.scopeTrig = a; Bus.emit('device', 'scopeTrig'); }
+    return;
+  }
+  // SCOPE_CH:<list> (the inputs being captured, e.g. SCOPE_CH:0,1,2: 0 = the board's own A0, 1..3 = external detector 1..3),
+  // SCOPE_THR:<t1>,<t2>,<t3> (trigger levels of the external inputs)
+  if (line.startsWith('SCOPE_CH:')) {
+    const a = line.substring(9).trim();
+    if (/^[0-3](,[0-3])*$/.test(a)) scopeChConfirmed(a.split(',').map(Number));
+    return;
+  }
+  if (line.startsWith('SCOPE_THR:')) {
+    const a = line.substring(10).trim().split(',');
+    if (a.length === 3 && a.every(x => /^\d+$/.test(x))) { settings.scopeExtThr = a.map(Number); Bus.emit('device', 'scopeExtThr'); }
     return;
   }
 
@@ -1922,13 +2016,14 @@ function buildSettingsBackup() {
     firmware: state.conn.fw || (modelProfile.fmt3 ? state.v21.fw : null) || null,
     settings: {
       threshold: state.threshold, autoMargin: state.autoMargin,
-      pwmDuty: modelProfile.id === 'v2' ? state.pwmDuty : null,
+      pwmDuty: modelProfile.pwm ? state.pwmDuty : null,
       sd: state.sdEnabled, ext: state.extEnabled, oled: state.oledEnabled, buzzer: state.buzzerEnabled, vib: state.vibEnabled,
-      gps: modelProfile.id === 'v2' ? state.gpsEnabled : null,
+      gps: modelProfile.gps ? state.gpsEnabled : null,
       beep: state.beepMin != null ? [state.beepMin, state.beepMax, state.beepMs] : null,
       vibMs: state.vibMin != null ? [state.vibMin, state.vibMax] : null,
     },
   };
+  if (modelProfile.ring) out.settings.ring = state.ring.cfg ? Object.assign({}, state.ring.cfg) : null;   // 他の機種の控えは従来のまま
   return JSON.stringify(out, null, 2) + '\n';
 }
 
@@ -1945,16 +2040,21 @@ function settingsRestoreCommands(text) {
   const int = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
   if (int(s.threshold, 0, ADC_MAX)) cmds.push(`SET_THRESH:${s.threshold}`);
   if (int(s.autoMargin, 0, ADC_MAX)) cmds.push(`SET_AUTO_MARGIN:${s.autoMargin}`);
-  if (modelProfile.id === 'v2' && int(s.pwmDuty, 0, 255)) cmds.push(`SET_PWM:${s.pwmDuty}`);
+  if (modelProfile.pwm && int(s.pwmDuty, 0, 255)) cmds.push(`SET_PWM:${s.pwmDuty}`);
   for (const [k, name] of [['sd', 'SD'], ['ext', 'EXT'], ['oled', 'OLED'], ['buzzer', 'BUZZER'], ['vib', 'VIB']]) {
     if (typeof s[k] === 'boolean') cmds.push(`SET_${name}:${s[k] ? 'ON' : 'OFF'}`);
   }
-  if (modelProfile.id === 'v2' && typeof s.gps === 'boolean') cmds.push(`SET_GPS:${s.gps ? 'ON' : 'OFF'}`);
+  if (modelProfile.gps && typeof s.gps === 'boolean') cmds.push(`SET_GPS:${s.gps ? 'ON' : 'OFF'}`);
   if (Array.isArray(s.beep) && int(s.beep[0], 50, 20000) && int(s.beep[1], 51, 20000) && s.beep[1] > s.beep[0] && int(s.beep[2], 1, 500)) {
     cmds.push(`SET_BEEP:${s.beep[0]},${s.beep[1]},${s.beep[2]}`);
   }
   if (Array.isArray(s.vibMs) && int(s.vibMs[0], 1, 500) && int(s.vibMs[1], 2, 500) && s.vibMs[1] > s.vibMs[0]) {
     cmds.push(`SET_VIB_MS:${s.vibMs[0]},${s.vibMs[1]}`);
+  }
+  if (modelProfile.ring && s.ring && typeof s.ring === 'object') {
+    for (const [k, cmd] of [['br', 'BR'], ['style', 'STYLE'], ['pal', 'PAL'], ['idle', 'IDLE'], ['rare', 'RARE']]) {
+      if (int(s.ring[k], RING_LIMITS[k][0], RING_LIMITS[k][1])) cmds.push(`SET_RING_${cmd}:${s.ring[k]}`);
+    }
   }
   return { cmds, from: j };
 }
@@ -2289,6 +2389,13 @@ function buildFileHeader(format, isDemo) {
     lines.push('# Detector model: OKOME (MUON FOB). Temp column = nRF52840 die temperature, not ambient; Hum / Press = nan; Dig / Ana = 0.');
     if (state.hv != null) lines.push(`# SiPM bias setting: ${state.hv} V`);
   }
+  // OTAMA だけ追加する注釈行（# 行のみ。列は OHASHI と同じなので、ファイル名は変えない）
+  if (modelProfile.id === 'otama') {
+    lines.push('# Detector model: OTAMA (LED ring). Columns are the same as OHASHI (v2); the ring is for display only.');
+    const rc = state.ring.cfg;
+    if (rc) lines.push(`# LED ring: BR ${rc.br} STYLE ${rc.style} PAL ${rc.pal} IDLE ${rc.idle} RARE ${rc.rare}` + (state.ring.on === false ? ' (ring off)' : ''));
+    else if (state.ring.on != null) lines.push(`# LED ring: ${state.ring.on ? 'on' : 'off'}`);
+  }
   // v2.1 だけ追加する注釈行（# 行のみ。v2 / OKOME の出力は従来どおり）
   const v21 = modelProfile.fmt3 ? state.v21 : null;
   if (v21) {
@@ -2305,7 +2412,7 @@ function buildFileHeader(format, isDemo) {
   }
   if (state.mode)              lines.push(`# Trigger mode: ${state.mode}`);
   if (state.threshold != null) lines.push(`# Signal threshold: ${state.threshold} / 4095` + (v21 ? ' (above the baseline)' : ''));
-  if (state.pwmDuty != null && modelProfile.id !== 'okome' && !v21) lines.push(`# Comparator PWM duty: ${state.pwmDuty} / 255`);   // OKOME にコンパレータは無い。v2.1 は VTH
+  if (state.pwmDuty != null && modelProfile.pwm) lines.push(`# Comparator PWM duty: ${state.pwmDuty} / 255`);   // OKOME にコンパレータは無い。v2.1 は VTH
   if (state.gpsEnabled) {
     const g = state.gps;
     if (g && g.valid && g.lat != null && g.lon != null) {
@@ -3332,26 +3439,107 @@ const scope = {
   bad: 0,
   stamps: [],
   drawPending: false,
+  chs: [0],          // 見ている入力（昇順）。0 = 検出器自身の A0、1〜3 = 外部検出器 1〜3 の ANA_IN（オーディオジャックから来る相手のピークホールド出力）。複数を同時に見られる
+  chWant: null,      // 選んだが、基板の確認（SCOPE_CH:）がまだ来ていない組み合わせ
+  chAck: [0],        // 基板が最後に確認した組み合わせ（古いファームは確認を返さないので [0] のまま）
+  chPending: 0,      // 送った SET_SCOPE_CH のうち、まだ答えが来ていない数
+  chTimer: null,
 };
+
+const scopeSameList = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+// 見ている入力の一覧。外部の入力を持たない機種（OKOME・v2.1）は、常に自分の A0 だけ。
+function scopeChList() { return modelProfile.scopeExt ? scope.chs : [0]; }
+function scopeExtActive() { return scopeChList().some(c => c > 0); }
+// 入力 ch のしきい値の線の値とコマンド。自分は検出器のしきい値（SET_THRESH）、外部は入力ごとのトリガー水準（SET_SCOPE_THR）。
+function scopeThrOf(ch) { return parseInt(ch > 0 ? settings.scopeExtThr[ch - 1] : settings.threshSignal); }
+function scopeThrCommandOf(ch, v) { return ch > 0 ? `SET_SCOPE_THR:${ch},${v}` : `SET_THRESH:${v}`; }
+function scopeExtThrToSend(ch) { const v = parseInt(settings.scopeExtThr[ch - 1]); return v >= 1 ? v : 120; }
+
+// 見る入力の組み合わせを選ぶ（画面の「入力」）。いまの波形と保存用の行は前の組み合わせのものなので捨てる。
+// 保存ファイル（.wfm）の 1 本のヘッダには組み合わせが 1 つしか書けないため。
+// 古いファームは SET_SCOPE_CH を知らず何も返さない。3 秒待って確認が来なければ元に戻して知らせる。
+function scopeApplyCh(list) {
+  list = [...new Set(list.filter(c => c >= 0 && c <= 3))].sort((a, b) => a - b);
+  if (!modelProfile.scopeExt || !list.length || scopeSameList(list, scope.chs)) return;
+  scope.chs = list;
+  scope.chWant = list;
+  scope.traces = []; scope.raw = []; scope.count = 0; scope.bad = 0; scope.stamps = [];
+  if (state.isConnected && scope.active) {
+    sendCommand('SET_SCOPE_CH:' + list.join(','));
+    scope.chPending++;
+    for (const c of list) if (c > 0) sendCommand(`SET_SCOPE_THR:${c},${scopeExtThrToSend(c)}`);
+    scopeArmChTimer();
+  }
+  Bus.emit('device', 'scopeCh');
+  Bus.emit('scopeStats');
+  Bus.emit('scopeDraw');
+}
+// 1 つの入力を入れる / 外す（最後の 1 つは外せない）。
+function scopeToggleCh(ch) {
+  const cur = scope.chs;
+  if (cur.includes(ch)) { if (cur.length > 1) scopeApplyCh(cur.filter(c => c !== ch)); }
+  else scopeApplyCh(cur.concat(ch));
+}
+
+// 確認が 3 秒たっても来ないとき、画面を基板の実際の組み合わせ（確認のあった最後のもの）に戻す。
+function scopeArmChTimer() {
+  clearTimeout(scope.chTimer);
+  scope.chTimer = setTimeout(() => {
+    scope.chTimer = null;
+    scope.chPending = 0;
+    if (scope.chWant == null || scopeSameList(scope.chAck, scope.chWant)) { scope.chWant = null; return; }
+    scope.chWant = null;
+    scope.chs = scope.chAck.slice();
+    scope.traces = []; scope.raw = [];
+    showNotice('notice.scopeChFail');
+    Bus.emit('device', 'scopeCh');
+    Bus.emit('scopeDraw');
+  }, 3000);
+}
+
+// 基板が SCOPE_CH:<list> と答えた。切り替えが成功すれば選んだ組み合わせ、起動に失敗していれば元の組み合わせ
+// （ADC1 と ADC2 を 1 本の DMA に混ぜられないときは、外部 3 を外した組み合わせ）で返ってくる。
+function scopeChConfirmed(list) {
+  scope.chAck = list.slice();
+  if (scope.chPending > 0) scope.chPending--;
+  if (scope.chPending > 0) return;     // 続けて切り替えたときの途中の答え。最後の答えを待つ
+  const want = scope.chWant;
+  scope.chWant = null;
+  clearTimeout(scope.chTimer); scope.chTimer = null;
+  if (want && !scopeSameList(list, want)) {
+    const dropped3 = want.includes(3) && !list.includes(3) && want.length > 1 && scopeSameList(list, want.filter(c => c !== 3));
+    showNotice(dropped3 ? 'notice.scopeChDrop' : 'notice.scopeChFail');
+  }
+  scope.chs = list.slice();
+  scope.traces = []; scope.raw = [];
+  Bus.emit('device', 'scopeCh');
+  Bus.emit('scopeStats');
+  Bus.emit('scopeDraw');
+}
 
 function scopeOnLine(line) {
   const p = line.split(',');
+  const bad = () => { scope.bad++; Bus.emit('scopeStats'); };
   // 宣言された点数と実際の項目数が食い違う行は捨てる。
   // USB CDC の送信が詰まると行が途中で切れることがあるため。
-  if (p.length < 7) { scope.bad++; Bus.emit('scopeStats'); return; }
+  //   WF,<n>,<ms>,U,<npre>,<ntot>,<period_ns>,<v...>                          1 つの入力（どれかは SCOPE_CH: の答えで決まる）
+  //   WF,<n>,<ms>,M,<npre>,<ntot>,<period_ns>,<mask>,<trig_ch>,<入力の若い順に v...>   複数の入力（mask の bit0 = 自分、bit1〜3 = 外部 1〜3）
+  if (p.length < 7) return bad();
   const kind = p[3];
   const npre = +p[4], ntot = +p[5], periodNs = +p[6];
-  if (kind !== 'U' || !(ntot > 0) || !(npre >= 0) || npre >= ntot ||
-      p.length !== 7 + ntot || !(periodNs > 0)) {
-    scope.bad++; Bus.emit('scopeStats'); return;
-  }
-
-  const v = new Float32Array(ntot);
-  for (let i = 0; i < ntot; i++) {
-    const x = +p[7 + i];
-    if (!isFinite(x)) { scope.bad++; Bus.emit('scopeStats'); return; }
-    v[i] = x;
-  }
+  if (!(ntot > 0) || !(npre >= 0) || npre >= ntot || !(periodNs > 0)) return bad();
+  let chList, trigCh, head;
+  if (kind === 'U') {
+    if (scope.chAck.length !== 1) return bad();
+    chList = [scope.chAck[0]]; trigCh = chList[0]; head = 7;
+  } else if (kind === 'M') {
+    if (p.length < 9) return bad();
+    const mask = +p[7];
+    if (!(mask > 0 && mask <= 15)) return bad();
+    chList = [0, 1, 2, 3].filter(c => mask & (1 << c));
+    trigCh = +p[8]; head = 9;
+  } else return bad();
+  if (p.length !== head + chList.length * ntot) return bad();
 
   const dtUs = periodNs / 1000;
   // v2.1: ファームと同じ窓で読む（ベースラインは [-144, -24] µs の平均、ピークは [-12, +120] µs の最大）。
@@ -3363,12 +3551,23 @@ function scopeOnLine(line) {
     b0 = Math.max(0, at(-144)); b1 = Math.max(b0 + 1, Math.min(npre, at(-24) + 1));
     p0 = Math.max(0, at(-12)); p1 = Math.min(ntot, at(120) + 1);
   }
-  let base = 0;
-  for (let i = b0; i < b1; i++) base += v[i];
-  base = b1 > b0 ? base / (b1 - b0) : v[0];
-
-  let peak = -Infinity, pi = 0;
-  for (let i = p0; i < p1; i++) { const a = v[i] - base; if (a > peak) { peak = a; pi = i; } }
+  const chans = [];
+  for (let k = 0; k < chList.length; k++) {
+    const v = new Float32Array(ntot);
+    for (let i = 0; i < ntot; i++) {
+      const x = +p[head + k * ntot + i];
+      if (!isFinite(x)) return bad();
+      v[i] = x;
+    }
+    let base = 0;
+    for (let i = b0; i < b1; i++) base += v[i];
+    base = b1 > b0 ? base / (b1 - b0) : v[0];
+    let peak = -Infinity, pi = 0;
+    for (let i = p0; i < p1; i++) { const a = v[i] - base; if (a > peak) { peak = a; pi = i; } }
+    chans.push({ ch: chList[k], v, base, peak, tPeak: (pi - npre) * dtUs });
+  }
+  // 数字（ピーク・t_peak）の代表はトリガーを引いた入力（連続撮影は先頭）。
+  const prim = chans.find(c => c.ch === trigCh) || chans[0];
 
   scope.count++;
   scope.stamps.push(Date.now());
@@ -3378,7 +3577,7 @@ function scopeOnLine(line) {
 
   if (scope.frozen) { Bus.emit('scopeStats'); return; }
 
-  scope.traces.push({ v, npre, dtUs, base, peak, tPeak: (pi - npre) * dtUs, ntot });
+  scope.traces.push({ chans, v: prim.v, npre, dtUs, base: prim.base, peak: prim.peak, tPeak: prim.tPeak, ntot, trigCh: prim.ch });
   const keep = Math.max(1, (parseInt(settings.scopePersist) || 0) + 1);
   while (scope.traces.length > keep) scope.traces.shift();
 
@@ -3402,6 +3601,15 @@ function scopeEnter() {
     if (modelProfile.scopeTrig) {
       sendCommand('SET_SCOPE_TRIG:' + (settings.scopeTrig === 'FREE' ? 'FREE' : 'NORMAL'));
       sendCommand('SET_SCOPE_REARM:' + (parseInt(settings.scopeRearm) >= 0 ? parseInt(settings.scopeRearm) : 5));
+    }
+    // 入力（自分 / 外部 1〜3）。基板は起動のたびに 0（自分）に戻るので、開くたびに送り直す。
+    if (modelProfile.scopeExt) {
+      sendCommand('SET_SCOPE_CH:' + scope.chs.join(','));
+      for (const c of scope.chs) if (c > 0) sendCommand(`SET_SCOPE_THR:${c},${scopeExtThrToSend(c)}`);
+      scope.chAck = [0];               // 基板が実際にどの入力かは、確認が来るまで分からない（古いファームは [0] のまま）
+      scope.chPending = 1;
+      scope.chWant = scope.chs.slice();
+      scopeArmChTimer();
     }
     sendCommand('SET_SCOPE:ON');
   }
@@ -3533,7 +3741,7 @@ const demo = {
     vibMin: 20, vibMax: 120,
     bleName: 'CosmicRay',
   },
-  scope: { on: false, rate: 3, enterMs: 0, emitted: 0, nextMs: 0, rearm: 5, trig: 'NORMAL' },
+  scope: { on: false, rate: 3, enterMs: 0, emitted: 0, nextMs: 0, rearm: 5, trig: 'NORMAL', chs: [0], extThr: [120, 120, 120] },
   audio: null,
 };
 
@@ -3549,6 +3757,15 @@ demo.devs = {
     vibMin: 20, vibMax: 120,
     bleName: 'MuonFob',
     hv: 1,
+  },
+  // OTAMA: v2 と同じ仮想基板に、リング（既定は RING-PROTOCOL.md の値）を足したもの。GPS は無い（リングと排他）。
+  otama: {
+    threshold: 120, duty: 34, mode: 'DIGITAL', autoMargin: 50,
+    sd: false, ext: true, oled: true, buzzer: false, vib: false, gps: false,
+    beepMin: 500, beepMax: 4000, beepMs: 25,
+    vibMin: 20, vibMax: 120,
+    bleName: 'CosmicRay',
+    ringOn: true, ringCfg: Object.assign({}, RING_DEFAULTS),
   },
   // v2.1: 値は 2026-11-15 の 1 枚目の実機の初回起動（CALIBRATE の結果）に合わせた。
   // しきい値はベースラインからの高さ、VTH はアンプ出力の絶対電圧 [mV]、HV は固定で監視だけ。
@@ -3814,38 +4031,28 @@ function demoEmitWaveformV21(tMs, adc, base) {
 
 // free = 連続撮影（トリガーなし）。トリガーを待たずに窓を出すので、たいていはベースライン
 // とノイズだけで、窓の中に事象が入ったときだけパルスが見える。
-function demoEmitWaveform(tMs, free) {
-  const G = demoWaveGeom();
-  const npre = G.pre;
-  const ntot = G.pre + 1 + G.post;
-  const dtUs = G.periodNs / 1000;
-  const base = demoBaseline();
-  const winSec = ntot * dtUs / 1e6;
-  const shower = (tMs < demo.burstUntilMs) && Math.random() < 0.75;
-  const pulse = !free || Math.random() < 1 - Math.exp(-demoRate(tMs) * winSec);
-  const amp = pulse ? demoSampleAdcTrue(shower) - base : 0;
+// 見ている入力の一覧（デモの仮想基板）。
+function demoScopeChs() { return (demo.scope.chs && demo.scope.chs.length) ? demo.scope.chs : [0]; }
+function demoScopeLevel(ch) { return ch > 0 ? demo.scope.extThr[ch - 1] : demo.dev.threshold; }
 
-  // パルスの起点はトリガ点の 4〜12us 前。コンパレータが出てから DMA のトリガ点まで
-  // に ISR ぶんの遅れがあるので、実機でもトリガ点ではピークホールドが既に頂点に
-  // 達している (実測平均波形も t=-12us は地、t=0 が頂点)。どこにずれるかは事象ごとに
-  // 違うので、頂点直後の減衰の位相が少しずつばらつく。
-  // 連続撮影ではトリガ点がないので、窓のどこに来てもよい。
-  const tStart = free ? Math.random() * (ntot * dtUs - 100) - npre * dtUs
-                      : -(4 + 8 * Math.random());
+// 1 つの入力の 1 窓ぶんの波形。ピークホールド出力の形（立ち上がって、ゆっくり下がる）。
+// 外部の入力（ext）は、相手が自分のイベントを処理したあと（トリガーの約 70〜120 us 後）にホールドを放電するので、
+// そこで基線に落ちる。
+function demoPulseTrace(G, npre, ntot, dtUs, base, pulse, amp, tStart, ext, free, tMs, winSec, canPile) {
   const tau = G.tauUs * (0.88 + 0.24 * Math.random());
-
+  const cutUs = 70 + 50 * Math.random();
   const raw = new Float64Array(ntot);
   let mx = 0;
   if (pulse) {
     for (let i = 0; i < ntot; i++) {
       const t = (i - npre) * dtUs - tStart;
-      const s = (t < 0) ? 0 : (1 - Math.exp(-t / G.riseUs)) * Math.exp(-t / tau);
+      const s = (t < 0 || (ext && t > cutUs)) ? 0 : (1 - Math.exp(-t / G.riseUs)) * Math.exp(-t / tau);
       raw[i] = s;
       if (s > mx) mx = s;
     }
   }
   // 次の事象が窓の中に入ってくる = パイルアップ。レートを上げると実際に増える。
-  if (pulse && !free && Math.random() < 1 - Math.exp(-demoRate(tMs) * winSec)) {
+  if (canPile && pulse && !free && !ext && Math.random() < 1 - Math.exp(-demoRate(tMs) * winSec)) {
     const t2 = Math.random() * (ntot - npre) * dtUs;
     const amp2 = (demoSampleAdc(false) - base) / Math.max(1, amp);
     const tau2 = G.tauUs * (0.88 + 0.24 * Math.random());
@@ -3855,30 +4062,81 @@ function demoEmitWaveform(tMs, free) {
       raw[i] += amp2 * mx * (1 - Math.exp(-t / G.riseUs)) * Math.exp(-t / tau2);
     }
   }
-
   const k = (mx > 0) ? amp / mx : 0;
   const v = new Array(ntot);
   for (let i = 0; i < ntot; i++) {
-    let s = Math.round(base + raw[i] * k + demoRandN() * DEMO_NOISE_LSB);
-    if (s < 0) s = 0;
-    if (s > ADC_MAX) s = ADC_MAX;
-    v[i] = s;
+    let x = Math.round(base + raw[i] * k + demoRandN() * DEMO_NOISE_LSB);
+    if (x < 0) x = 0;
+    if (x > ADC_MAX) x = ADC_MAX;
+    v[i] = x;
+  }
+  return v;
+}
+
+// free = 連続撮影（トリガーなし）。トリガーを待たずに窓を出すので、たいていはベースライン
+// とノイズだけで、窓の中に事象が入ったときだけパルスが見える。
+// 複数の入力を同時に見ているときは、ファームと同じく 1 チャンネルあたりの間隔が 12 us × 入力の数になり、
+// どれかがトリガー水準を超えたら全部の入力を同じ時刻の窓で出す（M 行）。
+function demoEmitWaveform(tMs, free) {
+  const G = demoWaveGeom();
+  const chs = demoScopeChs();
+  const n = chs.length;
+  const npre = G.pre;
+  const ntot = G.pre + 1 + G.post;
+  const periodNs = G.periodNs * n;
+  const dtUs = periodNs / 1000;
+  const winSec = ntot * dtUs / 1e6;
+  const shower = (tMs < demo.burstUntilMs) && Math.random() < 0.75;
+  // 外部検出器の入力（ANA_IN）は相手のピークホールド出力で、静止値は自分と少し違う
+  const baseOf = ch => demoBaseline() + (ch > 0 ? 3 : 0);
+
+  // トリガーを引く入力と、その波高・パルスの起点。
+  // パルスの起点はトリガ点の 4〜12us 前。コンパレータが出てから DMA のトリガ点まで
+  // に ISR ぶんの遅れがあるので、実機でもトリガ点ではピークホールドが既に頂点に
+  // 達している (実測平均波形も t=-12us は地、t=0 が頂点)。どこにずれるかは事象ごとに
+  // 違うので、頂点直後の減衰の位相が少しずつばらつく。
+  // 連続撮影ではトリガ点がないので、窓のどこに来てもよい。
+  const trig = chs[Math.floor(Math.random() * n)];
+  const pulse0 = !free || Math.random() < 1 - Math.exp(-demoRate(tMs) * winSec);
+  const amp0 = pulse0 ? demoSampleAdcTrue(shower) - baseOf(trig) : 0;
+  // トリガーモードで、波高がその入力のトリガー水準に届かなければ、実機でも波形は出ない
+  if (trig > 0 && !free && baseOf(trig) + amp0 <= demoScopeLevel(trig)) return;
+  const tStart0 = free ? Math.random() * (ntot * dtUs - 100) - npre * dtUs
+                       : -(4 + 8 * Math.random());
+
+  const parts = [];
+  for (const ch of chs) {
+    const base = baseOf(ch);
+    let pulse = pulse0, amp = amp0, tStart = tStart0;
+    if (ch !== trig) {
+      // 同じ粒子が通った検出器は、ほぼ同時に鳴る（空気シャワーのときは高い確率で）。通らなかった入力は基線のまま。
+      pulse = pulse0 && Math.random() < (shower ? 0.85 : 0.4);
+      amp = pulse ? Math.max(5, demoSampleAdc(false) - base) : 0;
+      tStart = tStart0 + (Math.random() - 0.5) * 6;
+    }
+    parts.push(demoPulseTrace(G, npre, ntot, dtUs, base, pulse, amp, tStart, ch > 0, free, tMs, winSec, ch === trig));
   }
 
   demo.scope.emitted++;
-  processLine('WF,' + demo.scope.emitted + ',' + Math.round(tMs - demo.scope.enterMs) +
-              ',U,' + npre + ',' + ntot + ',' + G.periodNs + ',' + v.join(','));
+  const head = 'WF,' + demo.scope.emitted + ',' + Math.round(tMs - demo.scope.enterMs);
+  if (n === 1) {
+    processLine(head + ',U,' + npre + ',' + ntot + ',' + periodNs + ',' + parts[0].join(','));
+  } else {
+    const mask = chs.reduce((m, c) => m | (1 << c), 0);
+    processLine(head + ',M,' + npre + ',' + ntot + ',' + periodNs + ',' + mask + ',' + (free ? 9 : trig) + ',' +
+                parts.map(a => a.join(',')).join(','));
+  }
 }
 
 // ファームの再アームの規則。トリガーモードでは、ベースライン（約 86）が再アームの水準より
 // 下まで来ないと、波形は 1 本も出ない。水準 = しきい値 − オフセット（既定 5）。
-function demoScopeRearmLevel() {
-  return Math.max(0, demo.dev.threshold - demo.scope.rearm);
+function demoScopeRearmLevel(ch) {
+  return Math.max(0, demoScopeLevel(ch || 0) - demo.scope.rearm);
 }
 function demoScopeCanArm() {
   // 再アームは、ベースラインがノイズで水準以下まで落ちたときに掛かる。水準が、ベースラインの
-  // 4σ 下より低いと、その落ち込みがほとんど来ないので、波形は実質出ない。
-  return demoScopeRearmLevel() >= DEMO_BASELINE - Math.ceil(4 * DEMO_NOISE_LSB);
+  // 4σ 下より低いと、その落ち込みがほとんど来ないので、波形は実質出ない。どれか 1 つの入力が掛かれば出る。
+  return demoScopeChs().some(ch => demoScopeRearmLevel(ch) >= DEMO_BASELINE - Math.ceil(4 * DEMO_NOISE_LSB));
 }
 
 // --- ブザー (Web Audio) -----------------------------------------------------
@@ -3955,6 +4213,7 @@ function demoCommand(cmd) {
   const threshLine = () => 'THRESH:' + d.threshold + ' DUTY:' + d.duty;
   const clampI = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
+  if (modelProfile.id === 'otama' && demoCommandOtama(cmd, d, say)) return;
   if (modelProfile.id === 'okome' && demoCommandOkome(cmd, d, say)) return;
   if (modelProfile.id === 'v21' && demoCommandV21(cmd, d, say)) return;
 
@@ -4109,6 +4368,22 @@ function demoCommand(cmd) {
     say('SCOPE_TRIG:' + demo.scope.trig);
   } else if (cmd === 'GET_SCOPE_TRIG') {
     say('SCOPE_TRIG:' + demo.scope.trig);
+  } else if (cmd.startsWith('SET_SCOPE_CH:')) {
+    // 0 = 自分の A0、1〜3 = 外部検出器。カンマで区切って複数。読めない値は全体を無視する（実機と同じ）
+    const parts = cmd.slice(13).split(',').map(x => x.trim());
+    if (parts.length && parts.every(x => /^[0-3]$/.test(x))) {
+      demo.scope.chs = [...new Set(parts.map(Number))].sort((a, b) => a - b);
+      demo.scope.nextMs = 0;
+    }
+    say('SCOPE_CH:' + demoScopeChs().join(','));
+  } else if (cmd === 'GET_SCOPE_CH') {
+    say('SCOPE_CH:' + demoScopeChs().join(','));
+  } else if (cmd.startsWith('SET_SCOPE_THR:')) {
+    const m = /^(\d+),(\d+)$/.exec(cmd.slice(14).trim());
+    if (m && +m[1] >= 1 && +m[1] <= 3 && +m[2] >= 1 && +m[2] <= ADC_MAX) demo.scope.extThr[+m[1] - 1] = +m[2];
+    say('SCOPE_THR:' + demo.scope.extThr.join(','));
+  } else if (cmd === 'GET_SCOPE_THR') {
+    say('SCOPE_THR:' + demo.scope.extThr.join(','));
   } else if (cmd.startsWith('SET_SCOPE:')) {
     demoSetScope(cmd.slice(10).toUpperCase() === 'ON');
   } else if (cmd === 'GET_SCOPE') {
@@ -4131,6 +4406,67 @@ function demoCommand(cmd) {
       }
     }
   }
+}
+
+// OTAMA（LED リング版）のファームだけが答えるコマンド（RING-PROTOCOL.md）。処理したら true を返し、
+// 残りは demoCommand の共通の処理（v2 と同じ）に任せる。
+const demoRingLine = c => 'RINGCFG: BR:' + c.br + ' STYLE:' + c.style + ' PAL:' + c.pal + ' IDLE:' + c.idle + ' RARE:' + c.rare;
+function demoCommandOtama(cmd, d, say) {
+  if (cmd === 'GET_RING') {
+    say(d.ringOn ? 'RING:ON' : 'RING:OFF');
+    say(demoRingLine(d.ringCfg), 20);
+  } else if (cmd.startsWith('SET_RING:')) {
+    const a = cmd.slice(9);
+    if ((a === 'ON' || a === 'OFF') && (a === 'ON') !== d.ringOn) {
+      d.ringOn = a === 'ON';
+      say(d.ringOn ? 'RING:ON' : 'RING:OFF');
+      say(demoRingLine(d.ringCfg), 20);
+      say('### RING: setting saved. Restarting in 1s...', 40);
+      // 実機は保存して 1 秒待って再起動する（BLE 名の変更と同じ）。計数・時間・オシロは 0 / OFF から。
+      demo.nextEventMs = Math.max(demo.nextEventMs, performance.now() + 2500);
+      setTimeout(() => {
+        if (!demo.on) return;
+        const now = performance.now();
+        demo.scope.on = false;
+        demo.pcTime = null;
+        demoResetCounters(now);
+        demo.nextEventMs = now + 1000;
+        demoBootBanner();
+      }, 1500);
+    } else {
+      say(d.ringOn ? 'RING:ON' : 'RING:OFF');
+      say(demoRingLine(d.ringCfg), 20);
+    }
+  } else if (/^SET_RING_(BR|STYLE|PAL|IDLE|RARE):/.test(cmd)) {
+    const m = /^SET_RING_(BR|STYLE|PAL|IDLE|RARE):(.*)$/.exec(cmd);
+    const key = m[1].toLowerCase(), lim = RING_LIMITS[key];
+    const n = /^\d+$/.test(m[2]) ? parseInt(m[2]) : NaN;
+    if (n >= lim[0] && n <= lim[1]) { d.ringCfg[key] = n; say(demoRingLine(d.ringCfg)); }
+    else say('### RING: bad value (' + m[1] + ' ' + lim[0] + '-' + lim[1] + ')');
+  } else if (cmd.startsWith('RING_PREVIEW:')) {
+    // 試し光り: 波高 x = p/100 が来たものとして、今の設定で 1 回光らせる（計数には入らない）
+    const raw = cmd.slice(13);
+    const p = /^\d+(\.\d+)?$/.test(raw) ? parseFloat(raw) : NaN;
+    if (!(p >= 0 && p <= 100)) say('### RING: bad value (PREVIEW 0-100)');
+    else if (!d.ringOn) say('### RING: preview skipped (ring off)');
+    else if (demo.scope.on) say('### RING: preview skipped (scope on)');
+    else say('### RING: preview x=' + (p / 100).toFixed(2));
+  } else if (cmd === 'RING_TEST') {
+    // 配線テスト: 実機は約 5 秒かかる（1〜16 番を赤・緑・青の順に 1 個ずつ、最後に全部を暗い白で）。デモは短く済ませる
+    if (!d.ringOn) say('### RING: test skipped (ring off)');
+    else if (demo.scope.on) say('### RING: test skipped (scope on)');
+    else say('### RING: wiring test done', 1200);
+  } else if (cmd === 'GET_GPS' || cmd === 'SET_GPS:OFF') {
+    say('GPS:OFF');
+  } else if (cmd === 'SET_GPS:ON') {
+    say('### GPS: GPIO21 drives the LED ring. Send SET_RING:OFF first (restarts), then SET_GPS:ON.');
+    say('GPS:OFF', 40);
+  } else if (cmd === 'GET_VER') {
+    say('VER:FW=' + DEMO_FW_OTAMA.fw + ' BOARD=v2 BUILD=' + DEMO_FW_OTAMA.build);
+  } else {
+    return false;
+  }
+  return true;
 }
 
 // OKOME（MUON FOB）の実機ファームが OHASHI と違う答え方をするコマンド。処理したら true を返し、
@@ -4381,7 +4717,8 @@ function demoUtcBase() {
 }
 
 // デモの v2 基板が名乗る版。ファーム（FW_VERSION / FW_BUILD）と同じ値にしておく。
-const DEMO_FW = { fw: '2.0.0', build: '2026-11-20b' };
+const DEMO_FW = { fw: '2.0.0', build: '2026-12-14' };
+const DEMO_FW_OTAMA = { fw: '2.0.0', build: '2026-11-29-ring' };   // リング版の BUILD は本体の版 + "-ring"
 
 // デモの microSD の中身（SD_LIST / SD_READ 用）。LOG0001 は前の測定の合成ログ、LOG0002 は今の測定で
 // このページが受け取ったイベントをファームの書式で並べたもの。一覧を読んだ時点の中身で固定する。
@@ -4521,14 +4858,16 @@ function demoBootBanner() {
     ].forEach((l, i) => setTimeout(() => { if (demo.on) processLine(l); }, 60 + i * 30));
     return;
   }
+  const fwInfo = modelProfile.id === 'otama' ? DEMO_FW_OTAMA : DEMO_FW;
   const lines = [
     'Booting v2...',
     '### Accel Kitchen',
     '### https://accel-kitchen.com/',
     '### info@accel-kitchen.com',
-    '### Firmware: FW=' + DEMO_FW.fw + ' BOARD=v2 BUILD=' + DEMO_FW.build,
+    '### Firmware: FW=' + fwInfo.fw + ' BOARD=v2 BUILD=' + fwInfo.build,
     '### DEMO BOARD - synthetic data, no hardware attached',
     '### Signal threshold: ' + d.threshold + ' (Duty ' + d.duty + ')',
+    ...(modelProfile.id === 'otama' ? [d.ringOn ? 'RING:ON' : 'RING:OFF', demoRingLine(d.ringCfg)] : []),
     '### Event Time[us] ADC[0-4095] Deadtime[us] Temp[C] Hum[%] Press[hPa] Dig1 Dig2 Dig3 Ana1 Ana2 Ana3',
   ];
   lines.forEach((l, i) => setTimeout(() => { if (demo.on) processLine(l); }, 60 + i * 40));
@@ -4552,7 +4891,7 @@ function connectDemo() {
   demo.count = 0;
   demo.deadtimeUs = 0;
   demo.phase = Math.random() * Math.PI * 2;
-  demo.scope = { on: false, rate: parseInt(settings.scopeRate) || 3, enterMs: 0, emitted: 0, nextMs: 0 };
+  demo.scope = { on: false, rate: parseInt(settings.scopeRate) || 3, enterMs: 0, emitted: 0, nextMs: 0, chs: [0], extThr: [120, 120, 120] };
   // BLE 名は画面の入力欄をそのまま名乗る。デモが勝手に別名を保存して、
   // 次に実機へ BLE 接続するときの名前フィルタを壊さないため。
   demo.dev = demo.devs[modelProfile.id] || demo.devs.v2;

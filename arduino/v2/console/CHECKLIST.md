@@ -49,6 +49,26 @@ Web Serial そのもの（ポートの選択・開く・DTR/RTS）は通って�
 書き込みページ（`flash.html`）は v2 / v2.1 / OKOME / v1 のタブを持つ（2026-11-21）。v2.1 は ESP Web Tools（`firmware/cosmicray-v21.bin`、手順は v2 と同じ）、OKOME は nRF52840 なので UF2 のダウンロードと XIAO-BOOT ドライブへのコピーの案内（ブラウザからの直接の書き込みは無し）。ヘッダーの「書き込み」は全機種に出て、機種のタブ（`#v2` `#v21` `#okome`）で開く。v2 のファームを v2.1 基板に書くと動かない（逆も同じ）ので、ページに警告を出している。
 マニュアル（`manual.html`）に v2.1 の章はまだ無い。
 
+## OTAMA（お玉。LED リング版。2026-11-29 追加）
+
+OHASHI と同じページ・同じ `core.js` を、機種プロファイル `otama`（`MODEL_PROFILES.otama`、`localStorage.detectorModel` = `otama`）で使う。
+相手のファームは `arduino/v2/COSMICRAY_DETECTOR_ESP32-S3-Nano-v2-ringLED-full`（本体ファーム 2.0.0 にリングを足したもの。BUILD の末尾が `-ring`）。
+リングの設定コマンドと応答の形は、同じフォルダの `RING-PROTOCOL.md` が正。
+**この表の確認はすべて「デモ」まで。リング付きの実機にはまだつないでいない**（実機のファームの応答は `RING-PROTOCOL.md` の文言に合わせた模擬）。
+
+| ID | 機能 | 場所 | 確認 |
+|---|---|---|---|
+| O1 | OTAMA のカード（図は `assets/img/model-otama.webp`。試作機の写真から切り出した 4:3。紋章・ステッカーはまだ無い）。カードは 5 枚になったので、1500 px 以上は 1 列に 5 枚、1180〜1499 px は 3 枚 + 2 枚、900 px 前後は 2 列、600 px 以下は 1 枚ずつ。選ぶと見出しの横が `OTAMA · LED RING` | `index.html` の選ぶ画面、`console.css`、`ui.js` の `applyModel` | デモ（1366 / 700 / 375 px、日英） |
+| O2 | 機種プロファイル `otama`: v2 と同じ行・同じコマンド（PWM あり、ESP32-S3、`GET_VER` / `SET_TIME` あり）。接続直後の問い合わせから `GET_GPS` を外し `GET_RING` を足す。Bluetooth の既定名は `CosmicRay`、覚える名前は別のキー（`bleName_otama`）。保存ファイルの列は OHASHI と同じなのでファイル名は変えない（先頭に `# Detector model: OTAMA (LED ring)` と `# LED ring: BR … STYLE … PAL … IDLE … RARE …` の注釈行を足す）。ファームの更新通知は出さない（書き込みページの manifest は v2 のファームで、書くとリングが消える）。設定の控えには PWM とリングの設定（BR / STYLE / PAL / IDLE / RARE。ON/OFF は再起動を伴うので入れない）を入れ、GPS は入れない | `core.js` の `MODEL_PROFILES` / `buildFileHeader` / `buildSettingsBackup` / `settingsRestoreCommands` / `checkFirmwareUpdate` | デモ（接続直後に `GET_BLENAME … GET_VER, GET_RING, SET_TIME` の順で送ること） |
+| O3 | 詳細設定 > LED リング（OTAMA だけ。ナビにも出る）: リングの ON/OFF（確認ダイアログで「再起動する・計数は 0 から・GPS が ON なら先に OFF」と知らせる。`SET_RING:ON|OFF`）、明るさ 4〜120（つまみを止めて 0.25 秒後に 1 回だけ `SET_RING_BR`。USB の電流の目安とノイズの注意つき）、光り方（ふわっと / きらっと / さざ波。さざ波は演出で、方向を表さないと書いてある。`SET_RING_STYLE`）、色の割り当て（虹 / 色覚に優しい。`SET_RING_PAL`。帯の見本は `RING-PROTOCOL.md` の式で描く）、待機中の表示（消灯 / 白い点 / 呼吸。`SET_RING_IDLE`）、大きな信号は 2 回光る（`SET_RING_RARE`）。GPS のスイッチと欄は OTAMA では隠す | `index.html`（`#adv-ring`）、`ui.js` の `renderRing` と `bindControls` | デモ（全部の操作で送ったコマンドと、返事に追従する画面を確認。日英） |
+| O4 | 画面は基板の返事に合わせる（先回りして描かない）: `RING:ON|OFF` と `RINGCFG: BR:… STYLE:… PAL:… IDLE:… RARE:…` を読む。知らないキーは読み飛ばし、範囲外の値は捨てる。再接続・再起動のあとも `GET_RING` で取り直す。`### RING: …`（範囲外・再起動・試し光り・配線テスト・GPS の拒否）は 1 行の文にして出す | `core.js` の `parseRingLine` / `parseRingInfo`、`ui.js` の `ringMsgText` | デモ |
+| O5 | リングの設定に未対応のファーム（古いリング版や、リングの無い v2）: 問い合わせが済んでも `RINGCFG` が来なければ「ファームがリングの設定に対応していません」と出し、設定の欄・試し光り・配線テストは使えなくする（ON/OFF のスイッチは残す） | `ui.js` の `renderRing` | デモ（`GET_RING` に `RING:ON` だけ返し `RINGCFG` を返さない模擬） |
+| O6 | 試し光り（`RING_PREVIEW:<0-100>`。計数・保存には入らない）と配線テスト（`RING_TEST`。基板が約 5.6 秒止まるので、押したあと 6 秒はボタンを押せない）。リングが OFF のときは使えない | `ui.js` | デモ（配線テストの終わりの返事はデモでは 1.2 秒後） |
+| O7 | デモの仮想基板（`demo.devs.otama`）: `GET_RING` / `SET_RING:*`（変えたら 1 秒後に再起動、起動ヘッダーに `RING:` と `RINGCFG:`）/ `SET_RING_*`（範囲外は `### RING: bad value (…)`）/ `RING_PREVIEW:` / `RING_TEST` / `GET_VER`（BUILD `2026-11-29-ring`）/ `SET_GPS:ON`（拒否）。設定は仮想基板が覚えていて、同じページのうちは接続し直しても残る | `core.js` の `demoCommandOtama` / `demoBootBanner` | デモ |
+
+書き込みページ（`flash.html`）に OTAMA のタブを足した（2026-11-29）。**OTAMA 用のファームの配布（.bin と manifest）はまだ無い**ので、ダウンロードのボタンは無く、「v2 のファームを書くとリングが消える・リング版のソースの場所」の案内だけ。v2 のタブにも OTAMA に書かない注意を足した。
+リングの実機の確認（光り方・色・明るさ・試し光り・配線テスト・ON/OFF の再起動・GPS との排他・ブラウザからの USB / Bluetooth）は、実機で確認すること。
+
 ## マニュアルと解析（2026-10-07 追加）
 
 | ID | 機能 | 場所 | 確認 |
@@ -144,6 +164,7 @@ Web Serial そのもの（ポートの選択・開く・DTR/RTS）は通って�
 | O5 | 計数停止中 mm:ss | オシロ中も計数の画面と同じ配色のまま、ヘッダに常に表示。別のページが ON のまま残した場合は計測画面のヘッダにコーラルのチップ | デモ |
 | O8 | v1.html のオシロでもしきい値の線をドラッグ / キーで動かせる。離したとき（キーは 0.4 秒後）に `SET_THRESH:信号,リセット` を 1 回送る（Nano 版はこの形しか受けないので、ESP32-S3 版にも同じ形）。リセットは「信号 − ドラッグ前の差」で、0 で頭打ちになっても差は覚えている。再アームの線が連動する | 描画面。縦軸自動のときは、つかんでいる間だけ縦軸を固定する | デモ（Nano / ESP32-S3 の両方。実機・Bluetooth・タッチは未確認） |
 | O9 | オシロの画面も計数の画面と同じ紙とインクの配色（夜色の背景は使わない）。ヘッダ・ボタン・入力欄・切り替え・波形の画面・数字・注意文、v1.html も同じ | オシロ画面全体 | デモ（V2 と v1 の両方、1366×768 と 375 px 幅） |
+| O10 | オシロで外部検出器 1〜3 の入力（ANA_IN）を、自分の A0 と一緒に最大 4 つまで同時に見る。「入力」は切り替えボタン（複数を選べる。最後の 1 つは外せない）で、色を分けて重ねる（凡例つき）。入力ごとにしきい値の線があり、外部の線は「トリガー水準」（`SET_SCOPE_THR:<ch>,<n>`、既定 120）、自分の線は検出器のしきい値（`SET_THRESH`）。線は入力ごとにドラッグでき、←→で入力を選んで↑↓で動かせる。トリガーは、どれかの入力が自分の線を超えたとき。波形はすべての入力を同じ窓で出す（`WF,…,M,…`）。入力が増えると 1 入力あたりの間隔が 12 µs × 入力の数に粗くなり、ファームが実測した間隔を使う。選び直すと波形と .wfm 用の行を捨てる（先頭の `ch=` が 1 組に決まるため）。基板の確認（`SCOPE_CH:<list>`）が 3 秒来なければ、古いファームとみなして元の組み合わせに戻し、知らせる。外部 3 を他と混ぜて起こせないときは、外部 3 を外した組み合わせが返り、そう知らせる。v2 と OTAMA だけ（`scopeExt`）。外部 3 は ADC2（単独は ADC2 単独の DMA、混在は ADC1 + ADC2 の混在 DMA） | 「入力」（オシロ画面の上段の先頭）、`core.js` の `scopeToggleCh` / `scopeApplyCh` / `scopeChConfirmed` / `scopeOnLine`（`M` 行）、`charts.js` | デモ（複数の入力の重ね表示、しきい値の線のドラッグ、古いファーム・外部 3 脱落の通知。外部の波形は相手のホールドの放電で 70〜120 µs 後に基線へ落ちる形）。ファームはコンパイルのみ。実機（外部 1〜3 の実信号、複数入力の実測の間隔、外部 3 の ADC2、ADC1 + ADC2 の混在 DMA）は未確認 |
 
 ## デモ
 

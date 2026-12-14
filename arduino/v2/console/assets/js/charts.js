@@ -287,13 +287,23 @@ function drawRate(canvas) {
 // being held. The vertical range is frozen for the length of a drag: with the axis fitting the
 // traces it would otherwise move under the pointer every time a waveform arrives.
 const scopeView = {
-  plot: null,    // { padL, padT, pw, ph, yLo, yHi, thrY } of the last draw; thrY is null while the line is not grabbable
-  drag: null,    // { thr, yLo, yHi } while the line is held
-  hover: false,  // the pointer is over the line
+  plot: null,    // { padL, padT, pw, ph, yLo, yHi, thrs } of the last draw; thrs = [{ ch, y }] of the lines that can be grabbed (empty while not connected)
+  drag: null,    // { ch, thr, start, base, yLo, yHi, dy } while a line is held
+  hover: null,   // the input whose line the pointer is over (null: none)
+  kbCh: null,    // the input whose line the arrow keys move
   range: null,   // [yLo, yHi] of the last auto-fitted draw
 };
 // Time axis until the first waveform arrives: SCOPE_PRE 32 and SCOPE_POST 128 points, 12 µs each
 const SCOPE_T0_DEFAULT = -384, SCOPE_T1_DEFAULT = 1536;
+
+// 入力ごとの色（自分 = 信号の青緑、外部 1〜3 = 琥珀・紫・墨）。紙の上で見分けがつくように、明るさと色相をずらしてある。
+const SCOPE_CH_COLORS = ['#2E8BA0', '#B87A12', '#7A5BB5', '#2A2730'];
+function scopeChColor(ch) { return SCOPE_CH_COLORS[ch] || SCOPE_CH_COLORS[0]; }
+function scopeChName(ch) { return ch === 0 ? t('scope.chSelf') : t('scope.chExt', { n: ch }); }
+function scopeHexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
 
 // v2.1 の信号しきい値は「ベースラインからの高さ」なので、線は最新の波形のベースライン
 // （トリガー前の平均）の上に引く。v2 / OKOME のしきい値は ADC の値そのもの（0 を返す）。
@@ -326,17 +336,22 @@ function drawScope(canvas) {
   ctx.lineWidth = 1;
   ctx.strokeRect(padL + 0.5, padT + 0.5, pw - 1, ph - 1);
 
-  // The axes and the threshold line are drawn before the first waveform too: with the
+  // The axes and the threshold lines are drawn before the first waveform too: with the
   // threshold set too high none ever arrives, and the line is the way to bring it down.
+  const chs = scopeChList();          // the inputs being shown (one or several)
+  const multi = chs.length > 1;
+  const extOnly = !multi && chs[0] > 0;
   const traces = scope.traces;
   const ref = traces[traces.length - 1];
   const t0 = ref ? -ref.npre * ref.dtUs : SCOPE_T0_DEFAULT;
   const t1 = ref ? (ref.ntot - 1 - ref.npre) * ref.dtUs : SCOPE_T1_DEFAULT;
 
-  // the value being dragged wins over the one in the threshold box
-  const thr = scopeView.drag ? scopeView.drag.thr : parseInt(settings.threshSignal);
-  if (isFinite(thr)) canvas.setAttribute('aria-valuenow', String(thr));
-  const thrA = isFinite(thr) ? thr + scopeThrBase() : thr;   // where the line sits on the ADC axis
+  // each input has a line of its own (the board's threshold for its own A0, a trigger level for each external input);
+  // the value being dragged wins over the one in the settings
+  const thrOf = ch => (scopeView.drag && scopeView.drag.ch === ch) ? scopeView.drag.thr : scopeThrOf(ch);
+  const thrAOf = ch => { const v = thrOf(ch); return isFinite(v) ? v + scopeThrBase() : v; };   // where the line sits on the ADC axis
+  const kb = chs.includes(scopeView.kbCh) ? scopeView.kbCh : chs[0];
+  if (isFinite(thrOf(kb))) canvas.setAttribute('aria-valuenow', String(thrOf(kb)));
 
   let yLo, yHi;
   if (scopeView.drag) {
@@ -346,21 +361,26 @@ function drawScope(canvas) {
     if (traces.length) {
       yLo = Infinity; yHi = -Infinity;
       for (const tr of traces) {
-        for (let i = 0; i < tr.ntot; i++) {
-          if (tr.v[i] < yLo) yLo = tr.v[i];
-          if (tr.v[i] > yHi) yHi = tr.v[i];
+        for (const c of tr.chans) {
+          for (let i = 0; i < tr.ntot; i++) {
+            if (c.v[i] < yLo) yLo = c.v[i];
+            if (c.v[i] > yHi) yHi = c.v[i];
+          }
         }
       }
       const pad = Math.max(4, (yHi - yLo) * 0.08);
       yLo -= pad; yHi += pad;
     } else if (scopeView.range) {
-      // no waveform (yet): keep the range the line was last shown in, so that it does not jump on release
+      // no waveform (yet): keep the range the lines were last shown in, so that it does not jump on release
       [yLo, yHi] = scopeView.range;
     }
-    // the axis fits the threshold line as well: out of the plot it could not be grabbed
-    if (isFinite(thrA) && (thrA < yLo || thrA > yHi)) {
-      const tp = Math.max(4, (yHi - yLo) * 0.08);
-      yLo = Math.min(yLo, thrA - tp); yHi = Math.max(yHi, thrA + tp);
+    // the axis fits the threshold lines as well: out of the plot one could not be grabbed
+    for (const ch of chs) {
+      const thrA = thrAOf(ch);
+      if (isFinite(thrA) && (thrA < yLo || thrA > yHi)) {
+        const tp = Math.max(4, (yHi - yLo) * 0.08);
+        yLo = Math.min(yLo, thrA - tp); yHi = Math.max(yHi, thrA + tp);
+      }
     }
     scopeView.range = [yLo, yHi];
   } else {
@@ -382,14 +402,24 @@ function drawScope(canvas) {
     ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + pw, y); ctx.stroke();
   }
 
-  // signal threshold: drag it (ui.js). The grip and the hint show only when it can be dragged.
-  let thrY = null;
-  if (isFinite(thrA) && (scopeView.drag || (thrA >= yLo && thrA <= yHi))) {
+  // Free-run has no trigger point and nothing to re-arm. (v2.1 has neither: every waveform
+  // comes from a comparator trigger.)
+  const free = modelProfile.scopeTrig && settings.scopeTrig === 'FREE';
+
+  // threshold lines: drag one (ui.js). The grip and the hint show only when it can be dragged.
+  // Alone, the board's own line keeps its old look (coral); with several inputs each line has its input's colour.
+  const grab = state.isConnected;
+  const thrs = [];
+  chs.forEach((ch, k) => {
+    const thr = thrOf(ch), thrA = thrAOf(ch);
+    if (!(isFinite(thrA) && (scopeView.drag || (thrA >= yLo && thrA <= yHi)))) return;
     const y = Math.min(padT + ph, Math.max(padT, yOf(thrA)));
-    const live = !!scopeView.drag, hot = live || scopeView.hover;
-    const grab = state.isConnected;
-    thrY = grab ? y : null;
-    ctx.strokeStyle = hot ? CH.coral2 : 'rgba(200,101,78,0.9)';
+    const live = !!(scopeView.drag && scopeView.drag.ch === ch), hot = live || scopeView.hover === ch;
+    if (grab) thrs.push({ ch, y, gx: padL + pw - 6 - k * 40 - 17 });   // gx: centre of its grip, which tells lines at the same height apart
+    const legacy = !multi && ch === 0;
+    const col = legacy ? 'rgba(200,101,78,0.9)' : scopeHexA(scopeChColor(ch), 0.9);
+    const colHot = legacy ? CH.coral2 : scopeChColor(ch);
+    ctx.strokeStyle = hot ? colHot : col;
     ctx.lineWidth = hot ? 2 : 1;
     ctx.setLineDash(live ? [] : [5, 4]);
     ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + pw, y); ctx.stroke();
@@ -397,22 +427,23 @@ function drawScope(canvas) {
     ctx.lineWidth = 1;
 
     const up = y - padT >= 24;   // the label sits above the line, below it when the line is at the top
-    ctx.fillStyle = CH.coral2;
+    ctx.fillStyle = colHot;
     ctx.font = `${live ? '600 14px' : '12px'} ${CH.ui}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = up ? 'bottom' : 'top';
-    const label = t('scope.thresh') + ' ' + thr;
-    ctx.fillText(label, padL + 6, up ? y - 4 : y + 4);
-    if (grab && !live && pw >= 360) {
+    const label = multi ? `${scopeChName(ch)}: ${thr}` : t(extOnly ? 'scope.extThresh' : 'scope.thresh') + ' ' + thr;
+    const lx = padL + 6 + (multi ? k * 96 : 0);   // labels of several lines are side by side: they may sit at the same height
+    ctx.fillText(label, lx, up ? y - 4 : y + 4);
+    if (grab && !live && !multi && pw >= 360) {
       const lw = ctx.measureText(label).width;
       ctx.fillStyle = CH.ink3;
       ctx.font = `12px ${CH.ui}`;
-      ctx.fillText(t('scope.threshDrag'), padL + 6 + lw + 10, up ? y - 4 : y + 4);
+      ctx.fillText(t('scope.threshDrag'), lx + lw + 10, up ? y - 4 : y + 4);
     }
 
     if (grab) {
-      const gw = 34, gh = 18, gx = padL + pw - gw - 6, cx = gx + gw / 2;
-      ctx.fillStyle = hot ? CH.coral2 : 'rgba(200,101,78,0.95)';
+      const gw = 34, gh = 18, gx = padL + pw - gw - 6 - k * (gw + 6), cx = gx + gw / 2;
+      ctx.fillStyle = hot ? colHot : (legacy ? 'rgba(200,101,78,0.95)' : scopeHexA(scopeChColor(ch), 0.95));
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(gx, y - gh / 2, gw, gh, 9); else ctx.rect(gx, y - gh / 2, gw, gh);
       ctx.fill();
@@ -422,30 +453,33 @@ function drawScope(canvas) {
       ctx.moveTo(cx, y + 6); ctx.lineTo(cx - 5, y + 1.5); ctx.lineTo(cx + 5, y + 1.5);
       ctx.fill();
     }
-  }
-  scopeView.plot = { padL, padT, pw, ph, yLo, yHi, thrY };
+  });
+  scopeView.plot = { padL, padT, pw, ph, yLo, yHi, thrs };
 
-  // Free-run has no trigger point and nothing to re-arm. (v2.1 has neither: every waveform
-  // comes from a comparator trigger.)
-  const free = modelProfile.scopeTrig && settings.scopeTrig === 'FREE';
-
-  // re-arm level = threshold - offset. Always drawn in triggered mode; it is computed from the
-  // threshold as it is now (also the value being dragged), so the two lines move together.
+  // re-arm level = trigger level - offset. Always drawn in triggered mode; it is computed from the
+  // level as it is now (also the value being dragged), so the two lines move together.
   const rearmOffset = parseInt(settings.scopeRearm);
-  const rearm = modelProfile.scopeTrig && isFinite(thr) && rearmOffset >= 0 ? Math.max(0, thr - rearmOffset) : NaN;
-  if (!free && isFinite(rearm) && rearm >= yLo && rearm <= yHi) {
-    const y = yOf(rearm);
-    ctx.strokeStyle = 'rgba(46,139,160,0.85)';
-    ctx.lineWidth = 1;
-    ctx.setLineDash([2, 3]);
-    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + pw, y); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = CH.signalInk;
-    ctx.font = `12px ${CH.ui}`;
-    ctx.textAlign = 'right';
-    // the threshold label is above its line (or below it at the very top): this one goes under its own line
-    ctx.textBaseline = 'top';
-    ctx.fillText(t('scope.rearmLine') + ' ' + rearm, padL + pw - 46, y + 3);
+  if (!free && modelProfile.scopeTrig && rearmOffset >= 0) {
+    chs.forEach(ch => {
+      const thr = thrOf(ch);
+      if (!isFinite(thr)) return;
+      const rearm = Math.max(0, thr - rearmOffset);
+      if (!(rearm >= yLo && rearm <= yHi)) return;
+      const y = yOf(rearm);
+      ctx.strokeStyle = (!multi && ch === 0) ? 'rgba(46,139,160,0.85)' : scopeHexA(scopeChColor(ch), 0.7);
+      ctx.lineWidth = 1;
+      ctx.setLineDash([2, 3]);
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + pw, y); ctx.stroke();
+      ctx.setLineDash([]);
+      if (!multi) {
+        ctx.fillStyle = CH.signalInk;
+        ctx.font = `12px ${CH.ui}`;
+        ctx.textAlign = 'right';
+        // the threshold label is above its line (or below it at the very top): this one goes under its own line
+        ctx.textBaseline = 'top';
+        ctx.fillText(t('scope.rearmLine') + ' ' + rearm, padL + pw - 46, y + 3);
+      }
+    });
   }
 
   // trigger point
@@ -460,14 +494,41 @@ function drawScope(canvas) {
     const tr = traces[k];
     const newest = (k === traces.length - 1);
     const age = traces.length > 1 ? k / (traces.length - 1) : 1;
-    ctx.strokeStyle = newest ? CH.signal2 : `rgba(46,139,160,${(0.07 + 0.30 * age).toFixed(3)})`;
-    ctx.lineWidth = newest ? 2 : 1;
-    ctx.beginPath();
-    for (let i = 0; i < tr.ntot; i++) {
-      const x = xOf((i - tr.npre) * tr.dtUs), y = yOf(tr.v[i]);
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    for (const c of tr.chans) {
+      const hex = scopeChColor(c.ch);
+      ctx.strokeStyle = newest ? hex : scopeHexA(hex, (0.07 + 0.30 * age).toFixed(3));
+      ctx.lineWidth = newest ? 2 : 1;
+      ctx.beginPath();
+      for (let i = 0; i < tr.ntot; i++) {
+        const x = xOf((i - tr.npre) * tr.dtUs), y = yOf(c.v[i]);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
     }
-    ctx.stroke();
+  }
+
+  // legend: which colour is which input (only when there are several)
+  if (multi) {
+    ctx.font = `12px ${CH.ui}`;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    const items = chs.map(ch => ({ ch, name: scopeChName(ch) }));
+    const gap = 14, sw = 18;
+    const widths = items.map(it => sw + 6 + ctx.measureText(it.name).width);
+    const total = widths.reduce((a, b) => a + b, 0) + gap * (items.length - 1);
+    let x = padL + pw - total - 12;
+    const y = padT + 14;
+    ctx.fillStyle = scopeHexA('#FFFDF7', 0.85);
+    ctx.fillRect(x - 8, y - 11, total + 16, 22);
+    items.forEach((it, i) => {
+      ctx.strokeStyle = scopeChColor(it.ch);
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + sw, y); ctx.stroke();
+      ctx.fillStyle = CH.ink2 || CH.ink3;
+      ctx.fillText(it.name, x + sw + 6, y);
+      x += widths[i] + gap;
+    });
+    ctx.lineWidth = 1;
   }
 
   ctx.fillStyle = CH.ink3;
@@ -482,12 +543,17 @@ function drawScope(canvas) {
   for (let k = 0; k <= 5; k++) {
     ctx.fillText((yLo + (yHi - yLo) * (1 - k / 5)).toFixed(0), padL - 7, padT + ph * k / 5);
   }
-  drawAxisTitles(ctx, W, H, padL, padT, pw, ph, t(free ? 'scope.xTitleFree' : 'scope.xTitle'), t('scope.yTitle'), CH.ink3);
+  drawAxisTitles(ctx, W, H, padL, padT, pw, ph, t(free ? 'scope.xTitleFree' : 'scope.xTitle'),
+                 extOnly ? t('scope.yTitleExt', { n: chs[0] }) : t('scope.yTitle'), CH.ink3);
 
   if (!traces.length) {
-    // on the half of the plot the threshold line is not in
-    const mid = padT + ph / 2, ty = thrY == null ? mid : thrY;
-    drawEmpty(ctx, state.isConnected ? t(free ? 'scope.waitingFree' : 'scope.waiting') : t('scope.notConnected'),
+    // on the half of the plot the threshold lines are not in
+    const mid = padT + ph / 2, ty = thrs.length ? thrs[0].y : mid;
+    drawEmpty(ctx, state.isConnected
+                ? (free ? t('scope.waitingFree')
+                        : multi ? t('scope.waitingMulti')
+                        : extOnly ? t('scope.waitingExt', { n: chs[0] }) : t('scope.waiting'))
+                : t('scope.notConnected'),
               padL + pw / 2, ty < mid ? padT + ph * 0.72 : padT + ph * 0.28, CH.ink3);
   }
 }

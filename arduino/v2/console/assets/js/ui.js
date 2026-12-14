@@ -44,7 +44,7 @@ function migrateOldModelName() {
 function chooseModel(model) {
   lsSet(MODEL_KEY, model);
   if (model === 'v1') { location.href = 'v1.html'; return; }
-  // v2 (OHASHI)・okome (OKOME)・v21 (v2.1) はこのページ。違いは機種プロファイル（core.js の MODEL_PROFILES）。
+  // v2 (OHASHI)・otama (OTAMA)・okome (OKOME)・v21 (v2.1) はこのページ。違いは機種プロファイル（core.js の MODEL_PROFILES）。
   setModelProfile(model);
   applyModel();
   modelChosen = true;
@@ -66,7 +66,7 @@ function loadBleNameForModel() {
 
 function applyModel(skipRender) {
   document.body.dataset.model = modelProfile.id;
-  $('brandVer').textContent = { okome: 'OKOME · MUON FOB', v21: 'v2.1' }[modelProfile.id] || 'OHASHI · v2';
+  $('brandVer').textContent = { okome: 'OKOME · MUON FOB', v21: 'v2.1', otama: 'OTAMA · LED RING' }[modelProfile.id] || 'OHASHI · v2';
   // 書き込みのページは機種ごとのタブ（#v2 / #v21 / #okome）で開く
   $('linkFlash').href = 'flash.html#' + modelProfile.id;
   loadBleNameForModel();
@@ -405,6 +405,96 @@ function renderVibInfo() {
   else el.textContent = t('vib.fetching');
 }
 
+// ---- OTAMA だけ: LED リング（RING-PROTOCOL.md）----
+// 色の割り当て。x = 波高の対数での位置（0 = しきい値、1 = ADC 最大）。ファームの ringHueFromX / 色の表と同じ式。
+//   PAL 0: 色相 = (1 − x) × 240°、彩度・明度は最大（青 → 水色 → 緑 → 黄 → 赤）
+//   PAL 1: x = 0 青 (30,70,255) → x = 0.5 白 (255,255,255) → x = 1 橙 (255,110,0)、RGB の直線補間
+function ringColorAt(pal, x) {
+  x = Math.min(1, Math.max(0, x));
+  if (pal === 1) {
+    const a = x < 0.5 ? [30, 70, 255] : [255, 255, 255];
+    const b = x < 0.5 ? [255, 255, 255] : [255, 110, 0];
+    const f = x < 0.5 ? x / 0.5 : (x - 0.5) / 0.5;
+    return a.map((v, i) => Math.round(v + (b[i] - v) * f));
+  }
+  const h = (1 - x) * 240 / 60;   // 0..4（色相 0°〜240° を 60° ずつ）。0 = 赤、4 = 青
+  const k = Math.floor(h), f = h - k;
+  const rgb = [[1, f, 0], [1 - f, 1, 0], [0, 1, f], [0, 1 - f, 1], [0, 0, 1]][Math.min(k, 4)];
+  return rgb.map(v => Math.round(v * 255));
+}
+
+function drawRingSwatch() {
+  const cv = $('ringSwatch');
+  const ctx = cv.getContext('2d');
+  const pal = (state.ring.cfg || RING_DEFAULTS).pal;
+  const w = cv.width, h = cv.height;
+  for (let i = 0; i < w; i++) {
+    const [r, g, b] = ringColorAt(pal, i / (w - 1));
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    ctx.fillRect(i, 0, 1, h);
+  }
+}
+
+// 基板の "### RING: ..." の行を、画面に出す 1 文にする。知らない文言はそのまま見せる。
+function ringMsgText(msg) {
+  if (!msg) return '';
+  let m;
+  if ((m = msg.match(/^bad value \((\w+) ([\d-]+)\)/i))) return t('ring.msgBad', { key: m[1], range: m[2] });
+  if (/^setting saved/i.test(msg)) return t('ring.msgRestart');
+  if ((m = msg.match(/^preview x=([\d.]+)/i))) return t('ring.msgPreview', { x: m[1] });
+  if (/^(preview|test) skipped \(ring off\)/i.test(msg)) return t('ring.msgSkipOff');
+  if (/skipped \(scope on\)/i.test(msg)) return t('ring.msgSkipScope');
+  if (/^wiring test done/i.test(msg)) return t('ring.msgWiringDone');
+  if (/GPIO21|GPS/i.test(msg)) return t('ring.msgGps');
+  return msg;
+}
+
+const ringUi = { brTimer: null, wiringUntil: 0, wiringTimer: null };
+
+function renderRing() {
+  if (!modelProfile.ring) return;
+  const r = state.ring, on = state.isConnected;
+  const cfg = r.cfg;
+  const live = on && !!cfg;                    // 設定の欄を使える（RINGCFG が来ている）
+  const ringOn = r.on === true;
+  // ON/OFF
+  const sw = $('ringOnSw');
+  sw.disabled = !on || r.on == null;
+  sw.setAttribute('aria-checked', ringOn ? 'true' : 'false');
+  if (on && r.on == null) sw.dataset.unknown = ''; else delete sw.dataset.unknown;
+  // ファームの案内
+  const note = $('ringFwNote');
+  if (on && r.checked && !cfg) { note.hidden = false; note.textContent = t('ring.fwOld'); }
+  else if (on && !cfg) { note.hidden = false; note.textContent = t('ring.fetching'); }
+  else if (on && r.on === false) { note.hidden = false; note.textContent = t('ring.offNote'); }
+  else note.hidden = true;
+  // 設定の欄
+  const v = cfg || RING_DEFAULTS;
+  const br = $('ringBr');
+  br.disabled = !live;
+  // つまみを動かしている間や、送った値の返事を待っている間は、画面の値を基板の値で上書きしない
+  if (br.value !== String(v.br) && ringUi.brTimer == null && document.activeElement !== br) br.value = v.br;
+  $('ringBrVal').textContent = br.value;
+  for (const [id, key, descKey] of [['ringStyle', 'style', 'ring.styleDesc'], ['ringPal', 'pal', 'ring.palDesc'], ['ringIdle', 'idle', 'ring.idleDesc']]) {
+    $(id).querySelectorAll('button').forEach(b => {
+      b.disabled = !live;
+      b.classList.toggle('active', live && parseInt(b.dataset.v) === v[key]);
+    });
+    $(id + 'Desc').textContent = t(descKey + v[key]);
+  }
+  const rare = $('ringRareSw');
+  rare.disabled = !live;
+  rare.setAttribute('aria-checked', live && v.rare === 1 ? 'true' : 'false');
+  drawRingSwatch();
+  // 試し光り・配線テスト（リングが ON のときだけ。配線テストは約 5.6 秒かかるので、そのあいだは押せない）
+  const wiring = performance.now() < ringUi.wiringUntil;
+  $('ringPrevX').disabled = !live || !ringOn;
+  $('btnRingPreview').disabled = !live || !ringOn;
+  $('btnRingWiring').disabled = !live || !ringOn || wiring;   // RING_TEST は RINGCFG に答えるファームにだけある
+  $('ringPrevVal').textContent = $('ringPrevX').value;
+  $('ringMsg').textContent = on ? ringMsgText(r.msg) : '';
+}
+
 // OKOME だけ: SiPM のバイアス電圧（HV）。25.9 / 27.1 / 27.9 V の 3 段。
 function renderHv() {
   const on = state.isConnected;
@@ -531,6 +621,7 @@ function renderDeviceControls() {
   $('drawerOffline').hidden = on;
   renderModeButtons();
   renderFeatures();
+  renderRing();
 }
 
 function renderDeviceAll() {
@@ -541,6 +632,7 @@ function renderDeviceAll() {
   renderModeInfo();
   renderHv();
   renderV21();
+  renderRing();
   renderBleNameInfo();
   renderDeviceControls();
 }
@@ -956,8 +1048,9 @@ function fillUploadForm() {
 // ========== Oscilloscope view ==========
 function scopeStats() {
   const last = scope.traces[scope.traces.length - 1];
-  $('scopePeak').textContent  = last ? Math.round(last.peak) : '--';
-  $('scopeTPeak').textContent = last ? last.tPeak.toFixed(1) : '--';
+  // With several inputs the numbers are listed in the legend's order (own, ext 1, 2, 3), separated by " / ".
+  $('scopePeak').textContent  = last ? last.chans.map(c => Math.round(c.peak)).join(' / ') : '--';
+  $('scopeTPeak').textContent = last ? last.chans.map(c => c.tPeak.toFixed(1)).join(' / ') : '--';
   $('scopeCount').textContent = scope.count;
   $('scopeBad').textContent   = scope.bad;
   const now = Date.now();
@@ -1009,7 +1102,22 @@ function renderScopeTrig() {
   $('scopeRearmBox').classList.toggle('muted', free);
 }
 
+// 入力の選択（自分 / 外部 1〜3）。複数を同時に選べる（切り替えボタン。最後の 1 つは外せない）。
+// 外部の入力には、それぞれしきい値の線（トリガー水準）がある。
+function renderScopeCh() {
+  const list = scopeChList();
+  document.querySelectorAll('#scopeCh button').forEach(b => {
+    const n = parseInt(b.dataset.ch);
+    const on = list.includes(n);
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    if (n > 0) b.textContent = t('scope.chExt', { n });
+  });
+  $('scopeCanvas').setAttribute('aria-label', t(list.length > 1 ? 'scope.multiThreshAria' : scopeExtActive() ? 'scope.extThreshAria' : 'scope.threshAria'));
+}
+
 function renderScopeControls() {
+  renderScopeCh();
   renderScopeTrig();
   $('scopeBleWarn').hidden = state.connectionType !== 'ble';
   $('scopeFreezeLabel').textContent = t(scope.frozen ? 'scope.unfreeze' : 'scope.freeze');
@@ -1336,6 +1444,9 @@ Bus.on('device', key => {
       renderV21();
       renderThreshInfo();
       break;
+    case 'ring':
+      renderRing();
+      break;
     case 'hv':
       // 切り替えた直後の応答なら、ゲインが動いたので自動校正を勧める
       if (busy.hv != null && state.hv !== busy.hvPrev) $('hvAfter').hidden = false;
@@ -1373,6 +1484,11 @@ Bus.on('device', key => {
     case 'scopeRearm':
     case 'scopeTrig':
       renderScopeTrig();
+      if (scope.active) drawScope($('scopeCanvas'));
+      break;
+    case 'scopeCh':
+    case 'scopeExtThr':
+      renderScopeCh();
       if (scope.active) drawScope($('scopeCanvas'));
       break;
   }
@@ -1643,6 +1759,50 @@ function bindControls() {
     });
   });
 
+  // --- OTAMA: LED ring (RING-PROTOCOL.md). Every SET answers with a RINGCFG line, which core turns into state.ring.cfg;
+  // the screen follows what the board reports (nothing is drawn ahead of the reply).
+  $('ringOnSw').addEventListener('click', async () => {
+    if (!state.isConnected || $('ringOnSw').disabled) return;
+    const next = state.ring.on !== true;
+    const ok = await askConfirm({ title: t(next ? 'ring.confirmOnTitle' : 'ring.confirmOffTitle'), body: t(next ? 'ring.confirmOnBody' : 'ring.confirmOffBody'), ok: t('common.set') });
+    if (!ok || !state.isConnected) return;
+    sendCommand(`SET_RING:${next ? 'ON' : 'OFF'}`);
+  });
+  $('ringBr').addEventListener('input', () => {
+    $('ringBrVal').textContent = $('ringBr').value;
+    clearTimeout(ringUi.brTimer);
+    // つまみを動かしている間は送らず、止めて 0.25 秒後に 1 回だけ送る（NVS への保存が毎回走るため）
+    ringUi.brTimer = setTimeout(() => {
+      ringUi.brTimer = null;
+      if (state.isConnected) sendCommand(`SET_RING_BR:${$('ringBr').value}`);
+    }, 250);
+  });
+  for (const [id, cmd] of [['ringStyle', 'SET_RING_STYLE'], ['ringPal', 'SET_RING_PAL'], ['ringIdle', 'SET_RING_IDLE']]) {
+    $(id).querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+      if (!state.isConnected || b.disabled) return;
+      sendCommand(`${cmd}:${b.dataset.v}`);
+    }));
+  }
+  $('ringRareSw').addEventListener('click', () => {
+    if (!state.isConnected || $('ringRareSw').disabled || !state.ring.cfg) return;
+    sendCommand(`SET_RING_RARE:${state.ring.cfg.rare === 1 ? 0 : 1}`);
+  });
+  $('ringPrevX').addEventListener('input', () => { $('ringPrevVal').textContent = $('ringPrevX').value; });
+  $('btnRingPreview').addEventListener('click', () => {
+    if (!state.isConnected || $('btnRingPreview').disabled) return;
+    sendCommand(`RING_PREVIEW:${$('ringPrevX').value}`);
+  });
+  // 配線テストは基板が約 5.6 秒止まる（その間は数えない）。終わるまでボタンを押せなくする
+  $('btnRingWiring').addEventListener('click', () => {
+    if (!state.isConnected || $('btnRingWiring').disabled) return;
+    state.ring.msg = null;
+    ringUi.wiringUntil = performance.now() + 6000;
+    clearTimeout(ringUi.wiringTimer);
+    ringUi.wiringTimer = setTimeout(renderRing, 6050);
+    renderRing();
+    sendCommand('RING_TEST');
+  });
+
   // --- OKOME: SiPM bias (HV). The board answers "### HV: <v> V (...)", which core turns into state.hv.
   $('hvSelect').querySelectorAll('button').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -1824,6 +1984,12 @@ function bindControls() {
     if (state.isConnected && scope.active) sendCommand('SET_SCOPE_TRIG:' + next);
     drawScope($('scopeCanvas'));
   }));
+  // 見る入力: 自分の A0 / 外部検出器 1〜3
+  document.querySelectorAll('#scopeCh button').forEach(btn => btn.addEventListener('click', () => {
+    scopeToggleCh(parseInt(btn.dataset.ch));
+    scopeStats();
+    drawScope($('scopeCanvas'));
+  }));
   $('scopePersist').addEventListener('change', () => {
     settings.scopePersist = $('scopePersist').value;
     drawScope($('scopeCanvas'));
@@ -1845,7 +2011,11 @@ function bindControls() {
     if (!scope.raw.length) return;
     const hdr = modelProfile.fmt3
       ? `#WF ver=1 mode=DMA board_rev=v2.1 source=index.html thr=${settings.threshSignal} thr_rel=baseline`
-      : `#WF ver=1 mode=DMA board_rev=v2 source=index.html thr=${settings.threshSignal}`;
+      : (scopeExtActive()
+          // 外部検出器の入力を含むとき: ch は撮っている入力（0 = 自分、1〜3 = 外部検出器の番号。複数なら M 行）、
+          // thr は自分のしきい値、thr_ext は外部 1〜3 のトリガー水準
+          ? `#WF ver=1 mode=DMA board_rev=v2 source=index.html ch=${scopeChList().join(',')} thr=${settings.threshSignal} thr_ext=${settings.scopeExtThr.join(',')}`
+          : `#WF ver=1 mode=DMA board_rev=v2 source=index.html thr=${settings.threshSignal}`);
     const blob = new Blob([hdr + '\n' + scope.raw.join('\n') + '\n'], { type: 'text/plain' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -1854,22 +2024,35 @@ function bindControls() {
     URL.revokeObjectURL(a.href);
   });
 
-  // --- threshold line in the scope: grab it, pull it, let go
+  // --- threshold lines in the scope: grab one, pull it, let go
+  // Each input shown has a line of its own: the board's threshold for its own A0 (SET_THRESH), a trigger level
+  // for each external input (SET_SCOPE_THR:<ch>,<n>; the board's threshold is not theirs).
   // The new value goes to the board once, on release (arrow keys: shortly after the last press).
   // A command per pointer move would flood the serial / Bluetooth command queue.
   const scopeCv = $('scopeCanvas');
+  // the input whose line is under the pointer (the nearest one), or null
   const thrNear = (x0, y0, touch) => {
     const p = scopeView.plot;
-    if (!p || p.thrY == null || !scope.active || !state.isConnected) return false;
+    if (!p || !p.thrs.length || !scope.active || !state.isConnected) return null;
     const r = scopeCv.getBoundingClientRect();
     const x = x0 - r.left, y = y0 - r.top;
-    return x >= p.padL - 6 && x <= p.padL + p.pw + 6 && Math.abs(y - p.thrY) <= (touch ? 18 : 10);
+    if (!(x >= p.padL - 6 && x <= p.padL + p.pw + 6)) return null;
+    let best = null, bd = touch ? 18 : 10;
+    for (const l of p.thrs) {
+      // lines at the same height (equal levels) are told apart by the grip the pointer is nearest to
+      const d = Math.abs(y - l.y) + Math.min(Math.abs(x - l.gx), 400) * 0.001;
+      if (d <= bd) { best = l; bd = d; }
+    }
+    return best ? best.ch : null;
   };
-  const thrApply = v => { settings.threshSignal = v; $('threshSignal').value = v; };
-  const thrHover = on => {
-    if (scopeView.hover === on) return;
-    scopeView.hover = on;
-    scopeCv.classList.toggle('thr-hot', on);
+  const thrApply = (ch, v) => {
+    if (ch > 0) { settings.scopeExtThr[ch - 1] = v; return; }
+    settings.threshSignal = v; $('threshSignal').value = v;
+  };
+  const thrHover = ch => {
+    if (scopeView.hover === ch) return;
+    scopeView.hover = ch;
+    scopeCv.classList.toggle('thr-hot', ch != null);
     drawScope(scopeCv);
   };
   const thrEnd = (e, commit) => {
@@ -1878,20 +2061,24 @@ function bindControls() {
     scopeView.drag = null;
     scopeCv.classList.remove('thr-drag');
     if (commit && d.thr !== d.start) {
-      thrApply(d.thr);
-      if (state.isConnected) sendCommand(`SET_THRESH:${d.thr}`);
+      thrApply(d.ch, d.thr);
+      if (state.isConnected) sendCommand(scopeThrCommandOf(d.ch, d.thr));
     } else {
-      thrApply(d.start);   // cancelled, or put back where it was
+      thrApply(d.ch, d.start);   // cancelled, or put back where it was
     }
     scopeView.hover = thrNear(e.clientX, e.clientY, e.pointerType === 'touch');
-    scopeCv.classList.toggle('thr-hot', scopeView.hover);
+    scopeCv.classList.toggle('thr-hot', scopeView.hover != null);
     drawScope(scopeCv);
   };
   scopeCv.addEventListener('pointerdown', e => {
-    if (e.button !== 0 || !thrNear(e.clientX, e.clientY, e.pointerType === 'touch')) return;
-    const p = scopeView.plot, start = parseInt(settings.threshSignal);
+    if (e.button !== 0) return;
+    const ch = thrNear(e.clientX, e.clientY, e.pointerType === 'touch');
+    if (ch == null) return;
+    const p = scopeView.plot, start = scopeThrOf(ch);
     const base = scopeThrBase();   // v2.1: the line is drawn this far up (threshold = height above the baseline)
-    scopeView.drag = { thr: start, start, base, yLo: p.yLo, yHi: p.yHi, dy: e.clientY - scopeCv.getBoundingClientRect().top - p.thrY };
+    const ly = p.thrs.find(l => l.ch === ch).y;
+    scopeView.kbCh = ch;
+    scopeView.drag = { ch, thr: start, start, base, yLo: p.yLo, yHi: p.yHi, dy: e.clientY - scopeCv.getBoundingClientRect().top - ly };
     scopeCv.classList.add('thr-drag');
     try { scopeCv.setPointerCapture(e.pointerId); } catch (_) { /* the pointer is already gone */ }
     e.preventDefault();
@@ -1901,31 +2088,41 @@ function bindControls() {
     const d = scopeView.drag;
     if (!d) { thrHover(thrNear(e.clientX, e.clientY, e.pointerType === 'touch')); return; }
     const a = scopeValueAtY(e.clientY - scopeCv.getBoundingClientRect().top - d.dy, d.yLo, d.yHi);
-    const v = Math.max(modelProfile.fmt3 ? 1 : 0, a - (d.base || 0));   // v2.1 accepts 1-4095
+    const v = Math.max((modelProfile.fmt3 || d.ch > 0) ? 1 : 0, a - (d.base || 0));   // v2.1 and the external trigger levels accept 1-4095
     if (v === d.thr) return;
     d.thr = v;
-    thrApply(v);
+    thrApply(d.ch, v);
     drawScope(scopeCv);
   });
   scopeCv.addEventListener('pointerup', e => thrEnd(e, true));
   scopeCv.addEventListener('lostpointercapture', e => thrEnd(e, false));   // after pointerup this finds nothing to do
-  scopeCv.addEventListener('pointerleave', () => { if (!scopeView.drag) thrHover(false); });
-  // A touch that starts on the line must not scroll the page instead (touch-action cannot be switched per spot).
+  scopeCv.addEventListener('pointerleave', () => { if (!scopeView.drag) thrHover(null); });
+  // A touch that starts on a line must not scroll the page instead (touch-action cannot be switched per spot).
   scopeCv.addEventListener('touchstart', e => {
     const tp = e.touches[0];
-    if (tp && thrNear(tp.clientX, tp.clientY, true)) e.preventDefault();
+    if (tp && thrNear(tp.clientX, tp.clientY, true) != null) e.preventDefault();
   }, { passive: false });
+  // Arrow keys move one line; with several inputs Left / Right choose which one (the legend's order).
   let thrKeyTimer = null;
   scopeCv.addEventListener('keydown', e => {
+    const list = scopeChList();
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && list.length > 1) {
+      e.preventDefault();
+      const at = Math.max(0, list.indexOf(scopeView.kbCh));
+      scopeView.kbCh = list[(at + (e.key === 'ArrowRight' ? 1 : list.length - 1)) % list.length];
+      drawScope(scopeCv);
+      return;
+    }
     const step = { ArrowUp: 1, ArrowDown: -1, PageUp: 100, PageDown: -100 }[e.key];
-    const cur = parseInt(settings.threshSignal);
+    const ch = list.includes(scopeView.kbCh) ? scopeView.kbCh : list[0];
+    const cur = scopeThrOf(ch);
     if (!step || isNaN(cur) || scopeView.drag || !scope.active || !state.isConnected) return;
     e.preventDefault();
-    const v = Math.min(ADC_MAX, Math.max(0, cur + (e.shiftKey && Math.abs(step) === 1 ? step * 10 : step)));
-    thrApply(v);
+    const v = Math.min(ADC_MAX, Math.max(ch > 0 ? 1 : 0, cur + (e.shiftKey && Math.abs(step) === 1 ? step * 10 : step)));
+    thrApply(ch, v);
     drawScope(scopeCv);
     clearTimeout(thrKeyTimer);
-    thrKeyTimer = setTimeout(() => { if (state.isConnected) sendCommand(`SET_THRESH:${v}`); }, 400);
+    thrKeyTimer = setTimeout(() => { if (state.isConnected) sendCommand(scopeThrCommandOf(ch, v)); }, 400);
   });
 
   // --- drawer: section links, and each section remembers whether it was open
@@ -1973,7 +2170,7 @@ document.addEventListener('DOMContentLoaded', () => {
   currentLang = detectLanguage();
   migrateOldModelName();
   const savedModel = lsGet(MODEL_KEY);
-  const pageModels = ['v2', 'okome', 'v21'];   // このページで扱う機種（v1 は v1.html）
+  const pageModels = ['v2', 'otama', 'okome', 'v21'];   // このページで扱う機種（v1 は v1.html）
   modelChosen = pageModels.includes(savedModel) && !new URLSearchParams(location.search).has('choose');
   setModelProfile(pageModels.includes(savedModel) ? savedModel : 'v2');
   renderModelChooser();

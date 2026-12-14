@@ -10,7 +10,7 @@
 //   4. アプリから呼ぶ入口を window.desktop* に出す（接続・保存・終了）。ページごとの違いはここで吸収する。
 //
 // 2 種類のページで使う。どちらもページのスクリプトのあとに読み込む。
-//   index.html（V2・v2.1・OKOME。core.js）… core.js の Hooks.pickSaveFolder / useSaveFolder を使う
+//   index.html（V2・OTAMA・v2.1・OKOME。core.js）… core.js の Hooks.pickSaveFolder / useSaveFolder を使う
 //   v1.html（v1・OWAN。ページ内のスクリプト）… 同じ名前の Hooks.pickSaveFolder / useSaveFolder を v1.html に足した
 
 (() => {

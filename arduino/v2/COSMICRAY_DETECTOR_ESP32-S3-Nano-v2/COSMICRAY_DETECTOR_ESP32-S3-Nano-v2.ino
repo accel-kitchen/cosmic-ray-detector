@@ -55,7 +55,7 @@
 // コンソールはこの 2 つを比べて、基板のファームが古ければ知らせる。
 static constexpr const char* FW_VERSION = "2.0.0";
 static constexpr const char* FW_BOARD   = "v2";
-static constexpr const char* FW_BUILD   = "2026-11-20b";
+static constexpr const char* FW_BUILD   = "2026-12-14";
 
 // ==========================================
 //   設定
@@ -283,6 +283,13 @@ int      scopeRearmOffset = 5;
 // トリガーを待たず、いちばん新しい 161 点の窓を scopeRate の間隔で出し続ける。
 // しきい値を超えない小さな信号や、ベースラインそのものを見るためのモード。
 bool     scopeFree = false;
+// 何を撮るか（ビットマスク）。bit0 = A0（自分のピークホールド出力）、bit1〜3 = 外部検出器 1〜3 の ANA_IN
+// （オーディオジャックから来る相手の検出器のピークホールド出力）。複数を同時に撮れる。
+// 永続化しない。次回起動時は必ず bit0 だけ（自分）。SET_SCOPE_CH:<0..3>[,<0..3>...]
+uint8_t  scopeChMask = 0x01;
+// 外部チャンネル 1〜3 それぞれのトリガー水準（ADC 値）。自分の SIGNAL_THRESHOLD とは別（相手は相手のしきい値で動いている）。
+// SET_SCOPE_THR:<ch>,<n>。永続化しない。
+int      scopeExtThr[3] = { 120, 120, 120 };
 // オシロ中にコマンドがこの時間まったく来なければ、自分で OFF に戻して計数を再開する。
 // ダッシュボードが SET_SCOPE:OFF を送れずに閉じても（タブを閉じた、PC が寝た、
 // ケーブルを抜いた）夜通し計数が止まったままにならないための安全装置。
@@ -293,22 +300,36 @@ unsigned long lastCommandMs = 0;
 static constexpr int SCOPE_PRE  = 32;
 static constexpr int SCOPE_POST = 128;
 static constexpr uint32_t SCOPE_FS_HZ = 83333;  // ESP32-S3 の連続モード上限 = 12.0us/点
-static constexpr adc_channel_t SCOPE_ADC_CHANNEL = ADC_CHANNEL_0;  // GPIO1 = A0
+// チャンネル(0..3) -> ADC のユニットとチャンネル。A0 = GPIO1 = ADC1_CH0、A1 = GPIO2 = ADC1_CH1、A2 = GPIO3 = ADC1_CH2、
+// A6 = GPIO13 = ADC2_CH2（ESP32-S3: GPIO11〜20 が ADC2）。
+// 選んだチャンネルを昇順に「スロット」として 1 本の DMA で連続変換する。サンプリングは全スロット合計で 83.3 kHz が上限なので、
+// 1 チャンネルあたりの間隔は 12 us × スロット数（1 つ 12 us、2 つ 24 us、3 つ 36 us、4 つ 48 us）。
+// 外部 3（ADC2）だけを撮るときは ADC2 単独、他と一緒に撮るときは ADC1 + ADC2 を混ぜる（ADC_CONV_BOTH_UNIT。
+// ESP32-S3 で受け付けるかは実機で確かめる必要がある。受け付けなければ外部 3 を外して撮る）。
+static constexpr adc_channel_t SCOPE_CH_ADC_CHANNEL[4] = { ADC_CHANNEL_0, ADC_CHANNEL_1, ADC_CHANNEL_2, ADC_CHANNEL_2 };
+static constexpr adc_unit_t    SCOPE_CH_ADC_UNIT[4]    = { ADC_UNIT_1, ADC_UNIT_1, ADC_UNIT_1, ADC_UNIT_2 };
+static constexpr int SCOPE_MAX_SLOTS = 4;
 
 adc_continuous_handle_t scopeAdc = nullptr;
 volatile bool scopeOvfFlag = false;
 
 static constexpr size_t SCOPE_RING      = 4096;
 static constexpr size_t SCOPE_RING_MASK = SCOPE_RING - 1;
-static uint16_t scopeRing[SCOPE_RING];
-static uint64_t scopeWritten = 0;
+static uint16_t scopeRing[SCOPE_MAX_SLOTS][SCOPE_RING];   // スロットごとのリング
+static uint64_t scopeCnt[SCOPE_MAX_SLOTS] = { 0, 0, 0, 0 };  // スロットごとに受け取った点数（同じ番号 = 同じ時刻の組）
+static uint8_t  scopeSlotCh[SCOPE_MAX_SLOTS] = { 0, 0, 0, 0 };  // スロット -> チャンネル(0..3)
+static int      scopeSlots = 0;       // 使っているスロットの数
+static bool     scopeMixed = false;   // ADC1 と ADC2 を 1 本の DMA に混ぜている
+static bool     scopeSync  = false;   // 先頭のスロットの点を見るまで、来た点を捨てる（組の位置合わせ）
+static uint64_t scopeSyncUs = 0;      // 位置合わせした時刻（実際の点の間隔を測るため）
 
 static constexpr size_t SCOPE_READ_BYTES = 512;  // 4 byte/sample なので 128 点
 static uint8_t scopeReadBuf[SCOPE_READ_BYTES];
 
-bool     scopeArmed     = false;
+bool     scopeArmedS[SCOPE_MAX_SLOTS] = { false, false, false, false };  // スロットごとの再アーム状態
 bool     scopePendValid = false;
 uint64_t scopePendTrigG = 0;
+int      scopePendSlot  = 0;
 uint32_t scopeEmitted   = 0;
 uint32_t scopeOvfCount  = 0;
 unsigned long scopeEnterMs    = 0;
@@ -910,6 +931,26 @@ void executeCommand(const char* cmd) {
     printScopeTrig();
   } else if (strcmp(cmd, "GET_SCOPE_TRIG") == 0) {
     printScopeTrig();
+  } else if (strncmp(cmd, "SET_SCOPE_CH:", 13) == 0) {
+    // 0 = 自分の A0、1〜3 = 外部検出器 1〜3 の ANA_IN。カンマで区切って複数（例 0,1,2）。
+    // 読めない値・範囲外は、全体を無視していまの値を返す。
+    uint8_t m = 0;
+    bool bad = false;
+    for (const char* q = cmd + 13; *q; q++) {
+      if (*q >= '0' && *q <= '3')          m |= (uint8_t)(1u << (*q - '0'));
+      else if (*q != ',' && *q != ' ')     bad = true;
+    }
+    if (!bad && m) scopeSetCh(m);
+    printScopeCh();
+  } else if (strcmp(cmd, "GET_SCOPE_CH") == 0) {
+    printScopeCh();
+  } else if (strncmp(cmd, "SET_SCOPE_THR:", 14) == 0) {
+    // 外部チャンネルのトリガー水準。SET_SCOPE_THR:<ch 1..3>,<水準 1..ADC_MAX>。範囲外・読めない値は無視していまの値を返す。
+    int c, v;
+    if (sscanf(cmd + 14, "%d,%d", &c, &v) == 2 && c >= 1 && c <= 3 && v >= 1 && v <= ADC_MAX) scopeExtThr[c - 1] = v;
+    printScopeThr();
+  } else if (strcmp(cmd, "GET_SCOPE_THR") == 0) {
+    printScopeThr();
   } else if (strncmp(cmd, "SET_GPS:", 8) == 0) {
     if (strcmp(cmd + 8, "ON") == 0) {
       if (!gpsEnabled) { gpsEnabled = true; initGps(); gpsHeaderPending = true; }
@@ -2011,8 +2052,8 @@ void loop() {
 // ここは実装のみ。
 
 // --- 出力行の組み立て ---
-// 161 点 x "4095," で約 800 バイト。snprintf を点ごとに呼ぶと ms かかるので手書きで詰める。
-static char   scopeLine[1400];
+// 161 点 x "4095," で約 800 バイト（4 チャンネル同時なら約 3.3 kB）。snprintf を点ごとに呼ぶと ms かかるので手書きで詰める。
+static char   scopeLine[3600];
 static size_t scopeLineLen = 0;
 
 static inline void slChar(char c) {
@@ -2057,16 +2098,31 @@ void scopeHoldReset() {
 bool scopeAdcStart() {
   if (scopeAdc) return true;
 
-  // --- ADC1 の所有権を oneshot から取り上げる ---
+  // 選んだチャンネルを昇順に並べてスロットにする。
+  scopeSlots = 0;
+  for (int c = 0; c < 4; c++) {
+    if (scopeChMask & (1 << c)) scopeSlotCh[scopeSlots++] = (uint8_t)c;
+  }
+  if (scopeSlots == 0) { scopeChMask = 0x01; scopeSlotCh[0] = 0; scopeSlots = 1; }
+  const bool useAdc1 = (scopeChMask & 0x07) != 0;
+  const bool useAdc2 = (scopeChMask & 0x08) != 0;
+  scopeMixed = useAdc1 && useAdc2;
+
+  // --- ADC の所有権を oneshot から取り上げる ---
   // analogRead() が初回に作る oneshot ユニットは ADC1 を握りっぱなしにするので、
   // 剥がさないと adc_continuous_new_handle が必ず失敗する。
   // adcDetachBus は「ADC1 上の ADC_ONESHOT なピンが残り1本」になって初めて
   // ユニットを削除するため、ADC1 のピンを全部剥がす必要がある。
   // V2 では A0(GPIO1) に加えて A1(GPIO2)/A2(GPIO3) も ADC1（外部検出器入力）。
-  // A6(GPIO13) は ADC2 なので無関係。
-  perimanClearPinBus(ANA_IN_PINS[0]);
-  perimanClearPinBus(ANA_IN_PINS[1]);
-  perimanClearPinBus(SELF_SIG_IN);
+  // A6(GPIO13) は ADC2。外部 3 を撮るときは ADC2 側の oneshot ユニットも剥がす。
+  if (useAdc1) {
+    perimanClearPinBus(ANA_IN_PINS[0]);
+    perimanClearPinBus(ANA_IN_PINS[1]);
+    perimanClearPinBus(SELF_SIG_IN);
+  }
+  if (useAdc2) {
+    perimanClearPinBus(ANA_IN_PINS[2]);
+  }
 
   adc_continuous_handle_cfg_t hcfg = {};
   hcfg.max_store_buf_size = 16384;
@@ -2075,17 +2131,21 @@ bool scopeAdcStart() {
   esp_err_t err = adc_continuous_new_handle(&hcfg, &scopeAdc);
   if (err != ESP_OK) { scopeFail("adc_continuous_new_handle", err); scopeAdc = nullptr; return false; }
 
-  adc_digi_pattern_config_t pat = {};
-  pat.atten     = ADC_ATTEN_DB_12;  // 旧 ADC_ATTEN_DB_11
-  pat.channel   = (uint8_t)SCOPE_ADC_CHANNEL;
-  pat.unit      = ADC_UNIT_1;
-  pat.bit_width = ADC_BITS;
+  adc_digi_pattern_config_t pat[SCOPE_MAX_SLOTS] = {};
+  for (int s = 0; s < scopeSlots; s++) {
+    const int ch = scopeSlotCh[s];
+    pat[s].atten     = ADC_ATTEN_DB_12;  // 旧 ADC_ATTEN_DB_11
+    pat[s].channel   = (uint8_t)SCOPE_CH_ADC_CHANNEL[ch];
+    pat[s].unit      = (uint8_t)SCOPE_CH_ADC_UNIT[ch];
+    pat[s].bit_width = ADC_BITS;
+  }
 
   adc_continuous_config_t ccfg = {};
-  ccfg.pattern_num    = 1;
-  ccfg.adc_pattern    = &pat;
+  ccfg.pattern_num    = (uint32_t)scopeSlots;
+  ccfg.adc_pattern    = pat;
   ccfg.sample_freq_hz = SCOPE_FS_HZ;
-  ccfg.conv_mode      = ADC_CONV_SINGLE_UNIT_1;
+  ccfg.conv_mode      = scopeMixed ? ADC_CONV_BOTH_UNIT
+                                   : (useAdc1 ? ADC_CONV_SINGLE_UNIT_1 : ADC_CONV_SINGLE_UNIT_2);
   ccfg.format         = ADC_DIGI_OUTPUT_FORMAT_TYPE2;  // S3 は type2（data 12bit）
   err = adc_continuous_config(scopeAdc, &ccfg);
   if (err != ESP_OK) {
@@ -2103,11 +2163,22 @@ bool scopeAdcStart() {
     adc_continuous_deinit(scopeAdc); scopeAdc = nullptr; return false;
   }
 
-  scopeWritten = 0;
-  scopeArmed = false;
+  for (int s = 0; s < SCOPE_MAX_SLOTS; s++) { scopeCnt[s] = 0; scopeArmedS[s] = false; }
+  scopeSync = false;
   scopePendValid = false;
   scopeOvfFlag = false;
   return true;
+}
+
+// 起こせなかったとき、ADC1 と ADC2 を混ぜているのが原因かもしれないので、外部 3 を外してもう一度試す。
+bool scopeAdcStartOrDrop() {
+  if (scopeAdcStart()) return true;
+  if ((scopeChMask & 0x08) && (scopeChMask & 0x07)) {
+    dualPrintln("### SCOPE: ADC1 and ADC2 cannot be sampled together here; dropping Ext 3.");
+    scopeChMask &= 0x07;
+    return scopeAdcStart();
+  }
+  return false;
 }
 
 void scopeAdcStop() {
@@ -2119,24 +2190,54 @@ void scopeAdcStop() {
   scopeAdc = nullptr;
 }
 
-void scopeEmit(uint64_t gTrig) {
+// 全スロットがそろっている点数（これ未満の番号の組は、すべてのチャンネルにある）。
+uint64_t scopeMinCnt() {
+  uint64_t m = scopeCnt[0];
+  for (int s = 1; s < scopeSlots; s++) if (scopeCnt[s] < m) m = scopeCnt[s];
+  return m;
+}
+
+// 1 チャンネルの点の間隔 [ns]。複数のチャンネルを撮るときは、同期してからの経過時間と点数から実測する
+// （ESP32-S3 の DMA がチャンネル数で割った間隔になるかを、実機で確かめるまでは仮定に頼らない）。
+// 実測できるまでの 0.5 秒間は、公称値（12 us × スロット数）を使う。
+uint32_t scopePeriodNs() {
+  const uint32_t nominal = (uint32_t)((1000000000ULL * (uint64_t)scopeSlots + SCOPE_FS_HZ / 2) / SCOPE_FS_HZ);
+  if (scopeSlots <= 1 || !scopeSync) return nominal;
+  const uint64_t el = micros64() - scopeSyncUs;
+  const uint64_t fr = scopeMinCnt();
+  if (el < 500000ULL || fr < 1000ULL) return nominal;
+  return (uint32_t)((el * 1000ULL) / fr);
+}
+
+// 1 本の窓を出す。1 チャンネルなら従来どおり
+//   WF,<n>,<ms>,U,<npre>,<ntot>,<period_ns>,<v...>
+// 複数チャンネルなら
+//   WF,<n>,<ms>,M,<npre>,<ntot>,<period_ns>,<mask>,<trig_ch>,<ch の若い順に v... を ntot 点ずつ>
+// mask は選んだチャンネルのビット（bit0 = 自分、bit1〜3 = 外部 1〜3）、trig_ch はトリガーを引いたチャンネル（連続撮影は 9）。
+void scopeEmit(uint64_t gTrig, int trigSlot) {
   int npre = SCOPE_PRE;
   if (gTrig < (uint64_t)npre) npre = (int)gTrig;
   const uint64_t gFirst = gTrig - (uint64_t)npre;
   const int ntot = npre + 1 + SCOPE_POST;
-  if (scopeWritten - gFirst > SCOPE_RING) return;
+  if (scopeMinCnt() - gFirst > SCOPE_RING) return;
 
-  const uint32_t periodNs = (uint32_t)((1000000000ULL + SCOPE_FS_HZ / 2) / SCOPE_FS_HZ);
+  const uint32_t periodNs = scopePeriodNs();
 
   scopeLineLen = 0;
   slStr("WF,");  slUInt(scopeEmitted);
   slChar(',');   slUInt((uint32_t)(millis() - scopeEnterMs));
-  slStr(",U,");  slUInt((uint32_t)npre);
+  slStr(scopeSlots == 1 ? ",U," : ",M,");  slUInt((uint32_t)npre);
   slChar(',');   slUInt((uint32_t)ntot);
   slChar(',');   slUInt(periodNs);
-  for (int i = 0; i < ntot; i++) {
-    slChar(',');
-    slUInt(scopeRing[(size_t)(gFirst + (uint64_t)i) & SCOPE_RING_MASK]);
+  if (scopeSlots > 1) {
+    slChar(',');   slUInt((uint32_t)scopeChMask);
+    slChar(',');   slUInt(trigSlot >= 0 ? (uint32_t)scopeSlotCh[trigSlot] : 9U);
+  }
+  for (int s = 0; s < scopeSlots; s++) {
+    for (int i = 0; i < ntot; i++) {
+      slChar(',');
+      slUInt(scopeRing[s][(size_t)(gFirst + (uint64_t)i) & SCOPE_RING_MASK]);
+    }
   }
   slFlush();
   scopeEmitted++;
@@ -2149,11 +2250,13 @@ void scopeService() {
     scopeOvfFlag = false;
     scopeOvfCount++;
     scopePendValid = false;
-    scopeArmed = false;
+    for (int s = 0; s < SCOPE_MAX_SLOTS; s++) scopeArmedS[s] = false;
+    if (scopeSlots > 1) {
+      // 取りこぼしでバイトが欠けると、チャンネルどうしの組がずれるかもしれない。最初から位置合わせし直す。
+      scopeSync = false;
+      for (int s = 0; s < SCOPE_MAX_SLOTS; s++) scopeCnt[s] = 0;
+    }
   }
-
-  // 再アームの水準 = しきい値 − オフセット。
-  const int rearm = scopeRearmLevel();
 
   for (int iter = 0; iter < 8; iter++) {
     uint32_t outLen = 0;
@@ -2163,22 +2266,42 @@ void scopeService() {
     for (uint32_t off = 0; off + SOC_ADC_DIGI_RESULT_BYTES <= outLen;
          off += SOC_ADC_DIGI_RESULT_BYTES) {
       adc_digi_output_data_t* p = (adc_digi_output_data_t*)&scopeReadBuf[off];
-      if (p->type2.channel != (uint32_t)SCOPE_ADC_CHANNEL) continue;
+
+      // この点がどのスロット（チャンネル）か。ADC1 と ADC2 を混ぜているときは、チャンネル番号が重なる
+      // （A2 = ADC1_CH2 と A6 = ADC2_CH2）ので、ユニットのビットも見る。
+      int slot = -1;
+      for (int s = 0; s < scopeSlots; s++) {
+        const int ch = scopeSlotCh[s];
+        if (p->type2.channel != (uint32_t)SCOPE_CH_ADC_CHANNEL[ch]) continue;
+        if (scopeMixed && p->type2.unit != (SCOPE_CH_ADC_UNIT[ch] == ADC_UNIT_1 ? 0U : 1U)) continue;
+        slot = s;
+        break;
+      }
+      if (slot < 0) continue;
+      if (!scopeSync) {
+        if (slot != 0) continue;       // 先頭のスロットから数え始める（組がそろう）
+        scopeSync = true;
+        scopeSyncUs = micros64();
+      }
 
       const uint16_t v = (uint16_t)p->type2.data;
-      const uint64_t g = scopeWritten;
-      scopeRing[g & SCOPE_RING_MASK] = v;
-      scopeWritten = g + 1;
+      const uint64_t g = scopeCnt[slot];
+      scopeRing[slot][g & SCOPE_RING_MASK] = v;
+      scopeCnt[slot] = g + 1;
 
       if (scopeFree) continue;   // 連続撮影はトリガーを使わない
       if (scopePendValid) continue;
-      if (!scopeArmed) {
-        if ((int)v <= rearm) scopeArmed = true;
+      const int ch = scopeSlotCh[slot];
+      if (!scopeArmedS[slot]) {
+        if ((int)v <= scopeRearmLevel(ch)) scopeArmedS[slot] = true;
         continue;
       }
-      if ((int)v <= SIGNAL_THRESHOLD) continue;
-      scopeArmed = false;
+      if ((int)v <= scopeTrigLevel(ch)) continue;
+      // どれかのチャンネルがトリガー水準を超えた。全チャンネルを同じ時刻の窓で撮る。
+      // 取り終えたあと、全チャンネルが再アーム水準以下に戻るまで待つ（同じパルスで二重に撮らない）。
+      for (int s = 0; s < SCOPE_MAX_SLOTS; s++) scopeArmedS[s] = false;
       scopePendTrigG = g;
+      scopePendSlot = slot;
       scopePendValid = true;
     }
   }
@@ -2188,25 +2311,27 @@ void scopeService() {
     // A0 はピークホールドなので、出すたびに放電しないと、最後の波高が張り付いたままになる。
     const unsigned long now = millis();
     const unsigned long minMs = (scopeRate > 0) ? (1000UL / scopeRate) : 0UL;
-    if (scopeWritten >= (uint64_t)(SCOPE_PRE + 1 + SCOPE_POST) &&
+    const uint64_t have = scopeSync ? scopeMinCnt() : 0ULL;
+    if (have >= (uint64_t)(SCOPE_PRE + 1 + SCOPE_POST) &&
         (minMs == 0 || (now - scopeLastEmitMs) >= minMs)) {
-      scopeEmit(scopeWritten - 1 - (uint64_t)SCOPE_POST);
+      scopeEmit(have - 1 - (uint64_t)SCOPE_POST, -1);
       scopeLastEmitMs = now;
-      scopeHoldReset();
+      scopeHoldResetOwn();
     }
     return;
   }
 
-  if (scopePendValid && scopeWritten >= scopePendTrigG + (uint64_t)SCOPE_POST + 1) {
+  if (scopePendValid && scopeMinCnt() >= scopePendTrigG + (uint64_t)SCOPE_POST + 1) {
     const unsigned long now = millis();
     const unsigned long minMs = (scopeRate > 0) ? (1000UL / scopeRate) : 0UL;
     if (minMs == 0 || (now - scopeLastEmitMs) >= minMs) {
-      scopeEmit(scopePendTrigG);
+      scopeEmit(scopePendTrigG, scopePendSlot);
       scopeLastEmitMs = now;
     }
     scopePendValid = false;
     // 窓を取り終えたら必ず放電する。しないとホールドが張り付いて次が来ない。
-    scopeHoldReset();
+    // （外部チャンネルのホールドは相手の検出器が自分で放電する。こちらからは触らない。）
+    scopeHoldResetOwn();
   }
 }
 
@@ -2217,10 +2342,20 @@ void printScopeRate() {
   dualPrintln(buf);
 }
 
-// 再アームの水準 = しきい値 − オフセット（0 未満にはしない）。
-int scopeRearmLevel() {
-  const int lvl = SIGNAL_THRESHOLD - scopeRearmOffset;
+// チャンネル ch(0..3) のトリガー水準。自分は SIGNAL_THRESHOLD（コンパレータと同じ値）、外部は scopeExtThr[ch - 1]。
+int scopeTrigLevel(int ch) {
+  return ch == 0 ? SIGNAL_THRESHOLD : scopeExtThr[ch - 1];
+}
+
+// 再アームの水準 = トリガー水準 − オフセット（0 未満にはしない）。
+int scopeRearmLevel(int ch) {
+  const int lvl = scopeTrigLevel(ch) - scopeRearmOffset;
   return lvl < 0 ? 0 : lvl;
+}
+
+// 自分のピークホールドだけ放電する（外部チャンネルだけを見ているときは TRIG_RESET を叩かない）。
+void scopeHoldResetOwn() {
+  if (scopeChMask & 0x01) scopeHoldReset();
 }
 
 void printScopeRearm() {
@@ -2229,12 +2364,56 @@ void printScopeRearm() {
   dualPrintln(buf);
 }
 void printScopeTrig() { dualPrintln(scopeFree ? "SCOPE_TRIG:FREE" : "SCOPE_TRIG:NORMAL"); }
+// SCOPE_CH:0,1,2（選んでいるチャンネルを昇順に。1 つなら SCOPE_CH:2 のように従来と同じ形）
+void printScopeCh() {
+  char buf[24];
+  int n = snprintf(buf, sizeof(buf), "SCOPE_CH:");
+  bool first = true;
+  for (int c = 0; c < 4; c++) {
+    if (!(scopeChMask & (1 << c))) continue;
+    if (!first) buf[n++] = ',';
+    buf[n++] = (char)('0' + c);
+    first = false;
+  }
+  buf[n] = '\0';
+  dualPrintln(buf);
+}
+// SCOPE_THR:<外部 1>,<外部 2>,<外部 3>
+void printScopeThr() {
+  char buf[40];
+  snprintf(buf, sizeof(buf), "SCOPE_THR:%d,%d,%d", scopeExtThr[0], scopeExtThr[1], scopeExtThr[2]);
+  dualPrintln(buf);
+}
+
+// 撮るチャンネル（ビットマスク）を切り替える。オシロ中なら DMA を止めて、新しい組み合わせで起こし直す。
+// 起こせなかったら元の組み合わせに戻し、それも駄目ならオシロを閉じて計数に戻る。
+// ADC1 と ADC2 を混ぜた組み合わせが受け付けられないときは、外部 3 を外して撮る（そのときは外れたことが
+// SCOPE_CH: の応答に出る）。
+bool scopeSetCh(int mask) {
+  mask &= 0x0F;
+  if (mask == 0) return false;
+  if (mask == (int)scopeChMask) return true;
+  if (!scopeOn) { scopeChMask = (uint8_t)mask; return true; }
+  const uint8_t prev = scopeChMask;
+  scopeAdcStop();
+  scopeChMask = (uint8_t)mask;
+  if (!scopeAdcStartOrDrop()) {
+    dualPrintln("### SCOPE: could not start the DMA on that input, going back.");
+    scopeChMask = prev;
+    if (!scopeAdcStart()) {
+      scopeSetOn(false);
+    }
+    return false;
+  }
+  scopeLastEmitMs = 0;
+  return true;
+}
 
 bool scopeSetOn(bool on) {
   if (on == scopeOn) return true;
 
   if (on) {
-    if (!scopeAdcStart()) {
+    if (!scopeAdcStartOrDrop()) {
       dualPrintln("### SCOPE: failed to start DMA, staying in counting mode.");
       return false;
     }
@@ -2250,16 +2429,34 @@ bool scopeSetOn(bool on) {
     Serial.setTxTimeoutMs(50);
 #endif
     dualPrintln("### SCOPE: ON - counting is PAUSED while the scope is open.");
-    dualPrintln("###        A0 is the PEAK-HOLD output, not the raw amplifier pulse.");
+    if (scopeChMask & 0x01) {
+      dualPrintln("###        A0 is the PEAK-HOLD output, not the raw amplifier pulse.");
+    }
+    if (scopeChMask & 0x0E) {
+      dualPrintln("###        EXTERNAL inputs (ANA_IN) show the other detector's PEAK-HOLD output;");
+      dualPrintln("###        that detector resets its own hold, so the trace is cut where it does.");
+    }
+    if (scopeSlots > 1) {
+      char multi[96];
+      snprintf(multi, sizeof(multi), "###        %d inputs at once: one point per input every about %lu us.",
+               scopeSlots, (unsigned long)(scopePeriodNs() / 1000UL));
+      dualPrintln(multi);
+    }
     {
       // 波形が出ないときの手がかり: どの水準で取っているかを毎回ログに残す
-      char info[96];
+      char info[160];
       if (scopeFree) {
         snprintf(info, sizeof(info), "###        FREE-RUN: no trigger, one window every %lu ms.",
                  (unsigned long)(scopeRate > 0 ? 1000UL / scopeRate : 0UL));
       } else {
-        snprintf(info, sizeof(info), "###        trigger above %d, re-arm at or below %d (threshold - %d).",
-                 SIGNAL_THRESHOLD, scopeRearmLevel(), scopeRearmOffset);
+        // 選んだ入力ごとのトリガー水準。どれかが超えたら、全入力を同じ時刻の窓で撮る。
+        int n = snprintf(info, sizeof(info), "###        trigger above");
+        for (int s = 0; s < scopeSlots && n < (int)sizeof(info) - 24; s++) {
+          const int ch = scopeSlotCh[s];
+          static const char* const nm[4] = { "own", "ext1", "ext2", "ext3" };
+          n += snprintf(info + n, sizeof(info) - n, " %s=%d", nm[ch], scopeTrigLevel(ch));
+        }
+        snprintf(info + n, sizeof(info) - n, ", re-arm at or below level - %d.", scopeRearmOffset);
       }
       dualPrintln(info);
     }

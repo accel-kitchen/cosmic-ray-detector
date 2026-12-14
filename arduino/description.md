@@ -142,6 +142,8 @@ VIB:ON
 | オシロのレート上限 | `SCOPE_RATE:<n>` | `GET_SCOPE_RATE` `SET_SCOPE_RATE` |
 | オシロの再アーム（しきい値からの差）| `SCOPE_REARM:<offset>` | `GET_SCOPE_REARM` `SET_SCOPE_REARM` |
 | オシロの撮り方 | `SCOPE_TRIG:NORMAL` / `SCOPE_TRIG:FREE` | `GET_SCOPE_TRIG` `SET_SCOPE_TRIG` |
+| オシロで見る入力 | `SCOPE_CH:<list>`（例 `0,1,2`） | `GET_SCOPE_CH` `SET_SCOPE_CH` |
+| 外部入力のトリガー水準 | `SCOPE_THR:<t1>,<t2>,<t3>` | `GET_SCOPE_THR` `SET_SCOPE_THR` |
 | BLE 名 | `BLENAME:<name>` | `GET_BLENAME` `SET_BLENAME` |
 | BLE アドレス | `BTADDR:<aa:bb:cc:dd:ee:ff>` | `GET_BTADDR`（USB でも返る）|
 | リセット | `RESET:OK` | `RESET` |
@@ -183,7 +185,7 @@ WF,<n>,<t_ms>,U,<npre>,<ntot>,<period_ns>,<v0>,<v1>,...,<v(ntot-1)>
 |---|---|
 | `n` | オシロ ON からの波形番号（0 始まり）|
 | `t_ms` | オシロ ON からの経過時間 [ms] |
-| `U` | 種別（現状 `U` のみ）|
+| `U` | 種別。`U` = 1 つの入力（どの入力かは `SCOPE_CH` で決まる）、`M` = 複数の入力（下）|
 | `npre` | トリガ前の点数（通常 32）|
 | `ntot` | 総点数 = `npre + 1 + 128` |
 | `period_ns` | サンプル周期 [ns]（12000 = 12 µs/点）|
@@ -191,6 +193,15 @@ WF,<n>,<t_ms>,U,<npre>,<ntot>,<period_ns>,<v0>,<v1>,...,<v(ntot-1)>
 
 カンマ区切りで空白を含まないので、イベント行の判定より前に `WF,` で拾うこと。
 項目数が `7 + ntot` と合わない行は、USB の送信が詰まって途中で切れたものなので捨てる。
+
+複数の入力を同時に撮っているとき（`SET_SCOPE_CH` に 2 つ以上）は、種別が `M` の次の形になる。
+
+```
+WF,<n>,<t_ms>,M,<npre>,<ntot>,<period_ns>,<mask>,<trig_ch>,<入力の若い順に v を ntot 点ずつ>
+```
+
+`mask` は撮っている入力（bit0 = 自分の A0、bit1〜3 = 外部 1〜3）、`trig_ch` はトリガーを引いた入力（0〜3。連続撮影は 9）。
+`period_ns` は 1 入力あたりの間隔（12 µs × 入力の数。ファームが実測した値）。項目数は `9 + ntot × (mask のビット数)`。
 
 ### 2.5 行の見分け方（`v2/index.html` の判定順）
 
@@ -270,9 +281,14 @@ A0（ピークホールド）はスケールが違い、換算するとしきい
 | `SET_SCOPE_RATE:<n>` / `GET_SCOPE_RATE` | 波形の送出上限 [/s]（1–20）| `SCOPE_RATE:<n>` |
 | `SET_SCOPE_REARM:<offset>` / `GET_SCOPE_REARM` | 再アームの水準を「しきい値 − `offset`」にする（`offset` は 0–4095、既定 5）。範囲外・読めない値は無視して、いまの値を返す | `SCOPE_REARM:<offset>` |
 | `SET_SCOPE_TRIG:NORMAL\|FREE` / `GET_SCOPE_TRIG` | 撮り方。`NORMAL` = しきい値を超えたときだけ、`FREE` = トリガーなしで最新の窓を `SCOPE_RATE` の間隔で出し続ける | `SCOPE_TRIG:NORMAL` または `SCOPE_TRIG:FREE` |
+| `SET_SCOPE_CH:<list>` / `GET_SCOPE_CH` | 波形を撮る入力（カンマ区切りで複数、最大 4）。0 = 自分の A0（既定）、1〜3 = 外部検出器 1〜3 の `ANA_IN`（A1 / A2 / A6。オーディオジャックから来る相手のピークホールド出力）。DMA は選んだ入力を順に読むので、1 入力あたりの時間の刻みは 12 µs × 入力の数（1 つ 12 µs、2 つ 24 µs、3 つ 36 µs、4 つ 48 µs）。ファームは実測の間隔を `WF` 行の `period_ns` に入れる。トリガーは、選んだ入力のどれかが自分の水準（自分の A0 は `SIGNAL_THRESHOLD`、外部は `SCOPE_THR`）を超えたとき。波形はすべての入力を同じ窓で出す。外部だけを見ているときは、自分のピークホールドを `TRIG_RESET` しない。外部 3（A6 = GPIO13）は ADC2 なので、単独のときは ADC2 単独で、他と混ぜるときは ADC1 + ADC2 の混在 DMA で起こす（混在で起こせなければ外部 3 を外してもう一度起こす）。範囲外・読めない値は無視して、いまの値を返す。起こせなかったら元の入力へ戻して、戻った値を返す | `SCOPE_CH:<list>` |
+| `SET_SCOPE_THR:<ch>,<n>` / `GET_SCOPE_THR` | 外部の入力 `<ch>`（1〜3）のトリガー水準（ADC 値 1–4095、既定 120。入力ごとに別）。再アームは「この水準 − `SCOPE_REARM` のオフセット」。自分の A0 は使わず、`SIGNAL_THRESHOLD`（`SET_THRESH`）のまま。範囲外・読めない値は無視して、いまの値を返す | `SCOPE_THR:<t1>,<t2>,<t3>` |
 
 - オシロは保存されない。起動時は必ず OFF。再アームのオフセット（既定 5）と撮り方（既定 `NORMAL`）も保存されず、起動時にこの既定へ戻る。
-  アプリは、オシロを開くたびに `SET_SCOPE_RATE` → `SET_SCOPE_TRIG` → `SET_SCOPE_REARM` → `SET_SCOPE:ON` の順で送る。
+  アプリは、オシロを開くたびに `SET_SCOPE_RATE` → `SET_SCOPE_TRIG` → `SET_SCOPE_REARM` → `SET_SCOPE_CH:<list>`（外部の入力ごとに続けて `SET_SCOPE_THR:<ch>,<n>`）→ `SET_SCOPE:ON` の順で送る。
+  見る入力（既定 0）と外部のトリガー水準（既定 120）も保存されず、起動時にこの既定へ戻る。
+- **外部検出器の入力を見るとき**: 見えるのは相手のピークホールド出力で、相手が自分のイベントを処理したあとにホールドを放電する（トリガーの約 70〜120 µs 後）ので、波形はそこで基線に落ちる。
+  こちらからは `TRIG_RESET` を叩かない（相手のホールドは相手が放電する）。計数を止めるのは自分の A0 を見るときと同じ。
 - **トリガーと再アーム**（`NORMAL`）: A0 が `SIGNAL_THRESHOLD` を超えたときに窓を 1 本取る。取ったら A0 を放電し、
   A0 が再アーム水準**以下**に戻るまで次を受け付けない。再アーム水準は **`SIGNAL_THRESHOLD − offset`**（0 未満にはしない。`offset` の既定は 5）。
   しきい値からの差で持つので、`SET_THRESH` やアプリでしきい値の線を動かすと、再アーム水準も一緒に動く。

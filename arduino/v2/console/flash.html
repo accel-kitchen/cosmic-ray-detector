@@ -58,13 +58,14 @@
   <div class="tabs" role="tablist" aria-label="検出器の機種">
     <button type="button" role="tab" id="tabV2" data-model="v2" aria-selected="true" aria-controls="cardV2">OHASHI（お箸）v2</button>
     <button type="button" role="tab" id="tabV21" data-model="v21" aria-selected="false" aria-controls="cardV21">v2.1</button>
+    <button type="button" role="tab" id="tabOtama" data-model="otama" aria-selected="false" aria-controls="cardOtama">OTAMA（お玉）</button>
     <button type="button" role="tab" id="tabOkome" data-model="okome" aria-selected="false" aria-controls="cardOkome">OKOME（お米）キーホルダー</button>
     <button type="button" role="tab" id="tabV1" data-model="v1" aria-selected="false" aria-controls="cardV1">OWAN（お椀）v1</button>
   </div>
 
   <section class="flash-card" id="cardV2" role="tabpanel" aria-labelledby="tabV2" data-model="v2">
     <h2>v2 基板（ESP32-S3）</h2>
-    <p style="margin-top:0"><b>v2.1 の基板には使えません。</b>基板に「v2.1」と印刷されている場合は、上の <b>v2.1</b> のタブを選んでください。</p>
+    <p style="margin-top:0"><b>v2.1 の基板には使えません。</b>基板に「v2.1」と印刷されている場合は、上の <b>v2.1</b> のタブを選んでください。LED リング付きの <b>OTAMA（お玉）</b>にも書かないでください（リングが光らなくなります）。</p>
     <esp-web-install-button manifest="firmware/manifest-v2.json">
       <button slot="activate" class="btn btn-primary" type="button">
         <svg class="i"><use href="#i-chip"/></svg>v2 の書き込みを始める
@@ -103,6 +104,13 @@
       ファームウェア：<code>cosmicray-v21.bin</code> ・ 版 <code data-fw="v21-version">…</code> ・ <code data-fw="v21-size">…</code>
     </p>
     <p class="flash-meta">下の「書き込みのしかた」の手順は、v2 と同じです。書き込めたかどうかは、記録のページで起動のメッセージ <code>Booting v2.1...</code> が見えるかで確かめます。</p>
+  </section>
+
+  <section class="flash-card" id="cardOtama" role="tabpanel" aria-labelledby="tabOtama" data-model="otama" hidden>
+    <h2>OTAMA（お玉）— 宇宙線で光る LED リング版</h2>
+    <p style="margin-top:0">OTAMA は v2 基板に LED リングを足したものです。<b>このページに、OTAMA 用のファームウェアはまだありません</b>。</p>
+    <p class="flash-meta"><b>v2 のタブのファームウェアを書き込まないでください。</b>リングを光らせる部分が入っていないので、リングが光らなくなります（もう一度リング版を書けば戻ります）。</p>
+    <p class="flash-meta">リング版のファームウェアのソースは <code>arduino/v2/COSMICRAY_DETECTOR_ESP32-S3-Nano-v2-ringLED-full</code> です（Arduino IDE で書き込みます。ライブラリに Adafruit NeoPixel が要ります）。BUILD の末尾が <code>-ring</code> になっていれば、リング版です。</p>
   </section>
 
   <section class="flash-card" id="cardOkome" role="tabpanel" aria-labelledby="tabOkome" data-model="okome" hidden>
@@ -198,7 +206,7 @@
   for (const t of document.querySelectorAll('.tabs [role=tab]')) {
     t.addEventListener('click', () => showModel(t.dataset.model, true));
   }
-  const MODELS = ['v2', 'v21', 'okome', 'v1'];
+  const MODELS = ['v2', 'v21', 'otama', 'okome', 'v1'];
   const fromHash = location.hash.slice(1);
   showModel(MODELS.includes(fromHash) ? fromHash : 'v2', false);
 

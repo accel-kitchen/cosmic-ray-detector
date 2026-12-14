@@ -852,6 +852,10 @@ df = pd.read_csv(path, sep='\t', comment='#', header=None, names=cols)</code></p
       <p>波形を 1 本撮ったあと、A0 が「しきい値 − <code>offset</code>」以下に戻ったら次を撮る、という差 <code>offset</code> を読む / 設定します（0〜4095、初期値 5）。応答は <code>SCOPE_REARM:&lt;offset&gt;</code>。保存されません。</p></div>
     <div class="cmd"><div class="syntax">SET_SCOPE_TRIG:NORMAL|FREE / GET_SCOPE_TRIG</div>
       <p>撮り方を読む / 設定します。<code>NORMAL</code>（初期値）はしきい値を超えたときだけ、<code>FREE</code> はトリガーなしで最新の窓を撮り続けます。応答は <code>SCOPE_TRIG:NORMAL</code> / <code>SCOPE_TRIG:FREE</code>。保存されません。</p></div>
+    <div class="cmd"><div class="syntax">SET_SCOPE_CH:&lt;list&gt; / GET_SCOPE_CH</div>
+      <p>波形を撮る入力を読む / 設定します。<code>0</code>（初期値）はこの検出器自身の A0、<code>1</code>〜<code>3</code> は外部検出器 1〜3 のアナログ入力（ANA_IN1〜3。音声ジャックでつないだ別の検出器のピークホールド出力）です。カンマで区切って、最大 4 つまで同時に撮れます（例 <code>SET_SCOPE_CH:0,1,2</code>）。入力が増えると 1 入力あたりの時間の刻みが 12 µs × 入力の数に粗くなり、どれかの入力が自分のしきい値を超えると、すべての入力を同じ窓で出します。応答は <code>SCOPE_CH:&lt;list&gt;</code>（外部 3 を他の入力と混ぜて起こせなかったときは、外した組み合わせが返ります）。保存されません。</p></div>
+    <div class="cmd"><div class="syntax">SET_SCOPE_THR:&lt;ch&gt;,&lt;n&gt; / GET_SCOPE_THR</div>
+      <p>外部の入力 <code>&lt;ch&gt;</code>（1〜3）のトリガー水準（1〜4095、初期値 120。入力ごとに別）を読む / 設定します。応答は <code>SCOPE_THR:&lt;t1&gt;,&lt;t2&gt;,&lt;t3&gt;</code>。保存されません。</p></div>
 
     <h3>ブザー</h3>
     <div class="cmd"><div class="syntax">GET_BEEP / SET_BEEP:&lt;min_hz&gt;,&lt;max_hz&gt;,&lt;ms&gt;</div>
