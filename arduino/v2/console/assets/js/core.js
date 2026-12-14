@@ -240,6 +240,7 @@ const state = {
   sdEnabled: null,        // bool | null
   extEnabled: null,       // bool | null
   oledEnabled: null,      // bool | null
+  ledEnabled: null,       // bool | null（検出表示 LED。v2 と OTAMA のファームだけ。modelProfile.led）
   buzzerEnabled: null,    // bool | null
   vibEnabled: null,       // bool | null
   gpsEnabled: null,       // bool | null
@@ -863,6 +864,8 @@ let refreshGen = 0;
 //   ver        : GET_VER で版を聞き、SET_TIME で PC の時刻を渡す（2026-11-20 以降の v2 のファーム）。
 //                古い v2 のファームは知らないコマンドに何も返さないので、送っても害はない。
 //                OKOME と v2.1 のファームは "Unknown command" を返すので送らない
+//   led        : 検出表示 LED（D3）のスイッチ（SET_LED / GET_LED。2026-12-14b 以降の v2 のファーム）。古いファームは知らない
+//                コマンドに何も返さないので、スイッチは取得中のまま押せない。OKOME と v2.1 のファームは別なので出さない
 //   ring       : OTAMA（LED リング版）。GET_RING / SET_RING_* / RING_TEST が使える。ファームは v2 の本体に
 //                リングを足したもの（RING-PROTOCOL.md）。リングの設定の画面を出す
 //   pwm        : コンパレータの PWM（SET_PWM）がある。v2 と OTAMA。GPS は v2 だけ（OTAMA は GPIO21 をリングが使う）
@@ -872,8 +875,8 @@ const MODEL_PROFILES = {
   v2: {
     id: 'v2',
     bleDefault: 'CosmicRay', blePrefix: false, bleKey: 'bleName',
-    refresh: REFRESH_COMMANDS.concat('GET_VER'),
-    hv: false, fmt3: false, scopeTrig: true, scopePausesCount: true, scopeExt: true, esp32: true, ver: true,
+    refresh: REFRESH_COMMANDS.concat('GET_VER', 'GET_LED'),
+    hv: false, fmt3: false, scopeTrig: true, scopePausesCount: true, scopeExt: true, esp32: true, ver: true, led: true,
     ring: false, pwm: true, gps: true, fwCheck: true,
   },
   // OTAMA（お玉）: 宇宙線で光る LED リング版。基板・ファームは v2 と同じ行・同じコマンドで話し、
@@ -881,8 +884,8 @@ const MODEL_PROFILES = {
   otama: {
     id: 'otama',
     bleDefault: 'CosmicRay', blePrefix: false, bleKey: 'bleName_otama',
-    refresh: REFRESH_COMMANDS.filter(c => c !== 'GET_GPS').concat('GET_VER', 'GET_RING'),
-    hv: false, fmt3: false, scopeTrig: true, scopePausesCount: true, scopeExt: true, esp32: true, ver: true,
+    refresh: REFRESH_COMMANDS.filter(c => c !== 'GET_GPS').concat('GET_VER', 'GET_RING', 'GET_LED'),
+    hv: false, fmt3: false, scopeTrig: true, scopePausesCount: true, scopeExt: true, esp32: true, ver: true, led: true,
     ring: true, pwm: true, gps: false, fwCheck: false,
   },
   okome: {
@@ -1514,6 +1517,7 @@ function processLine(line) {
     ['SD:',     'sdEnabled',     'featSD'],
     ['EXT:',    'extEnabled',    'featEXT'],
     ['OLED:',   'oledEnabled',   'featOLED'],
+    ['LED:',    'ledEnabled',    'featLED'],
     ['BUZZER:', 'buzzerEnabled', 'featBUZZER'],
     ['VIB:',    'vibEnabled',    'featVIB'],
     ['GPS:',    'gpsEnabled',    'featGPS'],
@@ -1967,7 +1971,7 @@ function buildDiagnosticReport(includePrivate) {
   L.push('');
   L.push('[Board settings, as last reported]');
   L.push(`Threshold: ${v(state.threshold)}  auto margin: ${v(state.autoMargin)}  PWM duty: ${v(state.pwmDuty)}  trigger mode: ${v(state.mode)}`);
-  L.push(`SD: ${onOff(state.sdEnabled)}  EXT: ${onOff(state.extEnabled)}  OLED: ${onOff(state.oledEnabled)}  buzzer: ${onOff(state.buzzerEnabled)}  vibration: ${onOff(state.vibEnabled)}  GPS: ${onOff(state.gpsEnabled)}`);
+  L.push(`SD: ${onOff(state.sdEnabled)}  EXT: ${onOff(state.extEnabled)}  OLED: ${onOff(state.oledEnabled)}${modelProfile.led ? `  LED: ${onOff(state.ledEnabled)}` : ''}  buzzer: ${onOff(state.buzzerEnabled)}  vibration: ${onOff(state.vibEnabled)}  GPS: ${onOff(state.gpsEnabled)}`);
   L.push(`Beep: ${v(state.beepMin)}-${v(state.beepMax)} Hz, ${v(state.beepMs)} ms  vibration: ${v(state.vibMin)}-${v(state.vibMax)} ms`);
   if (modelProfile.hv) L.push(`HV setting: ${v(state.hv)} V`);
   if (modelProfile.fmt3) {
@@ -2017,7 +2021,7 @@ function buildSettingsBackup() {
     settings: {
       threshold: state.threshold, autoMargin: state.autoMargin,
       pwmDuty: modelProfile.pwm ? state.pwmDuty : null,
-      sd: state.sdEnabled, ext: state.extEnabled, oled: state.oledEnabled, buzzer: state.buzzerEnabled, vib: state.vibEnabled,
+      sd: state.sdEnabled, ext: state.extEnabled, oled: state.oledEnabled, led: modelProfile.led ? state.ledEnabled : null, buzzer: state.buzzerEnabled, vib: state.vibEnabled,
       gps: modelProfile.gps ? state.gpsEnabled : null,
       beep: state.beepMin != null ? [state.beepMin, state.beepMax, state.beepMs] : null,
       vibMs: state.vibMin != null ? [state.vibMin, state.vibMax] : null,
@@ -2041,7 +2045,8 @@ function settingsRestoreCommands(text) {
   if (int(s.threshold, 0, ADC_MAX)) cmds.push(`SET_THRESH:${s.threshold}`);
   if (int(s.autoMargin, 0, ADC_MAX)) cmds.push(`SET_AUTO_MARGIN:${s.autoMargin}`);
   if (modelProfile.pwm && int(s.pwmDuty, 0, 255)) cmds.push(`SET_PWM:${s.pwmDuty}`);
-  for (const [k, name] of [['sd', 'SD'], ['ext', 'EXT'], ['oled', 'OLED'], ['buzzer', 'BUZZER'], ['vib', 'VIB']]) {
+  for (const [k, name] of [['sd', 'SD'], ['ext', 'EXT'], ['oled', 'OLED'], ['led', 'LED'], ['buzzer', 'BUZZER'], ['vib', 'VIB']]) {
+    if (k === 'led' && !modelProfile.led) continue;
     if (typeof s[k] === 'boolean') cmds.push(`SET_${name}:${s[k] ? 'ON' : 'OFF'}`);
   }
   if (modelProfile.gps && typeof s.gps === 'boolean') cmds.push(`SET_GPS:${s.gps ? 'ON' : 'OFF'}`);
@@ -3194,6 +3199,7 @@ function applyConnectionState(connected) {
     state.sdEnabled = null;
     state.extEnabled = null;
     state.oledEnabled = null;
+    state.ledEnabled = null;
     state.buzzerEnabled = null;
     state.vibEnabled = null;
     state.gpsEnabled = null;
@@ -3736,7 +3742,7 @@ const demo = {
   // 仮想デバイスの設定値 (ファームの Preferences 相当)。
   dev: {
     threshold: 120, duty: 34, mode: 'DIGITAL', autoMargin: 50,
-    sd: false, ext: true, oled: true, buzzer: false, vib: false, gps: false,   // ブザーはファームと同じく初期値 OFF
+    sd: false, ext: true, oled: true, led: true, buzzer: false, vib: false, gps: false,   // ブザーはファームと同じく初期値 OFF
     beepMin: 500, beepMax: 4000, beepMs: 25,
     vibMin: 20, vibMax: 120,
     bleName: 'CosmicRay',
@@ -3761,7 +3767,7 @@ demo.devs = {
   // OTAMA: v2 と同じ仮想基板に、リング（既定は RING-PROTOCOL.md の値）を足したもの。GPS は無い（リングと排他）。
   otama: {
     threshold: 120, duty: 34, mode: 'DIGITAL', autoMargin: 50,
-    sd: false, ext: true, oled: true, buzzer: false, vib: false, gps: false,
+    sd: false, ext: true, oled: true, led: true, buzzer: false, vib: false, gps: false,
     beepMin: 500, beepMax: 4000, beepMs: 25,
     vibMin: 20, vibMax: 120,
     bleName: 'CosmicRay',
@@ -4390,8 +4396,9 @@ function demoCommand(cmd) {
     say(demo.scope.on ? 'SCOPE:ON' : 'SCOPE:OFF');
   } else {
     // 機能トグル (SET_SD / SET_EXT / SET_OLED / SET_BUZZER / SET_VIB と GET_*)
-    for (const [name, key] of [['SD', 'sd'], ['EXT', 'ext'], ['OLED', 'oled'],
+    for (const [name, key] of [['SD', 'sd'], ['EXT', 'ext'], ['OLED', 'oled'], ['LED', 'led'],
                                ['BUZZER', 'buzzer'], ['VIB', 'vib'], ['GPS', 'gps']]) {
+      if (name === 'LED' && !modelProfile.led) continue;   // OKOME・v2.1 のファームには無い
       if (cmd === 'GET_' + name) {
         say(name + ':' + (d[key] ? 'ON' : 'OFF'));
         if (name === 'GPS' && d.gps) demoGpsStatus(say);
@@ -4717,7 +4724,7 @@ function demoUtcBase() {
 }
 
 // デモの v2 基板が名乗る版。ファーム（FW_VERSION / FW_BUILD）と同じ値にしておく。
-const DEMO_FW = { fw: '2.0.0', build: '2026-12-14' };
+const DEMO_FW = { fw: '2.0.0', build: '2026-12-14b' };
 const DEMO_FW_OTAMA = { fw: '2.0.0', build: '2026-11-29-ring' };   // リング版の BUILD は本体の版 + "-ring"
 
 // デモの microSD の中身（SD_LIST / SD_READ 用）。LOG0001 は前の測定の合成ログ、LOG0002 は今の測定で

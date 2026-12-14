@@ -870,8 +870,8 @@ df = pd.read_csv(path, sep='\t', comment='#', header=None, names=cols)</code></p
       <p>最短・中間・最長で順に振動させます。待っている間は計数が止まりますが、その時間はデッドタイムに入るので計数率は狂いません。</p></div>
 
     <h3>機能のオン / オフ</h3>
-    <div class="cmd"><div class="syntax">SET_SD / SET_EXT / SET_OLED / SET_BUZZER / SET_VIB / SET_GPS :ON|OFF</div>
-      <p>microSD・外部検出器・OLED・ブザー・振動をオン / オフします（初期値は microSD・外部検出器・OLED・振動が ON、ブザーと GPS が OFF。ブザーの初期値 OFF は 2026-11-20b のファームから。それより前に保存した設定はそのまま残ります）。GPS を ON にすると UART1 の NMEA 受信と 1PPS の計時を始め、Console の「検出器の機能」に測位の状態が出ます。ON の間、10 秒ごとの <code>### PPS &lt;Time[us]&gt; &lt;UTC unix 秒&gt;</code> と、位置の <code>### GPS fix=… lat=… lon=…</code> が SD と測定データ (.dat / .csv) に <code>#</code> 行として入ります（USB 接続のとき。BLE には流しません）。読むときは <code>GET_SD</code> などで、応答は <code>SD:ON</code>、<code>BUZZER:OFF</code> の形です。</p></div>
+    <div class="cmd"><div class="syntax">SET_SD / SET_EXT / SET_OLED / SET_LED / SET_BUZZER / SET_VIB / SET_GPS :ON|OFF</div>
+      <p>microSD・外部検出器・OLED・検出表示 LED（<code>SET_LED</code>。v2 と OTAMA のファームだけ。2026-12-14b から）・ブザー・振動をオン / オフします（初期値は microSD・外部検出器・OLED・LED・振動が ON、ブザーと GPS が OFF。ブザーの初期値 OFF は 2026-11-20b のファームから。それより前に保存した設定はそのまま残ります）。GPS を ON にすると UART1 の NMEA 受信と 1PPS の計時を始め、Console の「検出器の機能」に測位の状態が出ます。ON の間、10 秒ごとの <code>### PPS &lt;Time[us]&gt; &lt;UTC unix 秒&gt;</code> と、位置の <code>### GPS fix=… lat=… lon=…</code> が SD と測定データ (.dat / .csv) に <code>#</code> 行として入ります（USB 接続のとき。BLE には流しません）。読むときは <code>GET_SD</code> などで、応答は <code>SD:ON</code>、<code>BUZZER:OFF</code> の形です。</p></div>
 
     <h3>システム</h3>
     <div class="cmd"><div class="syntax">GET_BLENAME / SET_BLENAME:&lt;name&gt;</div>

@@ -55,7 +55,7 @@
 // コンソールはこの 2 つを比べて、基板のファームが古ければ知らせる。
 static constexpr const char* FW_VERSION = "2.0.0";
 static constexpr const char* FW_BOARD   = "v2";
-static constexpr const char* FW_BUILD   = "2026-12-14";
+static constexpr const char* FW_BUILD   = "2026-12-14b";
 
 // ==========================================
 //   設定
@@ -243,6 +243,7 @@ bool analogArmed = true;
 bool sdEnabled   = true;
 bool extEnabled  = true;
 bool oledEnabled = true;
+bool ledEnabled  = true;   // 検出表示 LED（D3）。SET_LED:OFF で光らせない。保存する
 bool buzzerEnabled = false;   // 初期値は OFF（音は鳴らさない）。SET_BUZZER:ON で鳴らす。保存した値があればそちらを使う
 bool vibEnabled = true;
 bool gpsHeaderPending = false;
@@ -834,6 +835,19 @@ void executeCommand(const char* cmd) {
     printOledStatus();
   } else if (strcmp(cmd, "GET_OLED") == 0) {
     printOledStatus();
+  } else if (strncmp(cmd, "SET_LED:", 8) == 0) {
+    // 検出表示 LED（D3）。OFF にしたら、点いている分もすぐ消す。
+    if (strcmp(cmd + 8, "ON") == 0) {
+      ledEnabled = true;
+    } else if (strcmp(cmd + 8, "OFF") == 0) {
+      ledEnabled = false;
+      digitalWrite(LED_PIN, LOW);
+      ledOffMs = 0;
+    }
+    saveThresholds();
+    printLedStatus();
+  } else if (strcmp(cmd, "GET_LED") == 0) {
+    printLedStatus();
   } else if (strncmp(cmd, "SET_BUZZER:", 11) == 0) {
     if (strcmp(cmd + 11, "ON") == 0) {
       buzzerEnabled = true;
@@ -1170,6 +1184,7 @@ void loadThresholds() {
   sdEnabled   = prefs.getUChar("sd_en",   1) != 0;
   extEnabled  = prefs.getUChar("ext_en",  1) != 0;
   oledEnabled = prefs.getUChar("oled_en", 1) != 0;
+  ledEnabled  = prefs.getUChar("led_en",  1) != 0;
   buzzerEnabled = prefs.getUChar("buzz_en", 0) != 0;   // 保存が無ければ OFF（2026-11-20b から）
   vibEnabled  = prefs.getUChar("vib_en",  1) != 0;
   gpsEnabled  = prefs.getUChar("gps_en",  0) != 0;
@@ -1211,6 +1226,7 @@ void saveThresholds() {
   prefs.putUChar("sd_en",   sdEnabled   ? 1 : 0);
   prefs.putUChar("ext_en",  extEnabled  ? 1 : 0);
   prefs.putUChar("oled_en", oledEnabled ? 1 : 0);
+  prefs.putUChar("led_en",  ledEnabled  ? 1 : 0);
   prefs.putUChar("buzz_en", buzzerEnabled ? 1 : 0);
   prefs.putUChar("vib_en",  vibEnabled  ? 1 : 0);
   prefs.putUChar("gps_en",  gpsEnabled  ? 1 : 0);
@@ -1251,6 +1267,10 @@ void printExtStatus() {
 
 void printOledStatus() {
   dualPrintln(oledEnabled ? "OLED:ON" : "OLED:OFF");
+}
+
+void printLedStatus() {
+  dualPrintln(ledEnabled ? "LED:ON" : "LED:OFF");
 }
 
 void printBuzzerStatus() {
@@ -2573,8 +2593,10 @@ void handleTriggerEvent(bool fromDigitalTrigger, uint64_t tEdgeUs) {
 
   count++;
 
-  digitalWrite(LED_PIN, HIGH);
-  ledOffMs = millis() + LED_BLINK_MS;
+  if (ledEnabled) {
+    digitalWrite(LED_PIN, HIGH);
+    ledOffMs = millis() + LED_BLINK_MS;
+  }
 
   // イベント時刻は検出の瞬間 (tEdgeUs)。ここまでの待ち・ブザー計算・リセットパルスの分は含めない。
   const uint64_t tEv = tEdgeUs ? tEdgeUs : (uint64_t)esp_timer_get_time();

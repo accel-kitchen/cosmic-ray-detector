@@ -207,7 +207,7 @@ WF,<n>,<t_ms>,M,<npre>,<ntot>,<period_ns>,<mask>,<trig_ch>,<入力の若い順�
 
 1. `ESP-ROM:` / `waiting for download` → ブートローダー（通常起動させる）
 2. `Booting` → 再起動。状態を問い合わせ直す
-3. `THRESH:` `PWM:` `MODE:` `AUTO_MARGIN:` `BEEP:` `VIBMS:` `BLENAME:` `BTADDR:` `SD:` `EXT:` `OLED:` `BUZZER:` `VIB:` → 応答
+3. `THRESH:` `PWM:` `MODE:` `AUTO_MARGIN:` `BEEP:` `VIBMS:` `BLENAME:` `BTADDR:` `SD:` `EXT:` `OLED:` `LED:` `BUZZER:` `VIB:` → 応答
 4. `#` で始まる → 情報行（`### Signal threshold: <sig> (Duty <duty>)` だけは値を読む）
 5. `BLE:` `SD:` `BME280:` `OLED` で始まる → システムメッセージ
 6. `WF,` → 波形、`SCOPE:` `SCOPE_RATE:` `SCOPE_REARM:` `SCOPE_TRIG:` → オシロの応答
@@ -264,6 +264,7 @@ A0（ピークホールド）はスケールが違い、換算するとしきい
 | `GET_SD` / `SET_SD:ON\|OFF` | microSD へのログ | `SD:..` |
 | `GET_EXT` / `SET_EXT:ON\|OFF` | 外部検出器（Dig/Ana 読み取りと COIN_OUT）| `EXT:..` |
 | `GET_OLED` / `SET_OLED:ON\|OFF` | OLED 表示 | `OLED:..` |
+| `GET_LED` / `SET_LED:ON\|OFF` | 検出表示 LED（D3。イベントごとに 20 ms 光る）。既定 ON、保存する。OFF にすると点いている分もすぐ消す（2026-12-14b から。v2 と OTAMA のファーム。OKOME・v2.1 には無い）。LED リング（OTAMA）は `SET_RING` で別に切り替える | `LED:..` |
 | `GET_BUZZER` / `SET_BUZZER:ON\|OFF` | ブザー。保存した値が無ければ OFF（2026-11-20b から。それまでは ON）| `BUZZER:..` |
 | `GET_VIB` / `SET_VIB:ON\|OFF` | 振動モーター | `VIB:..` |
 | `GET_BEEP` / `SET_BEEP:<min>,<max>[,<ms>]` | 波高→音程の対数マッピング（50 ≤ min < max ≤ 20000 Hz、1–500 ms）| `BEEP:<min>,<max>,<ms>` |
@@ -343,7 +344,7 @@ A0（ピークホールド）はスケールが違い、換算するとしきい
 ## 4. `v2/index.html` 側の取り決め
 
 - **接続直後と `Booting` 受信時の問い合わせ**: `GET_BLENAME` `GET_THRESH` `GET_PWM` `GET_MODE` `GET_SCOPE`
-  `GET_SD` `GET_EXT` `GET_OLED` `GET_BUZZER` `GET_VIB` `GET_GPS` `GET_AUTO_MARGIN` `GET_BEEP` `GET_VIB_MS` `GET_BTADDR` `GET_VER` を、
+  `GET_SD` `GET_EXT` `GET_OLED` `GET_LED` `GET_BUZZER` `GET_VIB` `GET_GPS` `GET_AUTO_MARGIN` `GET_BEEP` `GET_VIB_MS` `GET_BTADDR` `GET_VER` を、
   800 ms 待ってから 1 件ずつ（80 ms 間隔）送り、最後に `SET_TIME:<送る瞬間の Date.now()>` を送る。
   すべてのコマンドは 1 本の待ち行列を通り、前の送信の完了を待つ。`GET_VER` に答えなければ「版を答えない古いファーム」とみなす。
   （この節の古い記述は `v2/index.html` のもの。今のコンソールは `v2/console/` で、行の解析は `assets/js/core.js`。）
