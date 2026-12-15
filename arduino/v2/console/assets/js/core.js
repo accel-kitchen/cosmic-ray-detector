@@ -54,7 +54,7 @@ const settings = {
 };
 
 // ========== Firmware constants (match description.md) ==========
-const ADC_MAX = 4095;                  // 12-bit ADC
+let ADC_MAX = 4095;                    // 12-bit ADC（V1 の Arduino Nano だけ 1023。setAdcMax で切り替える）
 const EVENT_TOKEN_COUNT_GPS = 18;      // 13 + PPS_UTC[s] PPS_dt[us] PPS_period[us] Lat Lon (GPS 対応ファーム。旧ファームは 13)
 const EVENT_TOKEN_COUNT = 13;          // count, time_us, adc, deadtime_us, T, H, P, d1..3, a1..3
 // v2.1 基板のファーム（FW 2.1.x、ログ形式 FMT:3）。先頭 13 列は v2 と同じ並びで、後ろに
@@ -149,6 +149,94 @@ function newRingState() {
 
 // v2.1 だけにある基板の値（MCP4728 の VTH / OFS、A0 の静止値、ゲインの推定、HV の監視値、NOISE の結果）。
 // v2 / OKOME のファームはこれらを出さないので、ずっと null のまま。
+// V1 検出器（Arduino Nano 版と ESP32-S3 版）。行の形が V2 と違う（ms 単位・SiPM の mV 列・Master/Slave）ので、
+// 機種プロファイル v1（fmtV1）でだけ使う。基板の種類は接続してから分かる（BOARD: の答え、無ければ Nano）。
+function newV1State() {
+  return {
+    board: null,      // null（確認中） | 'NANO' | 'ESP32S3'
+    thrRst: null,     // リセットしきい値（THRESH:<sig>,<rst> の 2 つ目）
+    mode: 0,          // 0 = Master（単独）, 1 = Slave（コインシデンス）
+    modeKnown: false,
+    sample: null,     // 'PEAK' | 'SINGLE'（ESP32-S3 のファームだけ）
+    coinc: null,      // 'SLAVE' | 'OFF' | 'PAIR'（同上）
+    info: '',         // RESET: の答え
+  };
+}
+
+function setAdcMax(n) {
+  if (n === ADC_MAX) return;
+  ADC_MAX = n;
+  if (typeof rebuildHistogram === 'function') { try { rebuildHistogram(); } catch (_) {} }
+  Bus.emit('device', 'adcmax');
+}
+
+// 基板の種類を確定させる（v1.html の setBoard と同じ区分）。
+function setV1Board(kind) {
+  if (kind !== 'NANO' && kind !== 'ESP32S3') kind = 'ESP32S3';
+  state.v1.board = kind;
+  setAdcMax(kind === 'NANO' ? 1023 : 4095);
+  Bus.emit('device', 'v1board');
+}
+
+// V1 のイベント行: "count time[ms] adc sipm_or_vadc[mV] deadtime[ms] temp[C] [mode]"（Nano は 6 項目、ESP32-S3 は 7 項目）。
+// V2 の読み取りに合わせて 13 項目（µs 単位）に直して渡し、V1 だけの値は v1x に残す。
+function v1EventTokens(parts) {
+  if (parts.length !== 6 && parts.length !== 7) return null;
+  const ms = parseInt(parts[1]), dms = parseInt(parts[4]);
+  const sipm = parseFloat(parts[3]);
+  const mode = parts.length === 7 ? Number(parts[6]) : (state.v1.mode ? 1 : 0);
+  if (!Number.isInteger(ms) || ms < 0 || !Number.isInteger(dms) || dms < 0 || !Number.isFinite(sipm)) return null;
+  if (parts.length === 7 && mode !== 0 && mode !== 1) return null;
+  return {
+    sipm, mode, ms, dms,
+    parts: [parts[0], String(ms * 1000), parts[2], String(dms * 1000), parts[5], 'nan', 'nan', '0', '0', '0', '0', '0', '0'],
+  };
+}
+
+// V1 の応答行。ここで扱ったら true。
+function v1Line(line) {
+  const v1 = state.v1;
+  if (line.startsWith('BOARD:')) {
+    const kind = line.substring(6).trim().split(',')[0].trim().toUpperCase();
+    setV1Board(kind === 'NANO' ? 'NANO' : 'ESP32S3');
+    return true;
+  }
+  if (line.startsWith('THRESH:')) {
+    const p = line.substring(7).split(',');
+    if (p.length === 2) {
+      const sig = parseInt(p[0]), rst = parseInt(p[1]);
+      if (!isNaN(sig) && !isNaN(rst)) {
+        state.threshold = sig;
+        v1.thrRst = rst;
+        settings.threshSignal = sig;
+        Bus.emit('device', 'thresh');
+      }
+    }
+    return true;
+  }
+  if (line.startsWith('MODE:')) {
+    const m = parseInt(line.substring(5));
+    if (m === 0 || m === 1) { v1.mode = m; v1.modeKnown = true; Bus.emit('device', 'mode'); }
+    return true;
+  }
+  if (line.startsWith('SAMPLE:')) {
+    const v = line.substring(7).trim().toUpperCase();
+    if (v === 'PEAK' || v === 'SINGLE') { v1.sample = v; Bus.emit('device', 'v1opts'); }
+    return true;
+  }
+  if (line.startsWith('COINC:')) {
+    const v = line.substring(6).trim().toUpperCase();
+    if (v === 'SLAVE' || v === 'OFF' || v === 'PAIR') { v1.coinc = v; Bus.emit('device', 'v1opts'); }
+    return true;
+  }
+  if (line.startsWith('RESET:')) {
+    v1.info = line;
+    Bus.emit('device', 'v1opts');
+    return true;
+  }
+  return false;
+}
+
 function newV21State() {
   return {
     fw: null, board: null,
@@ -241,6 +329,7 @@ const state = {
   extEnabled: null,       // bool | null
   oledEnabled: null,      // bool | null
   ledEnabled: null,       // bool | null（検出表示 LED。v2 と OTAMA のファームだけ。modelProfile.led）
+  v1: newV1State(),       // V1 だけ（newV1State）
   buzzerEnabled: null,    // bool | null
   vibEnabled: null,       // bool | null
   gpsEnabled: null,       // bool | null
@@ -704,6 +793,7 @@ async function usbLinesSafe() {
 }
 
 async function disconnect() {
+  closeLink2();
   // Stop a pending BLE reconnect first.
   if (state.reconnecting) {
     state.reconnecting = false;
@@ -788,6 +878,8 @@ async function disconnect() {
 let cmdChain = Promise.resolve();
 
 function sendCommand(cmd) {
+  // V1 で 2 台目をオシロ専用につないでいるときは、オシロの操作（レート・トリガー・再アーム・ON/OFF・見張り）を 2 台に同じく送る
+  if (link2.open && typeof cmd === 'string' && /^(SET|GET)_SCOPE/.test(cmd)) link2Send(cmd);
   cmdChain = cmdChain.then(() => sendCommandNow(cmd)).catch(() => {});
   return cmdChain;
 }
@@ -896,6 +988,15 @@ const MODEL_PROFILES = {
     hv: true, fmt3: false, scopeTrig: true, scopePausesCount: true, scopeExt: false, esp32: false,
     ring: false, pwm: false, gps: false, fwCheck: false,
   },
+  // V1（OWAN）: Arduino Nano 版と ESP32-S3 版の検出器。イベント行は ms 単位で 6 / 7 項目、しきい値は信号とリセットの 2 つ、
+  // モードは Master / Slave。基板の種類は接続後に分かるので、ADC の幅と ESP32 専用の項目は state.v1.board で切り替える。
+  v1: {
+    id: 'v1',
+    bleDefault: 'CosmicRay', blePrefix: false, bleKey: 'bleDeviceName',
+    refresh: ['GET_BOARD', 'GET_THRESH', 'GET_MODE', 'GET_SCOPE', 'GET_AUTO_MARGIN', 'GET_SAMPLE', 'GET_COINC', 'GET_OLED', 'GET_LED', 'GET_BLENAME', 'GET_BTADDR'],
+    hv: false, fmt3: false, fmtV1: true, scopeTrig: true, scopePausesCount: true, scopeExt: false, esp32: false, ver: false, led: true,   // led: ESP32-S3 版のファームだけ（Nano は黙る）
+    ring: false, pwm: false, gps: false, fwCheck: false, upload: false,
+  },
   v21: {
     id: 'v21',
     // 実機の既定名は v2 と同じ CosmicRay。覚えておく名前は v2 と別のキーにする（混ざらないように）。
@@ -910,6 +1011,8 @@ let modelProfile = MODEL_PROFILES.v2;
 // 機種を切り替える。画面側（ui.js）が選択の直後と起動時に呼ぶ。
 function setModelProfile(id) {
   modelProfile = MODEL_PROFILES[id] || MODEL_PROFILES.v2;
+  // ADC の幅は V1 の Arduino Nano だけ 10 bit。V1 以外の機種では必ず 12 bit に戻す（V1 は接続して基板が分かったときに決める）
+  if (!modelProfile.fmtV1) setAdcMax(4095);
 }
 
 // Sent one at a time through the command chain; a newer call supersedes an older one.
@@ -921,6 +1024,8 @@ async function refreshDeviceState() {
   if (modelProfile.hv) state.hv = null;   // GET_HV の応答が来るまで「取得中」
   // v2.1: 前の基板（や再起動前）の値・NOISE の結果・警告を持ち越さない。応答が来るまで「取得中」
   if (modelProfile.fmt3) { state.v21 = newV21State(); Bus.emit('device', 'v21'); }
+  // V1: 前の基板の種類・値を持ち越さない。GET_BOARD に答えが無ければ（Nano のファームは黙る）あとで Nano と決める
+  if (modelProfile.fmtV1) { state.v1 = newV1State(); setAdcMax(4095); Bus.emit('device', 'v1board'); }
   // OTAMA: 前の基板（や再起動前）のリングの値を持ち越さない。GET_RING の答えが来るまで「取得中」
   if (modelProfile.ring) { state.ring = newRingState(); Bus.emit('device', 'ring'); }
   // 版と時計も聞き直す（再起動で PC の時刻は消える）。
@@ -941,6 +1046,10 @@ async function refreshDeviceState() {
     await sendCommand(() => 'SET_TIME:' + Date.now());
   }
   await sleep(1500);
+  if (modelProfile.fmtV1 && gen === refreshGen && state.isConnected && !state.v1.board) {
+    // BLE で繋がるのは ESP32-S3 だけ。USB で GET_BOARD に答えが無ければ Arduino Nano のファーム
+    setV1Board(state.connectionType === 'ble' ? 'ESP32S3' : 'NANO');
+  }
   // OTAMA: GET_RING に RINGCFG が返ってこなければ、リングの設定に未対応のファーム（古いリング版か、リングの無い v2）。
   if (modelProfile.ring && gen === refreshGen && state.isConnected) {
     state.ring.checked = true;
@@ -961,7 +1070,7 @@ async function refreshDeviceState() {
   // 切断のあと Saved PC が ROM を指していた）、入ったときの ESP-ROM の表示は誰も聞いていないので、
   // 上の「ESP-ROM: を見たら戻す」では気付けない。動いているファームなら必ず返事をするので、黙っていたら
   // 通常起動へのリセットを 1 回だけ試す（計数は 0 から。設定は基板に保存されたまま）。
-  if (gen === refreshGen && state.isConnected && state.connectionType === 'usb' && modelProfile.esp32 &&
+  if (gen === refreshGen && state.isConnected && state.connectionType === 'usb' && (modelProfile.esp32 || (modelProfile.fmtV1 && state.v1.board === 'ESP32S3')) &&
       !(state.lastRxMs >= state.connectedAtMs) && !usbBootloaderRecoveryDone) {
     showNotice('notice.silentReset', {});
     const resetAtMs = Date.now();
@@ -1375,6 +1484,9 @@ function processLine(line) {
     return;
   }
 
+  // V1: BOARD: / THRESH:<sig>,<rst> / MODE:0|1 / SAMPLE: / COINC: / RESET:（V2 の同名の行とは形が違う）
+  if (modelProfile.fmtV1 && v1Line(line)) return;
+
   // Threshold response: "THRESH:<sig> DUTY:<duty>" (v2 / OKOME) or "THRESH:<sig> VTH:<mV>" (v2.1)
   if (line.startsWith('THRESH:')) {
     const m = line.match(/^THRESH:\s*(\d+)(?:\s+DUTY:\s*(\d+))?(?:\s+VTH:\s*(\d+(?:\.\d+)?))?/i);
@@ -1617,7 +1729,13 @@ function processLine(line) {
   // drop both (C-1). The firmware sets the USB-CDC TX timeout to 0 while counting, so a stalled
   // host can lose a line's tail. The shape decides, not the chosen model: a board of another
   // model still shows its events (and a notice says so).
-  const parts = line.split(/\s+/);
+  let parts = line.split(/\s+/);
+  let v1x = null;
+  if (modelProfile.fmtV1) {
+    v1x = v1EventTokens(parts);   // V1 の 6 / 7 項目を V2 の 13 項目に直す（V1 だけの値は v1x）
+    if (!v1x) return;
+    parts = v1x.parts;
+  }
   const withGps = parts.length === EVENT_TOKEN_COUNT_GPS;
   const fmt3 = parts.length === EVENT_TOKEN_COUNT_FMT3;
   if (parts.length !== EVENT_TOKEN_COUNT && !withGps && !fmt3) return;
@@ -1687,6 +1805,14 @@ function processLine(line) {
     uploaded: false,  // set when the server accepted it (R-3)
     rejected: false,  // set when the server refused it with HTTP 400
   };
+  if (v1x) {
+    // V1 の列。保存と表は V1 の形（ms・SiPM の mV・モード）で出す
+    event.sipm_mv = v1x.sipm;
+    event.mode_flag = v1x.mode;
+    event.timestamp_ms = v1x.ms;
+    event.deadtime_ms = v1x.dms;
+    state.v1.mode = v1x.mode ? 1 : 0;
+  }
   if (fmt3) {
     // v2.1 の列。v2 / OKOME のイベントには付けない（100 万件持つので、使わない欄は増やさない）
     event.base_adc = baseAdc;
@@ -1713,7 +1839,7 @@ function processLine(line) {
     if (fmt === 'csv' || fmt === 'both') state.autoSave.queues.csv.push(event);
   }
 
-  if (state.upload.enabled) {
+  if (state.upload.enabled && !modelProfile.fmtV1) {   // V1 の行はまだサーバーに送らない（サーバーの形式は V2）
     enqueueUpload(event);
   }
 
@@ -1970,6 +2096,11 @@ function buildDiagnosticReport(includePrivate) {
   L.push(`Board clock: ${c.clock ? c.clock.src + (c.clock.utc ? ' ' + new Date(c.clock.utc * 1000).toISOString() : '') : '-'}`);
   L.push('');
   L.push('[Board settings, as last reported]');
+  if (modelProfile.fmtV1) {
+    const w = state.v1;
+    L.push(`V1 board: ${v(w.board)}  ADC max: ${ADC_MAX}  signal threshold: ${v(state.threshold)}  reset threshold: ${v(w.thrRst)}  mode: ${w.modeKnown ? (w.mode ? 'Slave' : 'Master') : '-'}`);
+    L.push(`auto margin: ${v(state.autoMargin)}  sample: ${v(w.sample)}  coincidence: ${v(w.coinc)}  OLED: ${onOff(state.oledEnabled)}`);
+  } else
   L.push(`Threshold: ${v(state.threshold)}  auto margin: ${v(state.autoMargin)}  PWM duty: ${v(state.pwmDuty)}  trigger mode: ${v(state.mode)}`);
   L.push(`SD: ${onOff(state.sdEnabled)}  EXT: ${onOff(state.extEnabled)}  OLED: ${onOff(state.oledEnabled)}${modelProfile.led ? `  LED: ${onOff(state.ledEnabled)}` : ''}  buzzer: ${onOff(state.buzzerEnabled)}  vibration: ${onOff(state.vibEnabled)}  GPS: ${onOff(state.gpsEnabled)}`);
   L.push(`Beep: ${v(state.beepMin)}-${v(state.beepMax)} Hz, ${v(state.beepMs)} ms  vibration: ${v(state.vibMin)}-${v(state.vibMax)} ms`);
@@ -2027,6 +2158,10 @@ function buildSettingsBackup() {
       vibMs: state.vibMin != null ? [state.vibMin, state.vibMax] : null,
     },
   };
+  if (modelProfile.fmtV1) {   // V1: しきい値は信号とリセットの 2 つ。Master / Slave・波高のとり方・コインシデンスの判定も控える
+    const w = state.v1;
+    out.settings.v1 = { board: w.board, thrRst: w.thrRst, mode: w.modeKnown ? w.mode : null, sample: w.sample, coinc: w.coinc };
+  }
   if (modelProfile.ring) out.settings.ring = state.ring.cfg ? Object.assign({}, state.ring.cfg) : null;   // 他の機種の控えは従来のまま
   return JSON.stringify(out, null, 2) + '\n';
 }
@@ -2042,6 +2177,21 @@ function settingsRestoreCommands(text) {
   if (!j || j.kind !== 'cosmicray-settings' || !j.settings) throw new Error('not a settings backup');
   const s = j.settings, cmds = [];
   const int = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
+  if (modelProfile.fmtV1) {
+    const w = s.v1 || {};
+    if (j.model !== 'v1') throw new Error('not a V1 settings backup');
+    if (int(s.threshold, 0, ADC_MAX) && int(w.thrRst, 0, ADC_MAX) && s.threshold > w.thrRst) cmds.push(`SET_THRESH:${s.threshold},${w.thrRst}`);
+    if (w.mode === 0 || w.mode === 1) cmds.push(`SET_MODE:${w.mode}`);
+    if (state.v1.board === 'ESP32S3') {   // Nano のファームは下の 4 つに答えない
+      if (int(s.autoMargin, 0, ADC_MAX)) cmds.push(`SET_AUTO_MARGIN:${s.autoMargin}`);
+      if (w.sample === 'PEAK' || w.sample === 'SINGLE') cmds.push(`SET_SAMPLE:${w.sample}`);
+      if (w.coinc === 'SLAVE' || w.coinc === 'OFF' || w.coinc === 'PAIR') cmds.push(`SET_COINC:${w.coinc}`);
+      if (typeof s.oled === 'boolean') cmds.push(`SET_OLED:${s.oled ? 'ON' : 'OFF'}`);
+      if (typeof s.led === 'boolean') cmds.push(`SET_LED:${s.led ? 'ON' : 'OFF'}`);
+    }
+    return { cmds, from: j };
+  }
+  if (j.model === 'v1') throw new Error('V1 settings backup');
   if (int(s.threshold, 0, ADC_MAX)) cmds.push(`SET_THRESH:${s.threshold}`);
   if (int(s.autoMargin, 0, ADC_MAX)) cmds.push(`SET_AUTO_MARGIN:${s.autoMargin}`);
   if (modelProfile.pwm && int(s.pwmDuty, 0, 255)) cmds.push(`SET_PWM:${s.pwmDuty}`);
@@ -2386,6 +2536,17 @@ const CSV_COLUMNS_V21 = 'Event,PC_Timestamp,Time_us,ADC,Deadtime_us,Temp_C,Hum_p
 function buildFileHeader(format, isDemo) {
   const lines = [];
   const comment = settings.fileComment;
+  if (modelProfile.fmtV1) {
+    // V1 は v1.html と同じ形（plotter.html や既存の解析がそのまま読める）。CSV は列の行だけ。
+    const esp = state.v1.board === 'ESP32S3';
+    const col4 = esp ? 'Vadc' : 'SiPM';
+    if (format === 'csv') return `Event,PC_Timestamp,Time_ms,ADC,${col4}_mV,Deadtime_ms,Temp_C,Mode\n`;
+    let h = '';
+    if (comment) h += '# ' + comment.replace(/\r?\n/g, '\n# ') + '\n';
+    if (isDemo) h += DEMO_FILE_NOTE;
+    return h + `# Board=${esp ? 'ESP32-S3' : 'ArduinoNano'} ADC=0-${ADC_MAX}\n` +
+      `# Event\tPC_Timestamp\tTime[ms]\tADC[0-${ADC_MAX}]\t${col4}[mV]\tDeadtime[ms]\tTemp[C]\tMode[0:Master,1:Slave]\n`;
+  }
   if (comment) for (const l of comment.split(/\r?\n/)) lines.push('# ' + l);
   if (isDemo) lines.push(DEMO_FILE_NOTE.trimEnd());
   lines.push('# Source: CosmicRay Recorder v2 (v2/index.html)');
@@ -2491,6 +2652,10 @@ function eventTailFields(ev) {
 // Pressure keeps the firmware's one decimal; a second digit would be invented precision.
 function eventToDatLine(ev) {
   if (ev.kind === 'gps') return ev.line + '\n';
+  if (ev.sipm_mv !== undefined) {   // V1
+    const pcTs = new Date(ev.pc_timestamp).toISOString().replace('T', '-').replace(/:/g, '-').substring(0, 26);
+    return `${ev.count}\t${pcTs}\t${ev.timestamp_ms}\t${ev.adc}\t${ev.sipm_mv.toFixed(6)}\t${ev.deadtime_ms}\t${Number.isFinite(ev.temp_c) ? ev.temp_c.toFixed(1) : ''}\t${ev.mode_flag ?? 0}\n`;
+  }
   const pcTs = new Date(ev.pc_timestamp).toISOString().replace('T', '-').replace(/:/g, '-');
   const f = (v, d = 1) => (isNaN(v) ? '' : v.toFixed(d));
   return `${ev.count}\t${pcTs}\t${ev.timestamp_us}\t${ev.adc}\t${ev.deadtime_us}\t${f(ev.temp_c, 1)}\t${f(ev.hum_pct, 1)}\t${f(ev.press_hpa, 1)}\t${ev.d1}\t${ev.d2}\t${ev.d3}\t${ev.a1}\t${ev.a2}\t${ev.a3}\t${eventTailFields(ev).join('\t')}\n`;
@@ -2498,6 +2663,9 @@ function eventToDatLine(ev) {
 
 function eventToCsvLine(ev) {
   if (ev.kind === 'gps') return ev.line + '\n';
+  if (ev.sipm_mv !== undefined) {   // V1
+    return `${ev.count},${new Date(ev.pc_timestamp).toISOString()},${ev.timestamp_ms},${ev.adc},${ev.sipm_mv.toFixed(6)},${ev.deadtime_ms},${Number.isFinite(ev.temp_c) ? ev.temp_c.toFixed(1) : ''},${ev.mode_flag ?? 0}\n`;
+  }
   const f = (v, d = 1) => (isNaN(v) ? '' : v.toFixed(d));
   return `${ev.count},${new Date(ev.pc_timestamp).toISOString()},${ev.timestamp_us},${ev.adc},${ev.deadtime_us},${f(ev.temp_c, 1)},${f(ev.hum_pct, 1)},${f(ev.press_hpa, 1)},${ev.d1},${ev.d2},${ev.d3},${ev.a1},${ev.a2},${ev.a3},${eventTailFields(ev).join(',')}\n`;
 }
@@ -3454,11 +3622,27 @@ const scope = {
 
 const scopeSameList = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 // 見ている入力の一覧。外部の入力を持たない機種（OKOME・v2.1）は、常に自分の A0 だけ。
-function scopeChList() { return modelProfile.scopeExt ? scope.chs : [0]; }
+function scopeChList() {
+  if (modelProfile.fmtV1) return link2.open ? [0, 1] : [0];   // V1: 0 = つないだ検出器 A、1 = オシロ専用につないだ 2 台目 B
+  return modelProfile.scopeExt ? scope.chs : [0];
+}
 function scopeExtActive() { return scopeChList().some(c => c > 0); }
 // 入力 ch のしきい値の線の値とコマンド。自分は検出器のしきい値（SET_THRESH）、外部は入力ごとのトリガー水準（SET_SCOPE_THR）。
 function scopeThrOf(ch) { return parseInt(ch > 0 ? settings.scopeExtThr[ch - 1] : settings.threshSignal); }
-function scopeThrCommandOf(ch, v) { return ch > 0 ? `SET_SCOPE_THR:${ch},${v}` : `SET_THRESH:${v}`; }
+// V1 のしきい値は信号とリセットの 2 つ組（リセット < 信号）。リセットは今の差を保って動かす。
+function v1ThreshPair(v, rst0, sig0) {
+  const gap = (sig0 != null && rst0 != null && sig0 > rst0) ? sig0 - rst0 : 20;
+  return `${v},${Math.max(0, v - gap)}`;
+}
+function scopeThrCommandOf(ch, v) {
+  if (modelProfile.fmtV1) return ch > 0 ? `SET_THRESH:${v1ThreshPair(v, link2.rst, link2.thr)}` : `SET_THRESH:${v1ThreshPair(v, state.v1.thrRst, state.threshold)}`;
+  return ch > 0 ? `SET_SCOPE_THR:${ch},${v}` : `SET_THRESH:${v}`;
+}
+// しきい値の線を動かした結果を基板へ送る。V1 の 2 台目（ch 1）は 2 本目のシリアルへ。
+function scopeSendThr(ch, v) {
+  const cmd = scopeThrCommandOf(ch, v);
+  if (modelProfile.fmtV1 && ch === 1) link2Send(cmd); else sendCommand(cmd);
+}
 function scopeExtThrToSend(ch) { const v = parseInt(settings.scopeExtThr[ch - 1]); return v >= 1 ? v : 120; }
 
 // 見る入力の組み合わせを選ぶ（画面の「入力」）。いまの波形と保存用の行は前の組み合わせのものなので捨てる。
@@ -3523,7 +3707,7 @@ function scopeChConfirmed(list) {
   Bus.emit('scopeDraw');
 }
 
-function scopeOnLine(line) {
+function scopeOnLine(line, src) {
   const p = line.split(',');
   const bad = () => { scope.bad++; Bus.emit('scopeStats'); };
   // 宣言された点数と実際の項目数が食い違う行は捨てる。
@@ -3535,7 +3719,9 @@ function scopeOnLine(line) {
   const npre = +p[4], ntot = +p[5], periodNs = +p[6];
   if (!(ntot > 0) || !(npre >= 0) || npre >= ntot || !(periodNs > 0)) return bad();
   let chList, trigCh, head;
-  if (kind === 'U') {
+  if (kind === 'U' && src === 1) {   // V1 の 2 台目（オシロ専用）の波形は入力 1 として重ねる
+    chList = [1]; trigCh = 1; head = 7;
+  } else if (kind === 'U') {
     if (scope.chAck.length !== 1) return bad();
     chList = [scope.chAck[0]]; trigCh = chList[0]; head = 7;
   } else if (kind === 'M') {
@@ -3578,13 +3764,15 @@ function scopeOnLine(line) {
   scope.count++;
   scope.stamps.push(Date.now());
   if (scope.stamps.length > 200) scope.stamps.shift();
-  scope.raw.push(line);
-  if (scope.raw.length > 2000) scope.raw.shift();
+  if (src !== 1) {   // 保存用の .wfm は 1 本のヘッダに入力が 1 つしか書けない。2 台目の波形は画面だけ
+    scope.raw.push(line);
+    if (scope.raw.length > 2000) scope.raw.shift();
+  }
 
   if (scope.frozen) { Bus.emit('scopeStats'); return; }
 
   scope.traces.push({ chans, v: prim.v, npre, dtUs, base: prim.base, peak: prim.peak, tPeak: prim.tPeak, ntot, trigCh: prim.ch });
-  const keep = Math.max(1, (parseInt(settings.scopePersist) || 0) + 1);
+  const keep = Math.max(1, (parseInt(settings.scopePersist) || 0) + 1) * (link2.open ? 2 : 1);
   while (scope.traces.length > keep) scope.traces.shift();
 
   Bus.emit('scopeStats');
@@ -3592,6 +3780,174 @@ function scopeOnLine(line) {
     scope.drawPending = true;
     requestAnimationFrame(() => { scope.drawPending = false; Bus.emit('scopeDraw'); });
   }
+}
+
+
+// ========== V1: 2 台目をオシロ専用につなぐ（2 台同時のオシロ） ==========
+// 2 本目の USB（または仮想基板）を、波形を見るためだけにつなぐ。計数・保存・統計はつないだ側（A）だけで、
+// 2 台目（B）は波形（WF 行）としきい値の応答だけを読む。オシロを開いている間は B も計数が止まる。
+// 波形は入力 1 として A の入力 0 と重ねて描く（色は入力ごと）。
+const link2 = {
+  open: false, demo: false, port: null, writer: null, reader: null,
+  board: null,        // 'NANO' | 'ESP32S3' | null
+  thr: null, rst: null,
+  deviceOn: false, count: 0,
+  // デモ用
+  nextMs: 0, emitted: 0, enterMs: 0, timer: null, demoThr: 120, demoRst: 100,
+};
+
+function link2Info() {
+  if (!link2.open) return '';
+  const kind = link2.board === 'NANO' ? 'Arduino Nano' : link2.board === 'ESP32S3' ? 'ESP32-S3' : '?';
+  return `${kind} · ${link2.thr ?? '?'} / ${link2.rst ?? '?'}${link2.demo ? ' · demo' : ''}`;
+}
+
+async function connectLink2() {
+  if (!modelProfile.fmtV1 || !state.isConnected || link2.open) return;
+  if (state.connectionType === 'demo') { openLink2Demo(); return; }
+  if (state.connectionType !== 'usb') { showNotice('v1.link2NeedUsb'); return; }
+  let port;
+  try { port = await navigator.serial.requestPort(); }
+  catch (e) { if (!isUserCancel(e)) showConnError('err.usb', { msg: errMsg(e) }); return; }
+  if (port === state.port) { showNotice('v1.link2Same'); return; }
+  try { await port.open({ baudRate: parseInt(settings.baudRate) }); }
+  catch (e) { showConnError('err.usbOpen', { msg: errMsg(e) }); return; }
+  try { await port.setSignals({ dataTerminalReady: true, requestToSend: true }); } catch (_) {}
+  link2.port = port; link2.writer = port.writable.getWriter();
+  link2.open = true; link2.demo = false; link2.board = null; link2.thr = null; link2.rst = null; link2.deviceOn = false;
+  link2ReadLoop(port);
+  link2AfterOpen();
+}
+
+async function link2ReadLoop(port) {
+  const reader = port.readable.getReader();
+  link2.reader = reader;
+  const decoder = new TextDecoder();
+  let buffer = '';
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      for (const line of lines) link2Line(line.replace(/\r$/, '').trim());
+    }
+  } catch (e) {
+    if (link2.open) { showNotice('v1.link2Lost'); closeLink2(); }
+  } finally { try { reader.releaseLock(); } catch (_) {} }
+}
+
+// 開いた直後: 基板の種類としきい値を聞き、オシロが開いていれば同じ設定で ON にする。
+function link2AfterOpen() {
+  Bus.emit('link2');
+  Bus.emit('scopeDraw');
+  link2Send('GET_BOARD');
+  setTimeout(() => link2Send('GET_THRESH'), 300);
+  if (scope.active) {
+    setTimeout(() => {
+      link2Send('SET_SCOPE_RATE:' + (parseInt(settings.scopeRate) || 3));
+      link2Send('SET_SCOPE_TRIG:' + (settings.scopeTrig === 'FREE' ? 'FREE' : 'NORMAL'));
+      link2Send('SET_SCOPE_REARM:' + (parseInt(settings.scopeRearm) >= 0 ? parseInt(settings.scopeRearm) : 5));
+      link2Send('SET_SCOPE:ON');
+    }, 700);
+  }
+}
+
+function link2Send(cmd) {
+  if (!link2.open) return;
+  if (link2.demo) { link2DemoCommand(cmd); return; }
+  if (!link2.writer) return;
+  link2.writer.write(usbTextEncoder.encode(cmd + '\n')).catch(e => console.error('link2 send error:', e));
+}
+
+// 2 台目の行。波形・オシロの状態・しきい値・基板の種類だけを読む（イベント行などは捨てる）。
+function link2Line(line) {
+  if (!line) return;
+  if (line.startsWith('WF,')) { link2.count++; scopeOnLine(line, 1); return; }
+  if (line.startsWith('SCOPE:')) { link2.deviceOn = line.substring(6).trim().toUpperCase() === 'ON'; Bus.emit('link2'); return; }
+  if (line.startsWith('BOARD:')) {
+    link2.board = line.substring(6).trim().split(',')[0].trim().toUpperCase() === 'NANO' ? 'NANO' : 'ESP32S3';
+    Bus.emit('link2'); return;
+  }
+  if (line.startsWith('THRESH:')) {
+    const p = line.substring(7).split(',');
+    const a = parseInt(p[0]), b = parseInt(p[1]);
+    if (p.length === 2 && !isNaN(a) && !isNaN(b)) {
+      link2.thr = a; link2.rst = b;
+      settings.scopeExtThr[0] = a;   // しきい値の線（入力 1）
+      Bus.emit('link2'); Bus.emit('scopeDraw');
+    }
+  }
+}
+
+function closeLink2() {
+  if (!link2.open) return;
+  try { link2Send('SET_SCOPE:OFF'); } catch (_) {}   // 計数を再開させる
+  link2.open = false;
+  if (link2.timer) { clearInterval(link2.timer); link2.timer = null; }
+  const { reader, writer, port } = link2;
+  link2.reader = null; link2.writer = null; link2.port = null; link2.demo = false;
+  (async () => {
+    try { if (reader) await reader.cancel(); } catch (_) {}
+    try { if (writer) { await new Promise(r => setTimeout(r, 150)); writer.releaseLock(); } } catch (_) {}
+    try { if (port) { await port.setSignals({ requestToSend: false }); await port.setSignals({ dataTerminalReady: false }); } } catch (_) {}
+    try { if (port) await port.close(); } catch (_) {}
+  })();
+  scope.traces = scope.traces.filter(tr => !tr.chans.some(c => c.ch === 1));
+  Bus.emit('link2');
+  Bus.emit('scopeDraw');
+}
+
+// --- デモの 2 台目 ---
+function openLink2Demo() {
+  link2.open = true; link2.demo = true; link2.board = demo.dev.board === 'NANO' ? 'NANO' : 'ESP32S3';
+  link2.thr = null; link2.rst = null; link2.deviceOn = false; link2.emitted = 0;
+  link2.demoThr = 150; link2.demoRst = 130;
+  link2.timer = setInterval(demoLink2Tick, 100);
+  link2AfterOpen();
+}
+
+function link2DemoCommand(cmd) {
+  const say = (line) => setTimeout(() => { if (link2.open) link2Line(line); }, 30);
+  if (cmd === 'GET_BOARD') { if (link2.board === 'ESP32S3') say('BOARD:ESP32S3,12'); }
+  else if (cmd === 'GET_THRESH') say(`THRESH:${link2.demoThr},${link2.demoRst}`);
+  else if (cmd.startsWith('SET_THRESH:')) {
+    const p = cmd.slice(11).split(',');
+    const a = parseInt(p[0]), b = parseInt(p[1]);
+    if (!isNaN(a) && !isNaN(b) && a > b && b >= 0 && a <= ADC_MAX) { link2.demoThr = a; link2.demoRst = b; }
+    say(`THRESH:${link2.demoThr},${link2.demoRst}`);
+  } else if (cmd === 'SET_SCOPE:ON') {
+    if (!link2.deviceOn) { link2.enterMs = performance.now(); link2.nextMs = link2.enterMs + 300; link2.emitted = 0; say('SCOPE:ON'); }
+  } else if (cmd === 'SET_SCOPE:OFF') { if (link2.deviceOn) say('SCOPE:OFF'); }
+  else if (cmd === 'GET_SCOPE') say(link2.deviceOn ? 'SCOPE:ON' : 'SCOPE:OFF');
+}
+
+// 2 台目の仮想基板: A とは別に、自分のしきい値を超えた事象のときだけ波形を出す。A に当たった粒子の一部は
+// B にも当たる（コインシデンス）ので、A の波形に少し遅れて B の波形も出る。
+function demoLink2Tick() {
+  if (!link2.open || !link2.deviceOn) return;
+  const now = performance.now();
+  const free = demo.scope.trig === 'FREE';
+  let guard = 0;
+  while (link2.nextMs <= now && guard++ < 8) {
+    demoEmitLink2(link2.nextMs, free);
+    link2.nextMs += free ? 1000 / Math.max(1, demo.scope.rate) : demoExp(1000 / Math.max(0.05, Math.min(demo.scope.rate, demoRate(now))));
+  }
+}
+
+function demoEmitLink2(tMs, free) {
+  const G = demoWaveGeom();
+  const npre = G.pre, ntot = G.pre + 1 + G.post, dtUs = G.periodNs / 1000, winSec = ntot * dtUs / 1e6;
+  const base = demoBaseline() + 2;
+  const shower = (tMs < demo.burstUntilMs) && Math.random() < 0.75;
+  const pulse = !free || Math.random() < 0.5;
+  const amp = pulse ? Math.max(5, demoSampleAdcTrue(shower) - base) : 0;
+  if (!free && base + amp <= link2.demoThr) return;
+  const tStart = free ? Math.random() * (ntot * dtUs - 100) - npre * dtUs : -(4 + 8 * Math.random());
+  const v = demoPulseTrace(G, npre, ntot, dtUs, base, pulse, amp, tStart, false, free, tMs, winSec, true);
+  link2.emitted++;
+  link2Line('WF,' + link2.emitted + ',' + Math.round(tMs - link2.enterMs) + ',U,' + npre + ',' + ntot + ',' + G.periodNs + ',' + v.join(','));
 }
 
 // Called when the tab opens, and again after (re)connecting or a reboot while
@@ -3773,6 +4129,14 @@ demo.devs = {
     bleName: 'CosmicRay',
     ringOn: true, ringCfg: Object.assign({}, RING_DEFAULTS),
   },
+  // V1: ESP32-S3 版（既定）か Arduino Nano 版の仮想基板。Nano は GET_BOARD に答えず、ADC は 10 bit。
+  v1: {
+    threshold: 120, rst: 100, mode01: 0, autoMargin: 60, sample: 'PEAK', coinc: 'SLAVE',
+    sd: false, ext: false, oled: true, buzzer: false, vib: false, gps: false,
+    beepMin: 500, beepMax: 4000, beepMs: 25, vibMin: 20, vibMax: 120,
+    bleName: 'CosmicRay', led: true,
+    board: 'ESP32S3',
+  },
   // v2.1: 値は 2026-11-15 の 1 枚目の実機の初回起動（CALIBRATE の結果）に合わせた。
   // しきい値はベースラインからの高さ、VTH はアンプ出力の絶対電圧 [mV]、HV は固定で監視だけ。
   v21: {
@@ -3943,6 +4307,8 @@ function demoMakeEvent(tMs) {
     demo.deadtimeUs += DEMO_OLED_DEADTIME_US + Math.round(demoRandN() * 1500);
   }
 
+  if (modelProfile.fmtV1) { demoMakeEventV1(tMs, adc); return; }
+
   const dig = [0, 0, 0], ana = [0, 0, 0];
   if (d.ext) {
     // 外部 3 台。シャワー中は 3 台が揃って鳴りやすく、通常は偶然同時計数だけ。
@@ -3985,6 +4351,18 @@ function demoMakeEvent(tMs) {
     ...gpsTail,
   ].join(' '));
   // 音は processLine の pcBeep が鳴らす（実機と同じ道すじ。PC の音のスイッチで入れ切り）
+}
+
+// V1 のイベント行。Nano は "count ms adc sipm[mV] deadtime[ms] temp"（6 項目）、ESP32-S3 は末尾にモードが付いて 7 項目。
+function demoMakeEventV1(tMs, adc12) {
+  const d = demo.dev;
+  const nano = d.board === 'NANO';
+  const adc = nano ? Math.min(1023, adc12 >> 2) : adc12;
+  const ms = Math.round(tMs - demo.startMs);
+  const sipm = nano ? adc * (5000 / 1023) / 4 : adc * (3300 / 4095);   // 値の意味は基板で違う（Nano は SiPM 電圧、ESP32-S3 は ADC ピンの電圧）
+  const parts = [demo.count, ms, adc, sipm.toFixed(2), Math.round(demo.deadtimeUs / 1000), demo.env.temp.toFixed(1)];
+  if (!nano) parts.push(d.mode01);
+  processLine(parts.join(' '));
 }
 
 // v2.1 のイベント行（20 列、ファームの FMT:3 と同じ並び）。オシロが ON なら、計数を続けたまま
@@ -4123,6 +4501,9 @@ function demoEmitWaveform(tMs, free) {
     parts.push(demoPulseTrace(G, npre, ntot, dtUs, base, pulse, amp, tStart, ch > 0, free, tMs, winSec, ch === trig));
   }
 
+  if (link2.open && link2.demo && link2.deviceOn && !free && Math.random() < (shower ? 0.85 : 0.4)) {
+    setTimeout(() => { if (link2.open && link2.deviceOn) demoEmitLink2(performance.now(), false); }, 4 + Math.random() * 10);
+  }
   demo.scope.emitted++;
   const head = 'WF,' + demo.scope.emitted + ',' + Math.round(tMs - demo.scope.enterMs);
   if (n === 1) {
@@ -4222,6 +4603,7 @@ function demoCommand(cmd) {
   if (modelProfile.id === 'otama' && demoCommandOtama(cmd, d, say)) return;
   if (modelProfile.id === 'okome' && demoCommandOkome(cmd, d, say)) return;
   if (modelProfile.id === 'v21' && demoCommandV21(cmd, d, say)) return;
+  if (modelProfile.fmtV1 && demoCommandV1(cmd, d, say)) return;
 
   if (cmd.startsWith('SET_THRESH:')) {
     const n = parseInt(cmd.slice(11));
@@ -4479,6 +4861,66 @@ function demoCommandOtama(cmd, d, say) {
 // OKOME（MUON FOB）の実機ファームが OHASHI と違う答え方をするコマンド。処理したら true を返し、
 // 残りは demoCommand の共通の処理（しきい値・ブザー・振動・オシロ・BLE 名など）に任せる。
 // 文言は firmware/muon_fob/muon_fob.ino の runCommand と同じ。
+// V1 のコマンド応答（COSMICRAY_DETECTOR_v1.ino / ...ESP32-S3-Nano.ino の executeCommand と同じ文字列）。
+// Nano のファームは ESP32 専用のコマンドに何も答えない。
+function demoCommandV1(cmd, d, say) {
+  const esp = d.board === 'ESP32S3';
+  const clampI = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const max = esp ? 4095 : 1023;
+  const thr = () => 'THRESH:' + d.threshold + ',' + d.rst;
+  if (cmd === 'GET_BOARD') { if (esp) say('BOARD:ESP32S3,12'); return true; }
+  if (cmd === 'GET_THRESH') { say(thr()); return true; }
+  if (cmd.startsWith('SET_THRESH:')) {
+    const p = cmd.slice(11).split(',');
+    const sig = parseInt(p[0]), rst = p.length > 1 ? parseInt(p[1]) : d.rst;
+    if (!isNaN(sig) && !isNaN(rst) && rst >= 0 && sig <= max && sig > rst) { d.threshold = sig; d.rst = rst; }
+    say(thr()); return true;
+  }
+  if (cmd === 'AUTO_THRESH' || (esp && cmd.startsWith('AUTO_THRESH:'))) {
+    if (esp && cmd.startsWith('AUTO_THRESH:')) { const m = parseInt(cmd.slice(12)); if (!isNaN(m)) d.autoMargin = clampI(m, 0, max); }
+    say('### Auto-calibrating threshold...');
+    setTimeout(() => {
+      if (!demo.on) return;
+      const gap = Math.max(1, d.threshold - d.rst);
+      const mx = Math.round((esp ? 24 : 6) + Math.abs(demoRandN()) * (esp ? 10 : 3));
+      d.threshold = Math.min(max, mx + d.autoMargin);
+      d.rst = Math.max(0, d.threshold - gap);
+      processLine('### Auto-threshold calib: max=' + mx + ' margin=' + d.autoMargin + ' -> thr=' + d.threshold);
+      processLine(thr());
+    }, 1200);
+    return true;
+  }
+  if (cmd === 'GET_MODE') { say('MODE:' + d.mode01); return true; }
+  if (cmd.startsWith('SET_MODE:')) {
+    const m = parseInt(cmd.slice(9));
+    if (m === 0 || m === 1) d.mode01 = m;
+    say('MODE:' + d.mode01); return true;
+  }
+  // 以降は ESP32-S3 のファームだけ。Nano は未知のコマンドとして黙って捨てる
+  const espOnly = ['GET_AUTO_MARGIN', 'SET_AUTO_MARGIN:', 'GET_SAMPLE', 'SET_SAMPLE:', 'GET_COINC', 'SET_COINC:', 'GET_OLED', 'SET_OLED:', 'GET_LED', 'SET_LED:', 'GET_BLENAME', 'SET_BLENAME:', 'GET_BTADDR', 'RESET'];
+  if (!esp && espOnly.some(p => cmd === p || (p.endsWith(':') && cmd.startsWith(p)))) return true;
+  if (cmd === 'GET_AUTO_MARGIN') { say('AUTO_MARGIN:' + d.autoMargin); return true; }
+  if (cmd.startsWith('SET_AUTO_MARGIN:')) {
+    const m = parseInt(cmd.slice(16)); if (!isNaN(m)) d.autoMargin = clampI(m, 0, max);
+    say('AUTO_MARGIN:' + d.autoMargin); return true;
+  }
+  if (cmd === 'GET_SAMPLE') { say('SAMPLE:' + d.sample); return true; }
+  if (cmd.startsWith('SET_SAMPLE:')) {
+    const v = cmd.slice(11).toUpperCase(); if (v === 'PEAK' || v === 'SINGLE') d.sample = v;
+    say('SAMPLE:' + d.sample); return true;
+  }
+  if (cmd === 'GET_COINC') { say('COINC:' + d.coinc); return true; }
+  if (cmd.startsWith('SET_COINC:')) {
+    const v = cmd.slice(10).toUpperCase(); if (v === 'SLAVE' || v === 'OFF' || v === 'PAIR') d.coinc = v;
+    say('COINC:' + d.coinc); return true;
+  }
+  if (cmd === 'RESET') {
+    demo.count = 0; demo.deadtimeUs = 0; demo.startMs = performance.now();
+    say('RESET: counter and clock set to 0'); return true;
+  }
+  return false;   // OLED / BLE 名 / BTADDR / オシロは V2 と同じ応答
+}
+
 function demoCommandOkome(cmd, d, say) {
   if (cmd.startsWith('SET_PWM:') || cmd.startsWith('AUTO_PWM')) {
     say('### MuonFob has no comparator threshold (ANALOG trigger only).');
@@ -4834,6 +5276,18 @@ function demoBootBanner() {
       '### Temp = nRF52840 die temperature (not ambient). Hum / Press = nan.',
       '### HV: ' + DEMO_HV_TEXT[d.hv] + ' V (HV_TRIM ' + DEMO_HV_TRIM[d.hv] + ')',
       '### Event Time[us] ADC[0-4095] Deadtime[us] Temp[C] Hum[%] Press[hPa] Dig1 Dig2 Dig3 Ana1 Ana2 Ana3',
+    ].forEach((l, i) => setTimeout(() => { if (demo.on) processLine(l); }, 60 + i * 40));
+    return;
+  }
+  if (modelProfile.fmtV1) {
+    const esp = d.board === 'ESP32S3';
+    [
+      esp ? 'Booting v1-S3...' : 'Booting v1...',
+      '### Accel Kitchen',
+      '### DEMO BOARD - synthetic data, no hardware attached',
+      '### Signal threshold: ' + d.threshold,
+      '### Reset threshold: ' + d.rst,
+      esp ? '### Event Time[ms] ADC[0-4095] Vadc[mV] Deadtime[ms] Temp[C] Mode' : '### Event Time[ms] ADC[0-1023] SiPM[mV] Deadtime[ms] Temp[C]',
     ].forEach((l, i) => setTimeout(() => { if (demo.on) processLine(l); }, 60 + i * 40));
     return;
   }

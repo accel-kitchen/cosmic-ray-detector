@@ -344,10 +344,23 @@ button.model:hover img { transform: translateY(-3px); }
 body[data-model="okome"] [data-okome-only] { display: flex !important; }
 /* 先頭のトリガーモードの組が隠れるので、次の組の上の破線を消す */
 body[data-model="okome"] #adv-trigger .adv-body > .group:nth-child(2) { border-top: 0; padding-top: 0; }
-body[data-model="okome"] [data-v2-only] { display: none !important; }
+body[data-model="okome"] [data-v2-only],
+body[data-model="v1"] [data-v2-only],
+body[data-model="v1"] [data-hide-v1] { display: none !important; }
+/* data-v2-only でも V1 の ESP32-S3 版に付いているもの（検出表示 LED）は出す */
+body[data-model="v1"] [data-v1-show] { display: flex !important; }
 /* データ表: OKOME に無い列（湿度・気圧・D1〜D3・A1〜A3 = 7〜14 列目）を隠す */
 body[data-model="okome"] table.events th:nth-child(n+7),
 body[data-model="okome"] table.events td:nth-child(n+7) { display: none; }
+/* V1（body[data-model="v1"]）: OKOME と同じく基板に無いものを隠す。表は 7 列目に SiPM（または ADC ピン）の電圧、8 列目にモード、9 列目から先は隠す。
+   Arduino Nano 版（data-v1board="NANO"）は ESP32-S3 だけの項目（data-v1-esp）も隠す */
+[data-v1-only] { display: none !important; }
+body[data-model="v1"] [data-v1-only] { display: flex !important; }
+body[data-model="v1"] [data-v1-only].group, body[data-model="v1"] details[data-v1-only] { display: block !important; }
+body[data-model="v1"][data-v1board="NANO"] [data-v1-esp] { display: none !important; }
+body[data-model="v1"] #adv-trigger .adv-body > .group:nth-child(2) { border-top: 0; padding-top: 0; }
+body[data-model="v1"] table.events th:nth-child(n+9),
+body[data-model="v1"] table.events td:nth-child(n+9) { display: none; }
 
 /* v2.1（body[data-model="v21"]）: v2 の画面をほぼそのまま使う（data-v2-only は「OKOME 以外」の意味なので出る）。
    基板に無いもの（PWM・GPS・オシロの撮り方と再アーム）は data-hide-v21 で隠し、

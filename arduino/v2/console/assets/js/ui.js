@@ -41,9 +41,16 @@ function migrateOldModelName() {
   } catch (_) {}
 }
 
+// V1 は、まだ実機で確かめていないので、?v1new を付けて開いたときだけこのページで扱う（付けなければ従来どおり v1.html）。
+const V1_ON_THIS_PAGE = (() => {
+  const q = new URLSearchParams(location.search);
+  if (q.has('v1new')) lsSet('v1new', q.get('v1new') === '0' ? '' : '1');   // ?v1new=0 で元（v1.html）に戻す
+  return lsGet('v1new') === '1';
+})();
+
 function chooseModel(model) {
   lsSet(MODEL_KEY, model);
-  if (model === 'v1') { location.href = 'v1.html'; return; }
+  if (model === 'v1' && !V1_ON_THIS_PAGE) { location.href = 'v1.html'; return; }
   // v2 (OHASHI)・otama (OTAMA)・okome (OKOME)・v21 (v2.1) はこのページ。違いは機種プロファイル（core.js の MODEL_PROFILES）。
   setModelProfile(model);
   applyModel();
@@ -66,7 +73,8 @@ function loadBleNameForModel() {
 
 function applyModel(skipRender) {
   document.body.dataset.model = modelProfile.id;
-  $('brandVer').textContent = { okome: 'OKOME · MUON FOB', v21: 'v2.1', otama: 'OTAMA · LED RING' }[modelProfile.id] || 'OHASHI · v2';
+  $('brandVer').textContent = { okome: 'OKOME · MUON FOB', v21: 'v2.1', otama: 'OTAMA · LED RING', v1: 'OWAN · v1' }[modelProfile.id] || 'OHASHI · v2';
+  renderV1Board();
   // 書き込みのページは機種ごとのタブ（#v2 / #v21 / #okome）で開く
   $('linkFlash').href = 'flash.html#' + modelProfile.id;
   loadBleNameForModel();
@@ -304,6 +312,7 @@ function renderThreshInfo() {
   const el = $('threshInfo');
   if (!state.isConnected) el.textContent = '';
   else if (busy.autoThresh) el.textContent = t('thresh.calibrating', { m: busy.autoThreshM });
+  else if (modelProfile.fmtV1 && state.threshold != null) el.textContent = t('v1.threshCurrent', { sig: state.threshold, rst: state.v1.thrRst ?? '?', max: ADC_MAX });
   else if (state.threshold != null) el.textContent = t('thresh.current', {
     sig: state.threshold, duty: state.pwmDuty ?? '?', vth: state.v21.vth != null ? state.v21.vth.toFixed(1) : '?' });
   else el.textContent = t('thresh.fetching');
@@ -525,7 +534,38 @@ function renderModeButtons() {
     btn.disabled = !state.isConnected;
     btn.classList.toggle('active', state.isConnected && btn.dataset.mode === state.mode);
   });
-  $('modeBadge').textContent = modeName(state.mode);
+  if (!modelProfile.fmtV1) $('modeBadge').textContent = modeName(state.mode);
+}
+
+// ---- V1: 基板の種類（Nano / ESP32-S3）、Master / Slave、ESP32-S3 だけの項目 ----
+function renderV1Board() {
+  const v1 = modelProfile.fmtV1;
+  if (v1 && state.v1.board) document.body.dataset.v1board = state.v1.board; else delete document.body.dataset.v1board;
+  if (!v1) return;
+  ['threshSignal', 'threshReset', 'autoMargin'].forEach(id => { $(id).max = String(ADC_MAX); });
+  renderV1Mode();
+  renderV1Opts();
+}
+
+function renderV1Mode() {
+  if (!modelProfile.fmtV1) return;
+  const on = state.isConnected, m = state.v1.mode;
+  $('v1ModeSelect').querySelectorAll('button').forEach(btn => {
+    btn.disabled = !on;
+    btn.classList.toggle('active', on && state.v1.modeKnown && Number(btn.dataset.v1mode) === m);
+  });
+  const name = m ? 'Slave' : 'Master';
+  $('v1ModeInfo').textContent = !on ? '' : state.v1.modeKnown ? t('mode.current', { mode: name }) : t('mode.fetching');
+  $('modeBadge').textContent = on && state.v1.modeKnown ? name : '--';
+}
+
+function renderV1Opts() {
+  if (!modelProfile.fmtV1) return;
+  const on = state.isConnected, v1 = state.v1;
+  $('v1Sample').disabled = !on || !v1.sample; if (v1.sample) $('v1Sample').value = v1.sample;
+  $('v1Coinc').disabled = !on || !v1.coinc;   if (v1.coinc) $('v1Coinc').value = v1.coinc;
+  $('btnV1Reset').disabled = !on;
+  $('v1Info').textContent = v1.info || '';
 }
 
 function renderFeatures() {
@@ -776,6 +816,11 @@ function updateTable() {
     const ev = events[i];
     const row = tbody.insertRow(0);
     // Local time on screen (R-13); saved files keep UTC with a trailing Z.
+    if (ev.sipm_mv !== undefined) {   // V1: # / PC 時刻 / 時刻 [ms] / ADC / デッドタイム [ms] / 温度 / 電圧 [mV] / モード
+      row.innerHTML = `<td>${ev.count}</td><td>${formatLocalTimestamp(ev.pc_timestamp)}</td><td>${ev.timestamp_ms}</td><td>${ev.adc}</td>
+        <td>${ev.deadtime_ms}</td><td>${fmt(ev.temp_c, 1)}</td><td>${ev.sipm_mv.toFixed(2)}</td><td>${ev.mode_flag ? 'Slave' : 'Master'}</td>`;
+      continue;
+    }
     row.innerHTML = `<td>${ev.count}</td>
       <td>${formatLocalTimestamp(ev.pc_timestamp)}</td>
       <td>${ev.timestamp_us}</td>
@@ -1414,10 +1459,20 @@ Bus.on('conn', connected => {
   renderSd();
 });
 
+function renderLink2() {
+  if (!modelProfile.fmtV1) return;
+  $('btnLink2').querySelector('span').textContent = t(link2.open ? 'v1.link2Close' : 'v1.link2Open');
+  $('btnLink2').disabled = !state.isConnected;
+  $('link2Info').textContent = link2Info();
+}
+Bus.on('link2', () => { renderLink2(); if (scope.active) drawScope($('scopeCanvas')); });
+Bus.on('conn', renderLink2);
+
 Bus.on('device', key => {
   switch (key) {
     case 'thresh':
       $('threshSignal').value = settings.threshSignal;
+      if (modelProfile.fmtV1 && state.v1.thrRst != null) $('threshReset').value = state.v1.thrRst;
       busy.autoThresh = false;
       renderThreshInfo();
       renderDeviceControls();
@@ -1436,6 +1491,15 @@ Bus.on('device', key => {
       busy.modeSwitch = null;
       renderModeInfo();
       renderModeButtons();
+      renderV1Mode();
+      break;
+    case 'v1board':
+    case 'adcmax':
+      renderV1Board();
+      renderThreshInfo();
+      break;
+    case 'v1opts':
+      renderV1Opts();
       break;
     case 'margin':
       $('autoMargin').value = state.autoMargin;
@@ -1718,6 +1782,12 @@ function bindControls() {
   $('btnSetThresh').addEventListener('click', () => {
     const sig = parseInt($('threshSignal').value);
     if (isNaN(sig) || sig < 0 || sig > ADC_MAX) { fieldMsg('threshMsg', t('alert.threshRange', { max: ADC_MAX })); return; }
+    if (modelProfile.fmtV1) {   // V1 は信号としきい値とリセットしきい値の 2 つを一緒に送る（リセット < 信号）
+      const rst = parseInt($('threshReset').value);
+      if (isNaN(rst) || rst < 0 || rst >= sig) { fieldMsg('threshMsg', t('v1.resetRange')); return; }
+      sendCommand(`SET_THRESH:${sig},${rst}`);
+      return;
+    }
     sendCommand(`SET_THRESH:${sig}`);
   });
   $('btnGetThresh').addEventListener('click', () => sendCommand('GET_THRESH'));
@@ -1728,7 +1798,7 @@ function bindControls() {
     busy.autoThreshM = m;
     renderThreshInfo();
     renderDeviceControls();
-    sendCommand(`AUTO_THRESH:${m}`);
+    sendCommand(modelProfile.fmtV1 && state.v1.board !== 'ESP32S3' ? 'AUTO_THRESH' : `AUTO_THRESH:${m}`);   // Nano は引数なし
     setTimeout(() => { busy.autoThresh = false; renderThreshInfo(); renderDeviceControls(); }, 3000);
   });
   // Comparator threshold (D2 PWM), R-4.
@@ -1757,6 +1827,22 @@ function bindControls() {
       renderModeInfo();
       sendCommand(`SET_MODE:${m}`);
     });
+  });
+
+  // --- V1: 2 台目をオシロ専用につなぐ
+  $('btnLink2').addEventListener('click', () => { if (link2.open) closeLink2(); else connectLink2(); });
+  // --- V1: Master / Slave と ESP32-S3 だけの項目
+  $('v1ModeSelect').querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!state.isConnected || btn.disabled) return;
+      sendCommand(`SET_MODE:${btn.dataset.v1mode}`);
+    });
+  });
+  $('v1Sample').addEventListener('change', () => sendCommand(`SET_SAMPLE:${$('v1Sample').value}`));
+  $('v1Coinc').addEventListener('change', () => sendCommand(`SET_COINC:${$('v1Coinc').value}`));
+  $('btnV1Reset').addEventListener('click', async () => {
+    const ok = await askConfirm({ title: t('v1.resetTitle'), body: t('v1.resetBody'), ok: t('v1.resetOk') });
+    if (ok && state.isConnected) sendCommand('RESET');
   });
 
   // --- OTAMA: LED ring (RING-PROTOCOL.md). Every SET answers with a RINGCFG line, which core turns into state.ring.cfg;
@@ -2062,7 +2148,7 @@ function bindControls() {
     scopeCv.classList.remove('thr-drag');
     if (commit && d.thr !== d.start) {
       thrApply(d.ch, d.thr);
-      if (state.isConnected) sendCommand(scopeThrCommandOf(d.ch, d.thr));
+      if (state.isConnected) scopeSendThr(d.ch, d.thr);
     } else {
       thrApply(d.ch, d.start);   // cancelled, or put back where it was
     }
@@ -2122,7 +2208,7 @@ function bindControls() {
     thrApply(ch, v);
     drawScope(scopeCv);
     clearTimeout(thrKeyTimer);
-    thrKeyTimer = setTimeout(() => { if (state.isConnected) sendCommand(scopeThrCommandOf(ch, v)); }, 400);
+    thrKeyTimer = setTimeout(() => { if (state.isConnected) scopeSendThr(ch, v); }, 400);
   });
 
   // --- drawer: section links, and each section remembers whether it was open
@@ -2170,7 +2256,7 @@ document.addEventListener('DOMContentLoaded', () => {
   currentLang = detectLanguage();
   migrateOldModelName();
   const savedModel = lsGet(MODEL_KEY);
-  const pageModels = ['v2', 'otama', 'okome', 'v21'];   // このページで扱う機種（v1 は v1.html）
+  const pageModels = V1_ON_THIS_PAGE ? ['v2', 'otama', 'okome', 'v21', 'v1'] : ['v2', 'otama', 'okome', 'v21'];   // このページで扱う機種（v1 は v1.html）
   modelChosen = pageModels.includes(savedModel) && !new URLSearchParams(location.search).has('choose');
   setModelProfile(pageModels.includes(savedModel) ? savedModel : 'v2');
   renderModelChooser();

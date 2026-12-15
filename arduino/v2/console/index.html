@@ -7,7 +7,7 @@
   <script>
     // 前回 v1 を選んだ人は、描画の前に v1 のページへ送る（?choose なら機種を選ぶ画面を出す）。
     try {
-      if (!/[?&]choose(=|&|$)/.test(location.search) && localStorage.getItem('detectorModel') === 'v1') location.replace('v1.html');
+      if (!/[?&]choose(=|&|$)/.test(location.search) && localStorage.getItem('detectorModel') === 'v1' && localStorage.getItem('v1new') !== '1' && !/[?&]v1new=1/.test(location.search)) location.replace('v1.html');
     } catch (_) {}
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -457,6 +457,11 @@
         <!-- 見る入力: 自分の A0 / 外部検出器 1〜3 の ANA_IN（オーディオジャックから来る相手のピークホールド出力）。
              複数を同時に選べる切り替えボタン（最後の 1 つは外せない）。
              v2 と OTAMA のファームだけ（OKOME と v2.1 には無い） -->
+        <!-- V1 だけ: 2 台目の V1 をオシロ専用につなぐ（2 台同時のオシロ） -->
+        <span class="mini" data-v1-only id="link2Box">
+          <button type="button" class="btn btn-line btn-sm" id="btnLink2"><svg class="i"><use href="#i-usb"/></svg><span data-i18n="v1.link2Open">2 台目をつなぐ（オシロ用）</span></button>
+          <span class="state" id="link2Info"></span>
+        </span>
         <span class="mini" id="scopeChBox" data-v2-only data-hide-v21>
           <span id="lblScopeCh" data-i18n="scope.ch">入力</span>
           <div class="seg" id="scopeCh" role="group" aria-labelledby="lblScopeCh">
@@ -649,6 +654,17 @@
           <p class="hint" data-i18n="trigger.desc"></p>
         </div>
 
+        <!-- V1 だけ: Master / Slave（SET_MODE:0|1）。V2 のトリガーモードの代わり -->
+        <div class="group" data-v1-only>
+          <div class="group-head"><h3 data-i18n="v1.modeTitle">Master / Slave</h3></div>
+          <div class="seg" id="v1ModeSelect">
+            <button type="button" data-v1mode="0" disabled>Master</button>
+            <button type="button" data-v1mode="1" disabled>Slave</button>
+          </div>
+          <p class="state" id="v1ModeInfo"></p>
+          <p class="hint" data-i18n="v1.modeDesc"></p>
+        </div>
+
         <div class="group">
           <div class="group-head"><h3 id="lblThresh" data-i18n="thresh.signalLabel">信号しきい値（0〜4095）</h3><button type="button" class="term" data-term="threshold"></button></div>
           <div class="frow">
@@ -656,15 +672,41 @@
             <button type="button" class="btn btn-line btn-sm" id="btnSetThresh" disabled data-i18n="common.set">設定</button>
             <button type="button" class="icon-btn" id="btnGetThresh" disabled data-i18n-title="common.get"><svg class="i"><use href="#i-refresh"/></svg></button>
           </div>
+          <div class="frow" data-v1-only>
+            <label class="field field-inline"><span data-i18n="v1.resetLabel">リセットしきい値</span><input type="number" class="num-input" id="threshReset" min="0" max="4095" value="100"></label>
+          </div>
           <p class="field-msg" id="threshMsg" hidden></p>
           <p class="state" id="threshInfo"></p>
           <div class="frow">
-            <label class="field field-inline"><span data-i18n="thresh.marginLabel">自動校正のマージン</span><input type="number" class="num-input" id="autoMargin" min="0" max="4095" value="50"></label>
+            <label class="field field-inline" data-v1-esp><span data-i18n="thresh.marginLabel">自動校正のマージン</span><input type="number" class="num-input" id="autoMargin" min="0" max="4095" value="50"></label>
             <button type="button" class="btn btn-line btn-sm" id="btnAutoThresh" disabled><svg class="i"><use href="#i-refresh"/></svg><span data-i18n="thresh.autoCal">自動校正</span></button>
             <button type="button" class="term" data-term="autoCal"></button>
           </div>
           <p class="field-msg" id="marginMsg" hidden></p>
           <p class="hint" data-i18n="thresh.autoDesc"></p>
+        </div>
+
+        <!-- V1（ESP32-S3 版のファームだけ）: 波高のとり方、コインシデンスの判定、カウンタのリセット -->
+        <div class="group" data-v1-only data-v1-esp>
+          <div class="frow">
+            <label class="field field-inline"><span data-i18n="v1.sampleLabel">波高のとり方</span>
+              <select id="v1Sample" disabled>
+                <option value="PEAK" data-i18n="v1.samplePeak">ピークを追う（おすすめ）</option>
+                <option value="SINGLE" data-i18n="v1.sampleSingle">もう一度読む（Nano と同じ）</option>
+              </select></label>
+          </div>
+          <div class="frow">
+            <label class="field field-inline"><span data-i18n="v1.coincLabel">コインシデンスの判定</span>
+              <select id="v1Coinc" disabled>
+                <option value="SLAVE" data-i18n="v1.coincSlave">Slave 側で判定（Nano と同じ）</option>
+                <option value="OFF" data-i18n="v1.coincOff">判定しない</option>
+                <option value="PAIR" data-i18n="v1.coincPair">両方で判定（対称）</option>
+              </select></label>
+          </div>
+          <div class="frow">
+            <button type="button" class="btn btn-line btn-sm" id="btnV1Reset" disabled><svg class="i"><use href="#i-refresh"/></svg><span data-i18n="v1.resetCounter">カウンタを 0 に戻す</span></button>
+          </div>
+          <p class="state" id="v1Info"></p>
         </div>
 
         <!-- OKOME だけ: SiPM のバイアス電圧（GET_HV / SET_HV）。他の機種では隠れている -->
@@ -764,7 +806,7 @@
     </details>
 
     <!-- Feature switches -->
-    <details class="adv" id="adv-features">
+    <details class="adv" id="adv-features" data-v1-esp>
       <summary><span data-i18n="adv.features">検出器の機能</span><svg class="i"><use href="#i-chevron"/></svg></summary>
       <div class="adv-body">
         <p class="hint" data-i18n="feat.desc"></p>
@@ -772,9 +814,9 @@
           <li data-v2-only><span id="lblFeatSd" data-i18n="feat.sd">microSD に記録</span><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="lblFeatSd" data-feature="SD" disabled><span class="knob"></span></button></li>
           <li data-v2-only><span><span id="lblFeatExt" data-i18n="feat.ext">外部検出器の読み取り</span><button type="button" class="term" data-term="external"></button></span><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="lblFeatExt" data-feature="EXT" disabled><span class="knob"></span></button></li>
           <li><span id="lblFeatOled" data-i18n="feat.oled">OLED 画面</span><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="lblFeatOled" data-feature="OLED" disabled><span class="knob"></span></button></li>
-          <li data-v2-only data-hide-v21><span id="lblFeatLed" data-i18n="feat.led">検出表示 LED</span><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="lblFeatLed" data-feature="LED" disabled><span class="knob"></span></button></li>
-          <li><span id="lblFeatBuzzer" data-i18n="feat.buzzer">ブザー</span><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="lblFeatBuzzer" data-feature="BUZZER" disabled><span class="knob"></span></button></li>
-          <li><span id="lblFeatVib" data-i18n="feat.vib">振動モーター</span><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="lblFeatVib" data-feature="VIB" disabled><span class="knob"></span></button></li>
+          <li data-v2-only data-hide-v21 data-v1-show data-v1-esp><span id="lblFeatLed" data-i18n="feat.led">検出表示 LED</span><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="lblFeatLed" data-feature="LED" disabled><span class="knob"></span></button></li>
+          <li data-hide-v1><span id="lblFeatBuzzer" data-i18n="feat.buzzer">ブザー</span><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="lblFeatBuzzer" data-feature="BUZZER" disabled><span class="knob"></span></button></li>
+          <li data-hide-v1><span id="lblFeatVib" data-i18n="feat.vib">振動モーター</span><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="lblFeatVib" data-feature="VIB" disabled><span class="knob"></span></button></li>
           <li data-v2-only data-hide-v21 data-hide-otama><span id="lblFeatGps" data-i18n="feat.gps">GPS モジュール</span><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="lblFeatGps" data-feature="GPS" disabled><span class="knob"></span></button></li>
         </ul>
         <div id="gpsBox" data-v2-only data-hide-v21 data-hide-otama hidden>
@@ -952,7 +994,7 @@
     </details>
 
     <!-- Server upload -->
-    <details class="adv" id="adv-upload">
+    <details class="adv" id="adv-upload" data-hide-v1>
       <summary><span data-i18n="adv.upload">サーバー送信</span><svg class="i"><use href="#i-chevron"/></svg></summary>
       <div class="adv-body">
         <p class="hint" data-i18n="upload.desc"></p>

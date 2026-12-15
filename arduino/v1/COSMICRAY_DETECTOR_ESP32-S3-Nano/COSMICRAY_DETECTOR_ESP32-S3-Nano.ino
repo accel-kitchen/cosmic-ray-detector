@@ -305,6 +305,7 @@ enum CoincMode : uint8_t { COINC_SLAVE = 0,
 CoincMode coincMode = COINC_SLAVE;
 
 bool oledEnabled = true;
+bool ledEnabled  = true;   // 検出表示 LED（D3）を点滅させるか。SET_LED:ON|OFF（NVS に保存）
 
 // ==========================================
 //   オシロスコープモード
@@ -529,6 +530,7 @@ void printBleName();
 void printBtAddr();
 void printAutoMargin();
 void printOledStatus();
+void printLedStatus();
 void printCoincMode();
 void printSampleMode();
 void calibrateThreshold(int samples, int margin);
@@ -823,6 +825,20 @@ void executeCommand(const char* cmd) {
   } else if (strcmp(cmd, "GET_OLED") == 0) {
     printOledStatus();
 
+  } else if (strncmp(cmd, "SET_LED:", 8) == 0) {
+    if (strcmp(cmd + 8, "ON") == 0) {
+      ledEnabled = true;
+    } else if (strcmp(cmd + 8, "OFF") == 0) {
+      ledEnabled = false;
+      digitalWrite(LED_PIN, LOW);
+      ledOffMs = 0;
+    }
+    saveConfig();
+    printLedStatus();
+
+  } else if (strcmp(cmd, "GET_LED") == 0) {
+    printLedStatus();
+
   } else if (strncmp(cmd, "SET_COINC:", 10) == 0) {
     if (strcmp(cmd + 10, "SLAVE") == 0) {
       coincMode = COINC_SLAVE;
@@ -966,6 +982,7 @@ void loadConfig() {
   resetGap    = prefs.getInt("rst_gap", RESET_GAP_DEFAULT);
   autoMargin  = prefs.getInt("margin", AUTO_MARGIN_DEFAULT);
   oledEnabled = prefs.getUChar("oled_en", 1) != 0;
+  ledEnabled  = prefs.getUChar("led_en", 1) != 0;
   sampleMode  = (SampleMode)prefs.getUChar("smp_mode", (uint8_t)SAMPLE_PEAK);
   coincMode   = (CoincMode)prefs.getUChar("coinc", (uint8_t)COINC_SLAVE);
   COINCIDENCE_WINDOW_US = (unsigned int)prefs.getUInt("coin_win", COIN_WINDOW_DEFAULT);
@@ -999,6 +1016,7 @@ void saveConfig() {
   prefs.putInt("rst_gap", resetGap);
   prefs.putInt("margin", autoMargin);
   prefs.putUChar("oled_en", oledEnabled ? 1 : 0);
+  prefs.putUChar("led_en", ledEnabled ? 1 : 0);
   prefs.putUChar("smp_mode", (uint8_t)sampleMode);
   prefs.putUChar("coinc", (uint8_t)coincMode);
   prefs.putUInt("coin_win", COINCIDENCE_WINDOW_US);
@@ -1059,6 +1077,10 @@ void printAutoMargin() {
 
 void printOledStatus() {
   dualPrintln(oledEnabled ? "OLED:ON" : "OLED:OFF");
+}
+
+void printLedStatus() {
+  dualPrintln(ledEnabled ? "LED:ON" : "LED:OFF");
 }
 
 void printCoincMode() {
@@ -1340,6 +1362,7 @@ void printBootHeader() {
   printCoincMode();
   printSampleMode();
   printOledStatus();
+  printLedStatus();
 
   if (coincMode == COINC_PAIR) {
     dualPrintln("### NOTE: PAIR mode - both units gate on the shared line.");
@@ -1772,8 +1795,10 @@ bool coinEdgeInRange(uint32_t lo, uint32_t hi) {
 // 関数末尾の一括加算に含まれるため、ここで加算すると二重計上になる。
 void acceptEvent(uint16_t peakAdc, uint64_t trig64Us) {
   count++;
-  digitalWrite(LED_PIN, HIGH);  // 基板は R8 1k -> LED アノード なのでアクティブ HIGH
-  ledOffMs = millis() + LED_BLINK_MS;
+  if (ledEnabled) {
+    digitalWrite(LED_PIN, HIGH);  // 基板は R8 1k -> LED アノード なのでアクティブ HIGH
+    ledOffMs = millis() + LED_BLINK_MS;
+  }
   adc = peakAdc;
 
   char eventBuf[128];
