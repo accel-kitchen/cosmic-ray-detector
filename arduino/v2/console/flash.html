@@ -57,7 +57,6 @@
 
   <div class="tabs" role="tablist" aria-label="検出器の機種">
     <button type="button" role="tab" id="tabV2" data-model="v2" aria-selected="true" aria-controls="cardV2">OHASHI（お箸）v2</button>
-    <button type="button" role="tab" id="tabV2n33" data-model="v2n33" aria-selected="false" aria-controls="cardV2n33">OHASHI v2（Nano 33 BLE 版）</button>
     <button type="button" role="tab" id="tabV21" data-model="v21" aria-selected="false" aria-controls="cardV21">v2.1</button>
     <button type="button" role="tab" id="tabOtama" data-model="otama" aria-selected="false" aria-controls="cardOtama">OTAMA（お玉）</button>
     <button type="button" role="tab" id="tabOkome" data-model="okome" aria-selected="false" aria-controls="cardOkome">OKOME（お米）キーホルダー</button>
@@ -81,32 +80,6 @@
     <p class="flash-meta">
       ファームウェア：<code>cosmicray-v2.bin</code> ・ 版 <code data-fw="v2-version">…</code> ・ <code data-fw="v2-size">…</code>
     </p>
-  </section>
-
-  <section class="flash-card" id="cardV2n33" role="tabpanel" aria-labelledby="tabV2n33" data-model="v2n33" hidden>
-    <h2>v2 基板（Arduino Nano 33 BLE / nRF52840）</h2>
-    <p style="margin-top:0">v2 の基板に、ESP32-S3 の代わりに <b>Arduino Nano 33 BLE</b> を挿して使う版です。ESP32 の基板と書き込みの方法が違い、<b>ボタンを押しても、このページから直接は書き込めません</b>。ファームウェアのファイルを受け取って、Nano 33 BLE の書き込みソフト（bossac）で書き込みます。bossac は Arduino IDE に「Arduino Mbed OS Nano Boards」を入れると一緒に入ります。</p>
-    <div class="note note-warn" style="margin-bottom:16px"><svg class="i"><use href="#i-alert"/></svg><div>
-      <b>ESP32 の v2 基板・v2.1・OTAMA には使えません。</b>
-      <p>この版には、オシロスコープと GPS がまだありません（コンソールで入れても OFF のままです）。基板の Nano の 27 番ピン（5V）は、Nano 33 BLE の裏の <b>VUSB のジャンパ（半田ブリッジ）</b>を閉じないと何も出ません。閉じないと HV・ブザー・振動に 5V が来ません。</p>
-    </div></div>
-    <p>
-      <a class="btn btn-primary" href="firmware/cosmicray-v2-nano33ble.bin" download="cosmicray-v2-nano33ble.bin">
-        <svg class="i"><use href="#i-chip"/></svg>Nano 33 BLE 版のファームウェアをダウンロード
-      </a>
-    </p>
-    <p class="flash-meta">
-      ファームウェア：<code>cosmicray-v2-nano33ble.bin</code> ・ 版 <code data-fw="v2n33-version">…</code> ・ <code data-fw="v2n33-size">…</code>
-    </p>
-    <ol class="steps-list">
-      <li>上のボタンで <code>cosmicray-v2-nano33ble.bin</code> をダウンロードしておきます。</li>
-      <li>Nano 33 BLE を USB ケーブルでパソコンにつなぎ、<b>RESET</b> ボタンを<b>2 回続けて素早く</b>押します。基板のオレンジの LED がゆっくり明るくなったり暗くなったりすれば、書き込みモードです。パソコンには、書き込みモード用の新しい COM ポートが出ます（普段の番号と変わります）。</li>
-      <li>コマンドプロンプトか PowerShell で、<code>bossac.exe</code> のあるフォルダ（Windows では <code>%LOCALAPPDATA%\Arduino15\packages\arduino\tools\bossac\1.9.1-arduino2</code>）を開き、COM ポートの番号を書き換えて実行します。<br><code>bossac.exe -d --port=COM5 -U -i -e -w C:\Users\あなた\Downloads\cosmicray-v2-nano33ble.bin -R</code></li>
-      <li>「Verify successful」が出て、基板が再起動すれば書き込み完了です。</li>
-      <li><a href="index.html">記録のページ</a>で機種に OHASHI（v2）を選んで、つなぎます。起動のメッセージ <code>Booting v2 (Nano 33 BLE)...</code> が見えれば成功です。Bluetooth の名前は <code>CosmicRay</code>（変更もできます）です。</li>
-    </ol>
-    <p class="flash-meta">Arduino IDE が使える人は、ソース <code>arduino/v2/COSMICRAY_DETECTOR_Nano33BLE-v2</code> を開き、ボードに「Arduino Nano 33 BLE」を選んで、普通に「書き込み」するほうが簡単です（ライブラリは Adafruit SSD1306・GFX・BME280・ArduinoBLE・SD が要ります）。</p>
-    <p class="flash-meta">書き込むと、保存してあった設定（しきい値・Bluetooth の名前など）が読み込めなくなることがあります。そのときは初期値に戻ります。しきい値は起動のたびに自動校正されます。</p>
   </section>
 
   <section class="flash-card" id="cardV21" role="tabpanel" aria-labelledby="tabV21" data-model="v21" hidden>
@@ -208,7 +181,7 @@
     <li><b>ポートが一覧に出ない</b>：USB ケーブルが「充電専用」のことがあります。別のケーブルで試してください。</li>
     <li><b>「接続できません」と出る</b>：<a href="index.html">記録のページ</a>や Arduino IDE のシリアルモニタなど、同じ検出器を開いているものを閉じてから、もう一度試してください。</li>
     <li><b>それでも書き込めない</b>：<code>BOOT</code> を押しながら <code>RESET</code> を一瞬押して、書き込みモードにしてからやり直します。</li>
-    <li><b>書き込み後に何も表示されない</b>：USB をいったん抜いて挿し直してください。記録のページで起動のメッセージ（v2 は <code>Booting v2...</code>、v2.1 は <code>Booting v2.1...</code>）が見えれば成功です。OKOME と Nano 33 BLE 版の手順は、上のそれぞれのタブにあります。</li>
+    <li><b>書き込み後に何も表示されない</b>：USB をいったん抜いて挿し直してください。記録のページで起動のメッセージ（v2 は <code>Booting v2...</code>、v2.1 は <code>Booting v2.1...</code>）が見えれば成功です。OKOME の手順は、上の OKOME のタブにあります。</li>
   </ul>
 
   <p class="flash-meta">自分でスケッチを直したい人は、<a href="manual.html#a-firmware">マニュアル 付録 D</a> の手順で Arduino IDE から書き込みます。</p>
@@ -233,7 +206,7 @@
   for (const t of document.querySelectorAll('.tabs [role=tab]')) {
     t.addEventListener('click', () => showModel(t.dataset.model, true));
   }
-  const MODELS = ['v2', 'v2n33', 'v21', 'otama', 'okome', 'v1'];
+  const MODELS = ['v2', 'v21', 'otama', 'okome', 'v1'];
   const fromHash = location.hash.slice(1);
   showModel(MODELS.includes(fromHash) ? fromHash : 'v2', false);
 
@@ -255,12 +228,12 @@
   fwInfo('v21');
   fwInfo('v1');
 
-  // OKOME と Nano 33 BLE 版は manifest の "file"（UF2 / bin）の版とサイズを出す
-  for (const model of ['okome', 'v2n33']) (async () => {
-    const ver = document.querySelector('[data-fw="' + model + '-version"]');
-    const size = document.querySelector('[data-fw="' + model + '-size"]');
+  // OKOME は manifest の "file"（UF2）の版とサイズを出す
+  (async () => {
+    const ver = document.querySelector('[data-fw="okome-version"]');
+    const size = document.querySelector('[data-fw="okome-size"]');
     try {
-      const m = await (await fetch('firmware/manifest-' + model + '.json', { cache: 'no-cache' })).json();
+      const m = await (await fetch('firmware/manifest-okome.json', { cache: 'no-cache' })).json();
       ver.textContent = m.version || '不明';
       const r = await fetch('firmware/' + m.file, { method: 'HEAD' });
       const n = Number(r.headers.get('content-length'));

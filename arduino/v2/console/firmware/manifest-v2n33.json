@@ -1,6 +1,0 @@
-{
-  "name": "CosmicRay Recorder v2 firmware for Arduino Nano 33 BLE (nRF52840)",
-  "version": "2026-12-15n",
-  "file": "cosmicray-v2-nano33ble.bin",
-  "note": "Not for ESP Web Tools. App-only .bin for the Arduino bootloader: double-tap RESET, then bossac -d --port=COMx -U -i -e -w cosmicray-v2-nano33ble.bin -R. Source: arduino/v2/COSMICRAY_DETECTOR_Nano33BLE-v2. Keep version equal to FW_BUILD in the sketch."
-}
