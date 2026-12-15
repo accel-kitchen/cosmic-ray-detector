@@ -299,7 +299,12 @@ const SCOPE_T0_DEFAULT = -384, SCOPE_T1_DEFAULT = 1536;
 // 入力ごとの色（自分 = 信号の青緑、外部 1〜3 = 琥珀・紫・墨）。紙の上で見分けがつくように、明るさと色相をずらしてある。
 const SCOPE_CH_COLORS = ['#2E8BA0', '#B87A12', '#7A5BB5', '#2A2730'];
 function scopeChColor(ch) { return SCOPE_CH_COLORS[ch] || SCOPE_CH_COLORS[0]; }
-function scopeChName(ch) { return ch === 0 ? t('scope.chSelf') : t('scope.chExt', { n: ch }); }
+function scopeChName(ch) {
+  if (modelProfile.fmtV1) return t('scope.chV1', { c: LINK_LETTERS[ch] });   // V1: 検出器 A〜D
+  return ch === 0 ? t('scope.chSelf') : t('scope.chExt', { n: ch });
+}
+// 線のそばに並べる短い名前（V1 は A〜D の 1 文字。4 本が同じ高さに並んでも重ならないように）
+function scopeChShort(ch) { return modelProfile.fmtV1 ? LINK_LETTERS[ch] : scopeChName(ch); }
 function scopeHexA(hex, a) {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
@@ -431,7 +436,7 @@ function drawScope(canvas) {
     ctx.font = `${live ? '600 14px' : '12px'} ${CH.ui}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = up ? 'bottom' : 'top';
-    const label = multi ? `${scopeChName(ch)}: ${thr}` : t(extOnly ? 'scope.extThresh' : 'scope.thresh') + ' ' + thr;
+    const label = multi ? `${scopeChShort(ch)}: ${thr}` : t(extOnly ? 'scope.extThresh' : 'scope.thresh') + ' ' + thr;
     const lx = padL + 6 + (multi ? k * 96 : 0);   // labels of several lines are side by side: they may sit at the same height
     ctx.fillText(label, lx, up ? y - 4 : y + 4);
     if (grab && !live && !multi && pw >= 360) {
@@ -461,6 +466,7 @@ function drawScope(canvas) {
   const rearmOffset = parseInt(settings.scopeRearm);
   if (!free && modelProfile.scopeTrig && rearmOffset >= 0) {
     chs.forEach(ch => {
+      if (modelProfile.fmtV1 && !v1Trig.on[ch]) return;   // 連続で撮っている基板に再アームの線は無い
       const thr = thrOf(ch);
       if (!isFinite(thr)) return;
       const rearm = Math.max(0, thr - rearmOffset);

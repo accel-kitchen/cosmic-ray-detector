@@ -878,8 +878,17 @@ async function disconnect() {
 let cmdChain = Promise.resolve();
 
 function sendCommand(cmd) {
-  // V1 で 2 台目をオシロ専用につないでいるときは、オシロの操作（レート・トリガー・再アーム・ON/OFF・見張り）を 2 台に同じく送る
-  if (link2.open && typeof cmd === 'string' && /^(SET|GET)_SCOPE/.test(cmd)) link2Send(cmd);
+  // V1 で検出器を追加でオシロ専用につないでいるときは、オシロの操作（レート・再アーム・ON/OFF・見張り）を全部の基板に同じく送る。
+  // 撮り方（トリガー / 連続）だけは基板ごとに違いうるので、基板ごとに決めて送る（A の分はこの命令そのものを書き換える）
+  if (modelProfile.fmtV1 && anyLinkOpen() && typeof cmd === 'string' && /^(SET|GET)_SCOPE/.test(cmd)) {
+    if (cmd.startsWith('SET_SCOPE_TRIG:')) {
+      const g = cmd.slice(15);
+      v1SendScopeTrig(g);
+      cmd = 'SET_SCOPE_TRIG:' + v1BoardTrig(0, g);
+    } else {
+      linksBroadcast(cmd);
+    }
+  }
   cmdChain = cmdChain.then(() => sendCommandNow(cmd)).catch(() => {});
   return cmdChain;
 }
@@ -1703,7 +1712,8 @@ function processLine(line) {
   }
   if (line.startsWith('SCOPE_TRIG:')) {
     const a = line.substring(11).trim().toUpperCase();
-    if (a === 'FREE' || a === 'NORMAL') { settings.scopeTrig = a; Bus.emit('device', 'scopeTrig'); }
+    // V1 で検出器を追加しているときは、A だけ連続にしていることがある。A の返事で画面全体の撮り方を変えない
+    if ((a === 'FREE' || a === 'NORMAL') && !(modelProfile.fmtV1 && anyLinkOpen())) { settings.scopeTrig = a; Bus.emit('device', 'scopeTrig'); }
     return;
   }
   // SCOPE_CH:<list> (the inputs being captured, e.g. SCOPE_CH:0,1,2: 0 = the board's own A0, 1..3 = external detector 1..3),
@@ -3623,7 +3633,7 @@ const scope = {
 const scopeSameList = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 // 見ている入力の一覧。外部の入力を持たない機種（OKOME・v2.1）は、常に自分の A0 だけ。
 function scopeChList() {
-  if (modelProfile.fmtV1) return link2.open ? [0, 1] : [0];   // V1: 0 = つないだ検出器 A、1 = オシロ専用につないだ 2 台目 B
+  if (modelProfile.fmtV1) return [0, ...openLinkChs()];   // V1: 0 = つないだ検出器 A、1〜3 = オシロ専用に追加した検出器 B〜D
   return modelProfile.scopeExt ? scope.chs : [0];
 }
 function scopeExtActive() { return scopeChList().some(c => c > 0); }
@@ -3635,13 +3645,13 @@ function v1ThreshPair(v, rst0, sig0) {
   return `${v},${Math.max(0, v - gap)}`;
 }
 function scopeThrCommandOf(ch, v) {
-  if (modelProfile.fmtV1) return ch > 0 ? `SET_THRESH:${v1ThreshPair(v, link2.rst, link2.thr)}` : `SET_THRESH:${v1ThreshPair(v, state.v1.thrRst, state.threshold)}`;
+  if (modelProfile.fmtV1) return ch > 0 ? `SET_THRESH:${v1ThreshPair(v, scopeLinks[ch].rst, scopeLinks[ch].thr)}` : `SET_THRESH:${v1ThreshPair(v, state.v1.thrRst, state.threshold)}`;
   return ch > 0 ? `SET_SCOPE_THR:${ch},${v}` : `SET_THRESH:${v}`;
 }
-// しきい値の線を動かした結果を基板へ送る。V1 の 2 台目（ch 1）は 2 本目のシリアルへ。
+// しきい値の線を動かした結果を基板へ送る。V1 で追加した検出器（ch 1〜3）は、その基板のシリアルへ。
 function scopeSendThr(ch, v) {
   const cmd = scopeThrCommandOf(ch, v);
-  if (modelProfile.fmtV1 && ch === 1) link2Send(cmd); else sendCommand(cmd);
+  if (modelProfile.fmtV1 && ch >= 1) linkSend(ch, cmd); else sendCommand(cmd);
 }
 function scopeExtThrToSend(ch) { const v = parseInt(settings.scopeExtThr[ch - 1]); return v >= 1 ? v : 120; }
 
@@ -3719,8 +3729,8 @@ function scopeOnLine(line, src) {
   const npre = +p[4], ntot = +p[5], periodNs = +p[6];
   if (!(ntot > 0) || !(npre >= 0) || npre >= ntot || !(periodNs > 0)) return bad();
   let chList, trigCh, head;
-  if (kind === 'U' && src === 1) {   // V1 の 2 台目（オシロ専用）の波形は入力 1 として重ねる
-    chList = [1]; trigCh = 1; head = 7;
+  if (kind === 'U' && src > 0) {   // V1 で追加した検出器（オシロ専用）の波形は、その入力（1 = B, 2 = C, 3 = D）として重ねる
+    chList = [src]; trigCh = src; head = 7;
   } else if (kind === 'U') {
     if (scope.chAck.length !== 1) return bad();
     chList = [scope.chAck[0]]; trigCh = chList[0]; head = 7;
@@ -3764,7 +3774,7 @@ function scopeOnLine(line, src) {
   scope.count++;
   scope.stamps.push(Date.now());
   if (scope.stamps.length > 200) scope.stamps.shift();
-  if (src !== 1) {   // 保存用の .wfm は 1 本のヘッダに入力が 1 つしか書けない。2 台目の波形は画面だけ
+  if (!(src > 0)) {   // 保存用の .wfm は 1 本のヘッダに入力が 1 つしか書けない。追加した検出器の波形は画面だけ
     scope.raw.push(line);
     if (scope.raw.length > 2000) scope.raw.shift();
   }
@@ -3772,8 +3782,14 @@ function scopeOnLine(line, src) {
   if (scope.frozen) { Bus.emit('scopeStats'); return; }
 
   scope.traces.push({ chans, v: prim.v, npre, dtUs, base: prim.base, peak: prim.peak, tPeak: prim.tPeak, ntot, trigCh: prim.ch });
-  const keep = Math.max(1, (parseInt(settings.scopePersist) || 0) + 1) * (link2.open ? 2 : 1);
-  while (scope.traces.length > keep) scope.traces.shift();
+  const keep = Math.max(1, (parseInt(settings.scopePersist) || 0) + 1);
+  if (modelProfile.fmtV1) {
+    // 基板ごとに数える。波形が多く出る基板が、少ない基板の残像を押し出さないように
+    let same = 0;
+    for (let i = scope.traces.length - 1; i >= 0; i--) if (scope.traces[i].trigCh === prim.ch && ++same > keep) scope.traces.splice(i, 1);
+  } else {
+    while (scope.traces.length > keep) scope.traces.shift();
+  }
 
   Bus.emit('scopeStats');
   if (!scope.drawPending) {
@@ -3783,45 +3799,74 @@ function scopeOnLine(line, src) {
 }
 
 
-// ========== V1: 2 台目をオシロ専用につなぐ（2 台同時のオシロ） ==========
-// 2 本目の USB（または仮想基板）を、波形を見るためだけにつなぐ。計数・保存・統計はつないだ側（A）だけで、
-// 2 台目（B）は波形（WF 行）としきい値の応答だけを読む。オシロを開いている間は B も計数が止まる。
-// 波形は入力 1 として A の入力 0 と重ねて描く（色は入力ごと）。
-const link2 = {
-  open: false, demo: false, port: null, writer: null, reader: null,
-  board: null,        // 'NANO' | 'ESP32S3' | null
-  thr: null, rst: null,
-  deviceOn: false, count: 0,
-  // デモ用
-  nextMs: 0, emitted: 0, enterMs: 0, timer: null, demoThr: 120, demoRst: 100,
-};
+// ========== V1: 検出器を追加でオシロ専用につなぐ（最大 4 台 A〜D の同時オシロ） ==========
+// つないだ検出器（A）のほかに、最大 3 台（B・C・D）を、波形を見るためだけに USB（または仮想基板）でつなぐ。
+// 計数・保存・統計はつないだ側（A）だけで、追加した側は波形（WF 行）としきい値の応答だけを読む。
+// オシロを開いている間は追加した側も計数が止まる。波形は入力 1〜3（B〜D）として A の入力 0 と重ねて描く（色は入力ごと）。
+// 4 台の時計は別々なので、トリガーの瞬間は揃わない。各基板は自分のしきい値で波形を撮る（トリガー）か、
+// 待たずに撮り続ける（連続）。どちらにするかは基板ごとに選ぶ（v1Trig）。
+const LINK_LETTERS = 'ABCD';
+function newLink() {
+  return {
+    open: false, demo: false, port: null, writer: null, reader: null,
+    board: null,        // 'NANO' | 'ESP32S3' | null
+    thr: null, rst: null,
+    deviceOn: false, count: 0,
+    trig: 'NORMAL',     // この基板に送った撮り方（デモの仮想基板もこれで動く）
+    // デモ用
+    nextMs: 0, emitted: 0, enterMs: 0, demoThr: 120, demoRst: 100,
+  };
+}
+const scopeLinks = [null, newLink(), newLink(), newLink()];   // 添字 = オシロの入力番号（1 = B, 2 = C, 3 = D）
+let linkDemoTimer = null;
 
-function link2Info() {
-  if (!link2.open) return '';
-  const kind = link2.board === 'NANO' ? 'Arduino Nano' : link2.board === 'ESP32S3' ? 'ESP32-S3' : '?';
-  return `${kind} · ${link2.thr ?? '?'} / ${link2.rst ?? '?'}${link2.demo ? ' · demo' : ''}`;
+// 基板ごとの「トリガーする / 連続」。画面を開いている間だけの設定（保存しない）。
+// 「トリガー」を選んだ撮り方のとき、ここが true の基板は自分のしきい値でトリガー、false の基板は連続で撮る。
+const v1Trig = { on: [true, true, true, true] };
+function v1BoardTrig(ch, global) { return (global === 'FREE' || !v1Trig.on[ch]) ? 'FREE' : 'NORMAL'; }
+function openLinkChs() { return [1, 2, 3].filter(c => scopeLinks[c].open); }
+function anyLinkOpen() { return openLinkChs().length > 0; }
+
+function linkInfo() {
+  return openLinkChs().map(c => {
+    const L = scopeLinks[c];
+    const kind = L.board === 'NANO' ? 'Arduino Nano' : L.board === 'ESP32S3' ? 'ESP32-S3' : '?';
+    return `${LINK_LETTERS[c]}: ${kind} · ${L.thr ?? '?'} / ${L.rst ?? '?'}${L.demo ? ' · demo' : ''}`;
+  }).join('　');
 }
 
-async function connectLink2() {
-  if (!modelProfile.fmtV1 || !state.isConnected || link2.open) return;
-  if (state.connectionType === 'demo') { openLink2Demo(); return; }
+// 追加した検出器すべてへ（オシロの操作・見張り）
+function linksBroadcast(cmd) { for (const c of openLinkChs()) linkSend(c, cmd); }
+// 追加した検出器へ、撮り方（トリガー / 連続）を基板ごとに送る。global は画面の「トリガー / 連続」。
+function v1SendScopeTrig(global) {
+  for (const c of openLinkChs()) { scopeLinks[c].trig = v1BoardTrig(c, global); linkSend(c, 'SET_SCOPE_TRIG:' + scopeLinks[c].trig); }
+}
+
+async function connectLink() {
+  if (!modelProfile.fmtV1 || !state.isConnected) return;
+  const ch = [1, 2, 3].find(c => !scopeLinks[c].open);
+  if (!ch) return;
+  if (state.connectionType === 'demo') { openLinkDemo(ch); return; }
   if (state.connectionType !== 'usb') { showNotice('v1.link2NeedUsb'); return; }
   let port;
   try { port = await navigator.serial.requestPort(); }
   catch (e) { if (!isUserCancel(e)) showConnError('err.usb', { msg: errMsg(e) }); return; }
-  if (port === state.port) { showNotice('v1.link2Same'); return; }
+  if (port === state.port || openLinkChs().some(c => scopeLinks[c].port === port)) { showNotice('v1.link2Same'); return; }
   try { await port.open({ baudRate: parseInt(settings.baudRate) }); }
   catch (e) { showConnError('err.usbOpen', { msg: errMsg(e) }); return; }
   try { await port.setSignals({ dataTerminalReady: true, requestToSend: true }); } catch (_) {}
-  link2.port = port; link2.writer = port.writable.getWriter();
-  link2.open = true; link2.demo = false; link2.board = null; link2.thr = null; link2.rst = null; link2.deviceOn = false;
-  link2ReadLoop(port);
-  link2AfterOpen();
+  const L = scopeLinks[ch];
+  if (L.open) { try { await port.close(); } catch (_) {} return; }   // 選んでいる間に同じ枠が埋まった
+  L.port = port; L.writer = port.writable.getWriter();
+  L.open = true; L.demo = false; L.board = null; L.thr = null; L.rst = null; L.deviceOn = false; L.trig = 'NORMAL';
+  linkReadLoop(ch, port);
+  linkAfterOpen(ch);
 }
 
-async function link2ReadLoop(port) {
+async function linkReadLoop(ch, port) {
+  const L = scopeLinks[ch];
   const reader = port.readable.getReader();
-  link2.reader = reader;
+  L.reader = reader;
   const decoder = new TextDecoder();
   let buffer = '';
   try {
@@ -3831,123 +3876,157 @@ async function link2ReadLoop(port) {
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split('\n');
       buffer = lines.pop();
-      for (const line of lines) link2Line(line.replace(/\r$/, '').trim());
+      for (const line of lines) linkLine(ch, line.replace(/\r$/, '').trim());
     }
   } catch (e) {
-    if (link2.open) { showNotice('v1.link2Lost'); closeLink2(); }
+    if (L.open) { showNotice('v1.link2Lost', { n: LINK_LETTERS[ch] }); closeLink(ch); }
   } finally { try { reader.releaseLock(); } catch (_) {} }
 }
 
 // 開いた直後: 基板の種類としきい値を聞き、オシロが開いていれば同じ設定で ON にする。
-function link2AfterOpen() {
+function linkAfterOpen(ch) {
   Bus.emit('link2');
   Bus.emit('scopeDraw');
-  link2Send('GET_BOARD');
-  setTimeout(() => link2Send('GET_THRESH'), 300);
+  linkSend(ch, 'GET_BOARD');
+  setTimeout(() => linkSend(ch, 'GET_THRESH'), 300);
   if (scope.active) {
     setTimeout(() => {
-      link2Send('SET_SCOPE_RATE:' + (parseInt(settings.scopeRate) || 3));
-      link2Send('SET_SCOPE_TRIG:' + (settings.scopeTrig === 'FREE' ? 'FREE' : 'NORMAL'));
-      link2Send('SET_SCOPE_REARM:' + (parseInt(settings.scopeRearm) >= 0 ? parseInt(settings.scopeRearm) : 5));
-      link2Send('SET_SCOPE:ON');
+      const L = scopeLinks[ch];
+      if (!L.open) return;
+      L.trig = v1BoardTrig(ch, settings.scopeTrig);
+      linkSend(ch, 'SET_SCOPE_RATE:' + (parseInt(settings.scopeRate) || 3));
+      linkSend(ch, 'SET_SCOPE_TRIG:' + L.trig);
+      linkSend(ch, 'SET_SCOPE_REARM:' + (parseInt(settings.scopeRearm) >= 0 ? parseInt(settings.scopeRearm) : 5));
+      linkSend(ch, 'SET_SCOPE:ON');
     }, 700);
   }
 }
 
-function link2Send(cmd) {
-  if (!link2.open) return;
-  if (link2.demo) { link2DemoCommand(cmd); return; }
-  if (!link2.writer) return;
-  link2.writer.write(usbTextEncoder.encode(cmd + '\n')).catch(e => console.error('link2 send error:', e));
+function linkSend(ch, cmd) {
+  const L = scopeLinks[ch];
+  if (!L || !L.open) return;
+  if (L.demo) { linkDemoCommand(ch, cmd); return; }
+  if (!L.writer) return;
+  L.writer.write(usbTextEncoder.encode(cmd + '\n')).catch(e => console.error('link send error:', e));
 }
 
-// 2 台目の行。波形・オシロの状態・しきい値・基板の種類だけを読む（イベント行などは捨てる）。
-function link2Line(line) {
-  if (!line) return;
-  if (line.startsWith('WF,')) { link2.count++; scopeOnLine(line, 1); return; }
-  if (line.startsWith('SCOPE:')) { link2.deviceOn = line.substring(6).trim().toUpperCase() === 'ON'; Bus.emit('link2'); return; }
+// 追加した検出器の行。波形・オシロの状態・しきい値・基板の種類だけを読む（イベント行などは捨てる）。
+function linkLine(ch, line) {
+  const L = scopeLinks[ch];
+  if (!line || !L.open) return;
+  if (line.startsWith('WF,')) { L.count++; scopeOnLine(line, ch); return; }
+  if (line.startsWith('SCOPE:')) { L.deviceOn = line.substring(6).trim().toUpperCase() === 'ON'; Bus.emit('link2'); return; }
   if (line.startsWith('BOARD:')) {
-    link2.board = line.substring(6).trim().split(',')[0].trim().toUpperCase() === 'NANO' ? 'NANO' : 'ESP32S3';
+    L.board = line.substring(6).trim().split(',')[0].trim().toUpperCase() === 'NANO' ? 'NANO' : 'ESP32S3';
     Bus.emit('link2'); return;
   }
   if (line.startsWith('THRESH:')) {
     const p = line.substring(7).split(',');
     const a = parseInt(p[0]), b = parseInt(p[1]);
     if (p.length === 2 && !isNaN(a) && !isNaN(b)) {
-      link2.thr = a; link2.rst = b;
-      settings.scopeExtThr[0] = a;   // しきい値の線（入力 1）
+      L.thr = a; L.rst = b;
+      settings.scopeExtThr[ch - 1] = a;   // しきい値の線（入力 ch）
       Bus.emit('link2'); Bus.emit('scopeDraw');
     }
   }
 }
 
-function closeLink2() {
-  if (!link2.open) return;
-  try { link2Send('SET_SCOPE:OFF'); } catch (_) {}   // 計数を再開させる
-  link2.open = false;
-  if (link2.timer) { clearInterval(link2.timer); link2.timer = null; }
-  const { reader, writer, port } = link2;
-  link2.reader = null; link2.writer = null; link2.port = null; link2.demo = false;
+function closeLink(ch) {
+  const L = scopeLinks[ch];
+  if (!L.open) return;
+  try { linkSend(ch, 'SET_SCOPE:OFF'); } catch (_) {}   // 計数を再開させる
+  L.open = false;
+  const { reader, writer, port } = L;
+  L.reader = null; L.writer = null; L.port = null; L.demo = false;
+  if (!anyLinkOpen() && linkDemoTimer) { clearInterval(linkDemoTimer); linkDemoTimer = null; }
   (async () => {
     try { if (reader) await reader.cancel(); } catch (_) {}
     try { if (writer) { await new Promise(r => setTimeout(r, 150)); writer.releaseLock(); } } catch (_) {}
     try { if (port) { await port.setSignals({ requestToSend: false }); await port.setSignals({ dataTerminalReady: false }); } } catch (_) {}
     try { if (port) await port.close(); } catch (_) {}
   })();
-  scope.traces = scope.traces.filter(tr => !tr.chans.some(c => c.ch === 1));
+  scope.traces = scope.traces.filter(tr => !tr.chans.some(c => c.ch === ch));
+  v1Trig.on[ch] = true;
+  // 追加した検出器がなくなったら、A の撮り方を画面の「トリガー / 連続」に戻す（A だけ連続にしていたことがある）
+  if (!anyLinkOpen() && scope.active && state.isConnected) sendCommand('SET_SCOPE_TRIG:' + (settings.scopeTrig === 'FREE' ? 'FREE' : 'NORMAL'));
   Bus.emit('link2');
   Bus.emit('scopeDraw');
 }
-
-// --- デモの 2 台目 ---
-function openLink2Demo() {
-  link2.open = true; link2.demo = true; link2.board = demo.dev.board === 'NANO' ? 'NANO' : 'ESP32S3';
-  link2.thr = null; link2.rst = null; link2.deviceOn = false; link2.emitted = 0;
-  link2.demoThr = 150; link2.demoRst = 130;
-  link2.timer = setInterval(demoLink2Tick, 100);
-  link2AfterOpen();
+// いちばん後ろに足した検出器から外す
+function closeLastLink() {
+  const chs = openLinkChs();
+  if (chs.length) closeLink(chs[chs.length - 1]);
 }
 
-function link2DemoCommand(cmd) {
-  const say = (line) => setTimeout(() => { if (link2.open) link2Line(line); }, 30);
-  if (cmd === 'GET_BOARD') { if (link2.board === 'ESP32S3') say('BOARD:ESP32S3,12'); }
-  else if (cmd === 'GET_THRESH') say(`THRESH:${link2.demoThr},${link2.demoRst}`);
+// 「トリガーする検出器」のボタン。最後の 1 台は外せない（全部連続にするのは、画面の「連続」を使う）。
+function v1ToggleTrigBoard(ch) {
+  if (!modelProfile.fmtV1 || !scopeChList().includes(ch)) return;
+  const on = v1Trig.on.slice();
+  on[ch] = !on[ch];
+  if (!scopeChList().some(c => on[c])) return;
+  v1Trig.on = on;
+  scope.traces = [];
+  if (state.isConnected && scope.active) sendCommand('SET_SCOPE_TRIG:' + (settings.scopeTrig === 'FREE' ? 'FREE' : 'NORMAL'));
+  Bus.emit('device', 'scopeCh');
+  Bus.emit('scopeDraw');
+}
+
+// --- デモの追加の検出器 ---
+function openLinkDemo(ch) {
+  const L = scopeLinks[ch];
+  L.open = true; L.demo = true; L.board = demo.dev.board === 'NANO' ? 'NANO' : 'ESP32S3';
+  L.thr = null; L.rst = null; L.deviceOn = false; L.emitted = 0; L.trig = 'NORMAL';
+  L.demoThr = 120 + 30 * ch; L.demoRst = L.demoThr - 20;
+  if (!linkDemoTimer) linkDemoTimer = setInterval(demoLinksTick, 100);
+  linkAfterOpen(ch);
+}
+
+function linkDemoCommand(ch, cmd) {
+  const L = scopeLinks[ch];
+  const say = (line) => setTimeout(() => { if (L.open) linkLine(ch, line); }, 30);
+  if (cmd === 'GET_BOARD') { if (L.board === 'ESP32S3') say('BOARD:ESP32S3,12'); }
+  else if (cmd === 'GET_THRESH') say(`THRESH:${L.demoThr},${L.demoRst}`);
   else if (cmd.startsWith('SET_THRESH:')) {
     const p = cmd.slice(11).split(',');
     const a = parseInt(p[0]), b = parseInt(p[1]);
-    if (!isNaN(a) && !isNaN(b) && a > b && b >= 0 && a <= ADC_MAX) { link2.demoThr = a; link2.demoRst = b; }
-    say(`THRESH:${link2.demoThr},${link2.demoRst}`);
+    if (!isNaN(a) && !isNaN(b) && a > b && b >= 0 && a <= ADC_MAX) { L.demoThr = a; L.demoRst = b; }
+    say(`THRESH:${L.demoThr},${L.demoRst}`);
   } else if (cmd === 'SET_SCOPE:ON') {
-    if (!link2.deviceOn) { link2.enterMs = performance.now(); link2.nextMs = link2.enterMs + 300; link2.emitted = 0; say('SCOPE:ON'); }
-  } else if (cmd === 'SET_SCOPE:OFF') { if (link2.deviceOn) say('SCOPE:OFF'); }
-  else if (cmd === 'GET_SCOPE') say(link2.deviceOn ? 'SCOPE:ON' : 'SCOPE:OFF');
+    if (!L.deviceOn) { L.enterMs = performance.now(); L.nextMs = L.enterMs + 300; L.emitted = 0; say('SCOPE:ON'); }
+  } else if (cmd === 'SET_SCOPE:OFF') { if (L.deviceOn) say('SCOPE:OFF'); }
+  else if (cmd.startsWith('SET_SCOPE_TRIG:')) { L.trig = cmd.slice(15) === 'FREE' ? 'FREE' : 'NORMAL'; }
+  else if (cmd === 'GET_SCOPE') say(L.deviceOn ? 'SCOPE:ON' : 'SCOPE:OFF');
 }
 
-// 2 台目の仮想基板: A とは別に、自分のしきい値を超えた事象のときだけ波形を出す。A に当たった粒子の一部は
-// B にも当たる（コインシデンス）ので、A の波形に少し遅れて B の波形も出る。
-function demoLink2Tick() {
-  if (!link2.open || !link2.deviceOn) return;
+// 追加した仮想基板: A とは別に、自分のしきい値を超えた事象のときだけ波形を出す（連続のときは一定間隔）。
+// A に当たった粒子の一部は追加した基板にも当たる（コインシデンス）ので、A の波形に少し遅れて波形が出る。
+function demoLinksTick() {
   const now = performance.now();
-  const free = demo.scope.trig === 'FREE';
-  let guard = 0;
-  while (link2.nextMs <= now && guard++ < 8) {
-    demoEmitLink2(link2.nextMs, free);
-    link2.nextMs += free ? 1000 / Math.max(1, demo.scope.rate) : demoExp(1000 / Math.max(0.05, Math.min(demo.scope.rate, demoRate(now))));
+  for (const ch of openLinkChs()) {
+    const L = scopeLinks[ch];
+    if (!L.demo || !L.deviceOn) continue;
+    const free = L.trig === 'FREE';
+    let guard = 0;
+    while (L.nextMs <= now && guard++ < 8) {
+      demoEmitLink(ch, L.nextMs, free);
+      L.nextMs += free ? 1000 / Math.max(1, demo.scope.rate) : demoExp(1000 / Math.max(0.05, Math.min(demo.scope.rate, demoRate(now))));
+    }
   }
 }
 
-function demoEmitLink2(tMs, free) {
+function demoEmitLink(ch, tMs, free) {
+  const L = scopeLinks[ch];
   const G = demoWaveGeom();
   const npre = G.pre, ntot = G.pre + 1 + G.post, dtUs = G.periodNs / 1000, winSec = ntot * dtUs / 1e6;
-  const base = demoBaseline() + 2;
+  const base = demoBaseline() + 2 * ch;
   const shower = (tMs < demo.burstUntilMs) && Math.random() < 0.75;
   const pulse = !free || Math.random() < 0.5;
   const amp = pulse ? Math.max(5, demoSampleAdcTrue(shower) - base) : 0;
-  if (!free && base + amp <= link2.demoThr) return;
+  if (!free && base + amp <= L.demoThr) return;
   const tStart = free ? Math.random() * (ntot * dtUs - 100) - npre * dtUs : -(4 + 8 * Math.random());
   const v = demoPulseTrace(G, npre, ntot, dtUs, base, pulse, amp, tStart, false, free, tMs, winSec, true);
-  link2.emitted++;
-  link2Line('WF,' + link2.emitted + ',' + Math.round(tMs - link2.enterMs) + ',U,' + npre + ',' + ntot + ',' + G.periodNs + ',' + v.join(','));
+  L.emitted++;
+  linkLine(ch, 'WF,' + L.emitted + ',' + Math.round(tMs - L.enterMs) + ',U,' + npre + ',' + ntot + ',' + G.periodNs + ',' + v.join(','));
 }
 
 // Called when the tab opens, and again after (re)connecting or a reboot while
@@ -4501,8 +4580,11 @@ function demoEmitWaveform(tMs, free) {
     parts.push(demoPulseTrace(G, npre, ntot, dtUs, base, pulse, amp, tStart, ch > 0, free, tMs, winSec, ch === trig));
   }
 
-  if (link2.open && link2.demo && link2.deviceOn && !free && Math.random() < (shower ? 0.85 : 0.4)) {
-    setTimeout(() => { if (link2.open && link2.deviceOn) demoEmitLink2(performance.now(), false); }, 4 + Math.random() * 10);
+  for (const lc of openLinkChs()) {
+    const L = scopeLinks[lc];
+    if (L.demo && L.deviceOn && L.trig !== 'FREE' && !free && Math.random() < (shower ? 0.85 : 0.4)) {
+      setTimeout(() => { if (L.open && L.deviceOn) demoEmitLink(lc, performance.now(), false); }, 4 + Math.random() * 10);
+    }
   }
   demo.scope.emitted++;
   const head = 'WF,' + demo.scope.emitted + ',' + Math.round(tMs - demo.scope.enterMs);

@@ -1153,11 +1153,23 @@ function renderScopeCh() {
   const list = scopeChList();
   document.querySelectorAll('#scopeCh button').forEach(b => {
     const n = parseInt(b.dataset.ch);
+    if (modelProfile.fmtV1) {
+      // V1: A〜D の「トリガーする検出器」。つないでいる基板だけ出し、押すと トリガー ⇄ 連続 が変わる
+      const here = list.includes(n);
+      const on = here && v1Trig.on[n];
+      b.hidden = !here;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.textContent = scopeChName(n);
+      return;
+    }
     const on = list.includes(n);
     b.classList.toggle('active', on);
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
     if (n > 0) b.textContent = t('scope.chExt', { n });
   });
+  // V1: 追加した検出器が無いうちは、選ぶものが無いので行ごと隠す（CSS の .no-links）
+  $('scopeChBox').classList.toggle('no-links', modelProfile.fmtV1 && list.length < 2);
   $('scopeCanvas').setAttribute('aria-label', t(list.length > 1 ? 'scope.multiThreshAria' : scopeExtActive() ? 'scope.extThreshAria' : 'scope.threshAria'));
 }
 
@@ -1461,9 +1473,12 @@ Bus.on('conn', connected => {
 
 function renderLink2() {
   if (!modelProfile.fmtV1) return;
-  $('btnLink2').querySelector('span').textContent = t(link2.open ? 'v1.link2Close' : 'v1.link2Open');
-  $('btnLink2').disabled = !state.isConnected;
-  $('link2Info').textContent = link2Info();
+  const n = openLinkChs().length;
+  $('btnLink2').querySelector('span').textContent = t('v1.link2Open');
+  $('btnLink2').disabled = !state.isConnected || n >= 3;
+  $('btnLink2Close').hidden = n === 0;
+  $('link2Info').textContent = linkInfo();
+  renderScopeCh();
 }
 Bus.on('link2', () => { renderLink2(); if (scope.active) drawScope($('scopeCanvas')); });
 Bus.on('conn', renderLink2);
@@ -1830,7 +1845,8 @@ function bindControls() {
   });
 
   // --- V1: 2 台目をオシロ専用につなぐ
-  $('btnLink2').addEventListener('click', () => { if (link2.open) closeLink2(); else connectLink2(); });
+  $('btnLink2').addEventListener('click', () => { connectLink(); });
+  $('btnLink2Close').addEventListener('click', () => { closeLastLink(); });
   // --- V1: Master / Slave と ESP32-S3 だけの項目
   $('v1ModeSelect').querySelectorAll('button').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -2072,7 +2088,7 @@ function bindControls() {
   }));
   // 見る入力: 自分の A0 / 外部検出器 1〜3
   document.querySelectorAll('#scopeCh button').forEach(btn => btn.addEventListener('click', () => {
-    scopeToggleCh(parseInt(btn.dataset.ch));
+    if (modelProfile.fmtV1) v1ToggleTrigBoard(parseInt(btn.dataset.ch)); else scopeToggleCh(parseInt(btn.dataset.ch));
     scopeStats();
     drawScope($('scopeCanvas'));
   }));
