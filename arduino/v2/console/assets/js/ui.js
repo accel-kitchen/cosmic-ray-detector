@@ -1477,6 +1477,10 @@ function renderLink2() {
   $('btnLink2').querySelector('span').textContent = t('v1.link2Open');
   $('btnLink2').disabled = !state.isConnected || n >= 3;
   $('btnLink2Close').hidden = n === 0;
+  // 同時トリガー: 追加した検出器があるときだけ出す
+  $('scopeSyncBox').style.display = n ? '' : 'none';
+  $('scopeSyncTerm').style.display = n ? '' : 'none';
+  $('scopeSync').checked = v1Sync.on;
   $('link2Info').textContent = linkInfo();
   renderScopeCh();
 }
@@ -1847,6 +1851,7 @@ function bindControls() {
   // --- V1: 2 台目をオシロ専用につなぐ
   $('btnLink2').addEventListener('click', () => { connectLink(); });
   $('btnLink2Close').addEventListener('click', () => { closeLastLink(); });
+  $('scopeSync').addEventListener('change', () => { v1SetSync($('scopeSync').checked); });
   // --- V1: Master / Slave と ESP32-S3 だけの項目
   $('v1ModeSelect').querySelectorAll('button').forEach(btn => {
     btn.addEventListener('click', () => {

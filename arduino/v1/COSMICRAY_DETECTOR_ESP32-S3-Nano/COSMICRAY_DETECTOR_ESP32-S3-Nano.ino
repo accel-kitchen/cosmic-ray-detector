@@ -350,7 +350,7 @@ adc_continuous_handle_t scopeAdc = nullptr;
 volatile bool scopeOvfFlag = false;
 
 // ソフト側リング。4096 点 = 約 49ms ぶん。
-static constexpr size_t SCOPE_RING      = 4096;
+static constexpr size_t SCOPE_RING      = 8192;   // 98 ms。同時トリガーで相手の合図を待つあいだも窓を残すため 4096 から広げた
 static constexpr size_t SCOPE_RING_MASK = SCOPE_RING - 1;
 static uint16_t scopeRing[SCOPE_RING];
 static uint64_t scopeWritten = 0;  // 通算サンプル数
@@ -366,6 +366,18 @@ int      scopeRearmOffset = 5;
 // 連続撮影（トリガーなし）。SET_SCOPE_TRIG:FREE で ON。
 // トリガーを待たず、いちばん新しい窓（SCOPE_PRE + 1 + SCOPE_POST 点）を scopeRate の間隔で出し続ける。
 bool     scopeFree       = false;
+// 同時トリガー（FOLLOW）: 自分のしきい値では撮らず、相手がコインシデンス線に出す合図だけで撮る。
+// SET_SCOPE_SYNC:ON のときだけ意味がある（OFF のときは NORMAL と同じ）。
+bool     scopeFollow     = false;
+// 同時トリガーの AND（SET_SCOPE_TRIG:AND）: 自分がしきい値を超えただけでは窓を出さず、相手（もう 1 台の
+// トリガー役）も同じ瞬間にしきい値を超えたと合図で確かめられたときだけ出す。コインシデンスの表示。
+bool     scopeAnd        = false;
+// AND のときの合図の枠（0 か 1）。2 台がほぼ同時に合図を出すと、1 本の線の上で重なって、後から出した側の
+// 立ち上がりが先の側に見えない。枠 1 の基板は、合図を SCOPE_SYNC_SLOT_US だけ遅らせる（パルス幅 160 us より長い）ので、
+// 2 台のパルスは重ならず、互いの立ち上がりが必ず見える。受け側は、相手の枠のぶんを引いて時刻を戻す。
+// コンソールが SET_SCOPE_TRIG:AND0 / AND1 で 2 台に別々の枠を割り当てる。
+uint8_t  scopeSlot       = 0;
+static constexpr uint32_t SCOPE_SYNC_SLOT_US = 200;
 bool     scopeArmed      = false;  // 直前に再アームの水準以下まで下がったか
 bool     scopePendValid  = false;
 uint64_t scopePendTrigG  = 0;
@@ -374,6 +386,71 @@ uint32_t scopeOvfCount   = 0;
 unsigned long scopeEnterMs   = 0;
 uint64_t      scopeEnterUs   = 0;
 unsigned long scopeLastEmitMs = 0;
+
+// ==========================================
+//   オシロスコープ: 2 台の同時トリガー（コインシデンス線）
+// ==========================================
+// 2 台の D6（コインシデンス）をケーブルでつなぎ、SET_SCOPE_SYNC:ON にすると、
+// どちらかがトリガーした瞬間の波形を「両方の基板で」撮る。
+//
+// 難しいのは、DMA 方式のオシロはトリガーの検出が実際の時刻より遅れること
+// （サンプルは 128 点＝1.5 ms の塊で届き、loop が拾うのはその後）。検出した瞬間に線へ
+// パルスを出したのでは、相手は「いつのサンプルか」が分からない。そこで固定遅延方式にした:
+//   送る側 : トリガーしたサンプルの時刻 Tg を求め、ちょうど Tg + SCOPE_SYNC_DELAY_US に
+//            線へ短いパルスを出す（esp_timer で近くまで待ち、最後は busy-wait）
+//   受ける側: 立ち上がりを割り込みで時刻 Te に記録 → 目的のサンプルの時刻は Te - 遅延。
+//            それを自分のリング上の位置に直して、その窓を出す
+// サンプルの時刻は、DMA の「1 フレーム完了」割り込みで micros() を控えて得る
+// （フレーム = 128 点。サンプル k 番目の時刻 = フレーム完了時刻 - (残りの点数) x 周期）。
+// 周期は名目 12 us だが、数秒ごとにフレーム時刻から実測して置き換える。
+//
+// 両方がトリガーしたときは、相手の合図の時刻が自分のトリガーの 500 us 以内なら同じ出来事と見て、
+// 窓を二重に出さない。送る側がレート上限を守り、受ける側は合図のたびに必ず出す。
+// 配線の電気は PAIR と同じ（アイドル Hi-Z、基板の 1k 直列 + 10k プルダウンのワイヤード OR）。
+// 計数中の基板にこのパルスが入るとコインシデンスに見えるので、両方をオシロにして使う。
+bool     scopeSync       = false;   // SET_SCOPE_SYNC。永続化しない
+static constexpr uint32_t SCOPE_SYNC_DELAY_US = 30000;  // 合図はトリガーの 30 ms 後
+static constexpr uint32_t SCOPE_SYNC_EARLY_US = 400;    // 合図の少し前にタイマを起こして busy-wait
+static constexpr int32_t  SCOPE_SYNC_MATCH_US = 500;    // 自分のトリガーと同じ出来事とみなす幅
+static constexpr uint32_t SCOPE_FRAME_SAMPLES = 128;    // SCOPE_READ_BYTES / 4
+static uint32_t scopeFrameUs[64];            // フレーム完了の時刻（ISR が書く）
+volatile uint32_t scopeFrameHead = 0;
+uint32_t scopeFrameTail = 0;                 // loop が読んだフレーム数
+uint32_t scopeAnchorUs   = 0;                // いま見ている塊の最後のサンプルの時刻
+uint64_t scopeAnchorEndG = 0;                // その最後のサンプルの通番
+bool     scopeAnchorOk   = false;
+float    scopePeriodUs   = 12.0f;            // 実測した 1 サンプルの時間
+uint32_t scopeEstK0 = 0, scopeEstT0 = 0;     // 周期の実測の起点
+bool     scopeEstOk = false;
+uint64_t scopeValidFromG = 0;                // オーバーフロー以後、この通番から先は連続
+bool     scopeResync = false;
+uint32_t scopeOwnT[8];                       // 自分がトリガーしたサンプルの時刻（重複判定用）
+uint32_t scopeOwnN = 0;
+uint32_t scopeRemoteT[8];                    // 相手の合図から求めた「撮る時刻」の待ち行列
+int      scopeRemoteN = 0;
+unsigned long scopeLastRemoteMs = 0;
+esp_timer_handle_t scopeSyncTimer = nullptr;
+// 合図の予約待ち行列（トリガーが 30 ms 以内に続いても取りこぼさない）。タイマが core0、検出が core1 なのでロックする。
+static uint32_t scopePulseQ[16];
+static uint8_t  scopePulseH = 0, scopePulseT = 0;
+portMUX_TYPE    scopePulseMux = portMUX_INITIALIZER_UNLOCKED;
+// AND: 自分のトリガーで撮った窓を、相手の合図が来るまで保留する。
+struct ScopeHold { uint64_t g; uint32_t tg; };
+static ScopeHold scopeHold[8];
+static int scopeHoldN = 0;
+// 合図が重なったときの「見えない立ち上がり」。両方がほぼ同時に合図を出すと、後から出した側の立ち上がりは、
+// 先に出した側には見えない（線がもう HIGH）。そこで、自分の合図を離したあとも線が HIGH なら、
+// 相手の合図が重なっていたとみなして、自分の合図の時刻を相手の時刻として記録する（誤差は合図の幅 160 us 以内）。
+// タイマ（core0）が書き、loop（core1）が読む。
+static volatile uint32_t scopeSynthT[8];
+static volatile uint32_t scopeSynthH = 0;
+static uint32_t scopeSynthTail = 0;
+// 診断: 相手の合図の時刻 - 自分のトリガー時刻（±3 ms 以内のもの）。GET_SCOPE_SYNCSTAT の次の行に出す。
+static int32_t  scopeDiagD[24];
+static uint32_t scopeDiagN = 0;
+// 診断。GET_SCOPE_SYNC_STAT
+uint32_t scopeSyncSent = 0, scopeSyncLate = 0, scopeSyncBusy = 0, scopeSyncRecv = 0,
+         scopeSyncDup = 0, scopeSyncOld = 0, scopeSyncEmit = 0, scopeSyncNoMatch = 0;
 
 // ==========================================
 //   BLE UART Service (Nordic UART Service)
@@ -562,7 +639,11 @@ void printScope();
 void printScopeRate();
 void printScopeRearm();
 void printScopeTrig();
+void printScopeSync();
+void printScopeSyncStat();
 int  scopeRearmLevel();
+void scopeSyncEnter();
+void scopeSyncLeave();
 
 // BLE コールバック（core0）から呼ばれる。キューに積むだけで実行はしない。
 bool enqueueCommand(const char* cmd) {
@@ -918,12 +999,32 @@ void executeCommand(const char* cmd) {
 
   } else if (strncmp(cmd, "SET_SCOPE_TRIG:", 15) == 0) {
     const char* a = cmd + 15;
-    if (strcmp(a, "FREE") == 0)        scopeFree = true;
-    else if (strcmp(a, "NORMAL") == 0) scopeFree = false;
+    if (strcmp(a, "FREE") == 0)        { scopeFree = true;  scopeFollow = false; scopeAnd = false; }
+    else if (strcmp(a, "NORMAL") == 0) { scopeFree = false; scopeFollow = false; scopeAnd = false; }
+    else if (strcmp(a, "FOLLOW") == 0) { scopeFree = false; scopeFollow = true;  scopeAnd = false; }
+    else if (strcmp(a, "AND") == 0 || strcmp(a, "AND0") == 0) { scopeFree = false; scopeFollow = false; scopeAnd = true; scopeSlot = 0; }
+    else if (strcmp(a, "AND1") == 0)   { scopeFree = false; scopeFollow = false; scopeAnd = true; scopeSlot = 1; }
     printScopeTrig();
 
   } else if (strcmp(cmd, "GET_SCOPE_TRIG") == 0) {
     printScopeTrig();
+
+  } else if (strncmp(cmd, "SET_SCOPE_SYNC:", 15) == 0) {
+    // 2 台の同時トリガー（コインシデンス線）。永続化しない。次回起動時は OFF。
+    const bool on = (strcmp(cmd + 15, "ON") == 0);
+    if (on || strcmp(cmd + 15, "OFF") == 0) {
+      if (on != scopeSync) {
+        scopeSync = on;
+        if (scopeOn) { if (on) scopeSyncEnter(); else scopeSyncLeave(); }
+      }
+    }
+    printScopeSync();
+
+  } else if (strcmp(cmd, "GET_SCOPE_SYNC") == 0) {
+    printScopeSync();
+
+  } else if (strcmp(cmd, "GET_SCOPE_SYNCSTAT") == 0) {
+    printScopeSyncStat();
 
   } else if (strcmp(cmd, "GET_BLENAME") == 0) {
     printBleName();
@@ -1123,7 +1224,26 @@ void printScopeRearm() {
   dualPrintln(buf);
 }
 
-void printScopeTrig() { dualPrintln(scopeFree ? "SCOPE_TRIG:FREE" : "SCOPE_TRIG:NORMAL"); }
+void printScopeTrig() { dualPrintln(scopeFree ? "SCOPE_TRIG:FREE" : (scopeFollow ? "SCOPE_TRIG:FOLLOW" : (scopeAnd ? "SCOPE_TRIG:AND" : "SCOPE_TRIG:NORMAL"))); }
+void printScopeSync() { dualPrintln(scopeSync ? "SCOPE_SYNC:ON" : "SCOPE_SYNC:OFF"); }
+// 診断: "SCOPE_SYNCSTAT:<sent>,<late>,<busy>,<recv>,<dup>,<old>,<emitted>,<period_ns>,<nomatch>"
+void printScopeSyncStat() {
+  char buf[128];
+  snprintf(buf, sizeof(buf), "SCOPE_SYNCSTAT:%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu",
+           (unsigned long)scopeSyncSent, (unsigned long)scopeSyncLate, (unsigned long)scopeSyncBusy,
+           (unsigned long)scopeSyncRecv, (unsigned long)scopeSyncDup, (unsigned long)scopeSyncOld,
+           (unsigned long)scopeSyncEmit, (unsigned long)(scopePeriodUs * 1000.0f + 0.5f),
+           (unsigned long)scopeSyncNoMatch);
+  dualPrintln(buf);
+  // 直近の「相手の合図の時刻 - 自分のトリガー時刻」[us]（±3 ms 以内のもの）
+  char line[24 * 8 + 24];
+  int n = snprintf(line, sizeof(line), "SCOPE_SYNCD:");
+  const uint32_t cnt = scopeDiagN < 24 ? scopeDiagN : 24;
+  for (uint32_t i = 0; i < cnt && n < (int)sizeof(line) - 10; i++) {
+    n += snprintf(line + n, sizeof(line) - n, "%s%ld", i ? "," : "", (long)scopeDiagD[(scopeDiagN - cnt + i) % 24]);
+  }
+  dualPrintln(line);
+}
 
 // 診断: "COINCSTAT:<singles>,<accepted>,<window_us>,<reset_timeouts>"
 //   singles        = 自分のしきい値を超えた回数（コインシデンス判定より前）
@@ -1434,6 +1554,16 @@ static bool IRAM_ATTR scopeOvfCb(adc_continuous_handle_t h,
   return false;
 }
 
+// 1 フレーム（128 点）の変換が終わった時刻を控える。ISR 文脈。
+static bool IRAM_ATTR scopeConvDoneCb(adc_continuous_handle_t h,
+                                      const adc_continuous_evt_data_t* edata,
+                                      void* user_data) {
+  (void)h; (void)edata; (void)user_data;
+  scopeFrameUs[scopeFrameHead & 63] = (uint32_t)micros();
+  scopeFrameHead = scopeFrameHead + 1;
+  return false;
+}
+
 bool scopeAdcStart() {
   if (scopeAdc) return true;
 
@@ -1482,6 +1612,7 @@ bool scopeAdcStart() {
 
   adc_continuous_evt_cbs_t cbs = {};
   cbs.on_pool_ovf = scopeOvfCb;
+  cbs.on_conv_done = scopeConvDoneCb;
   adc_continuous_register_event_callbacks(scopeAdc, &cbs, nullptr);
 
   err = adc_continuous_start(scopeAdc);
@@ -1493,6 +1624,13 @@ bool scopeAdcStart() {
   }
 
   scopeWritten    = 0;
+  scopeFrameTail  = scopeFrameHead;   // これから来るフレームから数え直す
+  scopeAnchorOk   = false;
+  scopeEstOk      = false;
+  scopeValidFromG = 0;
+  scopeResync     = false;
+  scopeOwnN       = 0;
+  scopeRemoteN    = 0;
   scopeArmed      = false;
   scopePendValid  = false;
   scopeOvfFlag    = false;
@@ -1534,6 +1672,223 @@ void scopeEmit(uint64_t gTrig) {
   scopeEmitted++;
 }
 
+// --- 同時トリガー ---
+// 線を PAIR と同じ電気的状態にする（アイドル Hi-Z、立ち上がりを割り込みで記録）。
+// COINC_SLAVE/MASTER のままだと MASTER が線を LOW に駆動していて、合図が潰れる。
+void scopeSyncEnter() {
+  if (scopeSyncTimer && esp_timer_is_active(scopeSyncTimer)) esp_timer_stop(scopeSyncTimer);
+  if (coinPulseTimer && esp_timer_is_active(coinPulseTimer)) esp_timer_stop(coinPulseTimer);
+  detachInterrupt(digitalPinToInterrupt(COIN_PIN));
+  coinSelfDriving = false;
+  coinRingsClear();
+  pinMode(COIN_PIN, INPUT);
+  attachInterrupt(digitalPinToInterrupt(COIN_PIN), coinIsr, RISING);
+  scopeOwnN = 0;
+  scopeRemoteN = 0;
+  scopeHoldN = 0;
+  scopeSynthTail = scopeSynthH;
+  portENTER_CRITICAL(&scopePulseMux);
+  scopePulseH = scopePulseT = 0;
+  portEXIT_CRITICAL(&scopePulseMux);
+  scopeSyncSent = scopeSyncLate = scopeSyncBusy = scopeSyncRecv = 0;
+  scopeSyncDup = scopeSyncOld = scopeSyncEmit = scopeSyncNoMatch = 0;
+  scopeDiagN = 0;
+}
+
+void scopeSyncLeave() {
+  if (scopeSyncTimer && esp_timer_is_active(scopeSyncTimer)) esp_timer_stop(scopeSyncTimer);
+  portENTER_CRITICAL(&scopePulseMux);
+  scopePulseH = scopePulseT = 0;
+  portEXIT_CRITICAL(&scopePulseMux);
+  coinSelfDriving = false;
+  applyCoinPinConfig();  // scopeSync は既に false か、scopeOn が false なので通常の設定に戻る
+}
+
+// 合図のタイマ。予約の少し前に起きて、最後は busy-wait で SCOPE_SYNC_EARLY_US の誤差を詰める。
+// esp_timer タスク文脈。GPIO のレジスタ書き込みと待ちだけをする。
+void scopeSyncKick();
+void scopeSyncTimerCb(void* arg) {
+  (void)arg;
+  uint32_t tp;
+  portENTER_CRITICAL(&scopePulseMux);
+  const bool have = (scopePulseH != scopePulseT);
+  tp = scopePulseQ[scopePulseH & 15];
+  portEXIT_CRITICAL(&scopePulseMux);
+  if (have) {
+    while ((int32_t)(tp - (uint32_t)micros()) > 0) {
+    }
+    coinSelfDriving = true;
+    coinDriveHigh();
+    delayMicroseconds(COIN_PAIR_PULSE_US);
+    coinRelease();
+    delayMicroseconds(5);
+    // 離したあとも線が HIGH なら、相手の合図と重なっている
+    if (REG_READ(GPIO_IN_REG) & coinPinMask) {
+      // 受け側の式（te - 遅延 - 相手の枠）で、自分のトリガー時刻に戻る値にしておく
+      scopeSynthT[scopeSynthH & 7] = tp - (scopeAnd ? (uint32_t)scopeSlot * SCOPE_SYNC_SLOT_US : 0u)
+                                        + (scopeAnd ? (uint32_t)(1 - scopeSlot) * SCOPE_SYNC_SLOT_US : 0u);
+      scopeSynthH = scopeSynthH + 1;
+    }
+    coinSelfDriving = false;
+    portENTER_CRITICAL(&scopePulseMux);
+    scopePulseH++;
+    portEXIT_CRITICAL(&scopePulseMux);
+  }
+  scopeSyncKick();  // 次の予約があればタイマを掛ける
+}
+
+// 待ち行列の先頭の予約に向けてタイマを掛ける。もう間に合わない予約は捨てる（遅れて出すと相手が別の時刻を撮る）。
+// 先頭が前の合図とパルス幅より近いと、線上では 1 本に重なるので、これも捨てる（相手には 1 本に見える）。
+void scopeSyncKick() {
+  if (!scopeSyncTimer || esp_timer_is_active(scopeSyncTimer)) return;
+  for (;;) {
+    uint32_t tp;
+    portENTER_CRITICAL(&scopePulseMux);
+    const bool have = (scopePulseH != scopePulseT);
+    tp = scopePulseQ[scopePulseH & 15];
+    portEXIT_CRITICAL(&scopePulseMux);
+    if (!have) return;
+    const int32_t delta = (int32_t)(tp - (uint32_t)micros());
+    if (delta >= (int32_t)(SCOPE_SYNC_EARLY_US + 50)) {
+      esp_timer_start_once(scopeSyncTimer, (uint64_t)(delta - (int32_t)SCOPE_SYNC_EARLY_US));
+      return;
+    }
+    portENTER_CRITICAL(&scopePulseMux);
+    scopePulseH++;
+    portEXIT_CRITICAL(&scopePulseMux);
+    scopeSyncLate++;
+  }
+}
+
+// 自分がトリガーしたサンプル（時刻 tgUs）の SCOPE_SYNC_DELAY_US 後に合図を出す予約。
+void scopeSyncSchedule(uint32_t tgUs) {
+  if (!scopeSyncTimer) return;
+  const uint32_t tp = tgUs + SCOPE_SYNC_DELAY_US + (scopeAnd ? (uint32_t)scopeSlot * SCOPE_SYNC_SLOT_US : 0u);
+  bool ok = true;
+  portENTER_CRITICAL(&scopePulseMux);
+  if ((uint8_t)(scopePulseT - scopePulseH) >= 16) ok = false;
+  else { scopePulseQ[scopePulseT & 15] = tp; scopePulseT++; }
+  portEXIT_CRITICAL(&scopePulseMux);
+  if (!ok) { scopeSyncBusy++; return; }
+  scopeSyncSent++;
+  scopeSyncKick();
+}
+
+// サンプル通番 g の時刻 [us, 32bit]（いまの塊の最後のサンプルを基準にした外挿）
+static inline uint32_t scopeSampleUs(uint64_t g) {
+  const float back = (float)(scopeAnchorEndG - g) * scopePeriodUs;
+  return scopeAnchorUs - (uint32_t)(back + 0.5f);
+}
+
+// 相手の合図（立ち上がり）を取り込む。自分のトリガーと同じ出来事なら捨て、別なら「撮る時刻」を待ち行列へ。
+void scopeSyncTakeEdges() {
+  const uint32_t head = coinEdgeHead;
+  if (head - coinEdgeTail > COIN_EDGE_SLOTS) coinEdgeTail = head - COIN_EDGE_SLOTS;  // 追いつかれた分は捨てる
+  const uint32_t shead = scopeSynthH;
+  if (shead - scopeSynthTail > 8) scopeSynthTail = shead - 8;
+  while (coinEdgeTail != head || scopeSynthTail != shead) {
+    uint32_t te;
+    if (coinEdgeTail != head) {
+      te = coinEdgeTime[coinEdgeTail & (COIN_EDGE_SLOTS - 1)];
+      coinEdgeTail++;
+    } else {
+      te = scopeSynthT[scopeSynthTail & 7];
+      scopeSynthTail++;
+    }
+    if (scopeFree || !scopeSync) continue;
+    scopeSyncRecv++;
+    const uint32_t tt = te - SCOPE_SYNC_DELAY_US - (scopeAnd ? (uint32_t)(1 - scopeSlot) * SCOPE_SYNC_SLOT_US : 0u);
+    if (scopeAnd) {   // AND: 相手の時刻を取っておき、自分の保留中のトリガーと突き合わせる
+      if (scopeRemoteN < 8) scopeRemoteT[scopeRemoteN++] = tt;
+      {
+        const uint32_t nown = scopeOwnN < 8 ? scopeOwnN : 8;
+        int32_t best = 100000;
+        for (uint32_t i = 0; i < nown; i++) {
+          const int32_t d = (int32_t)(tt - scopeOwnT[i]);
+          if ((d < 0 ? -d : d) < (best < 0 ? -best : best)) best = d;
+        }
+        if (best >= -3000 && best <= 3000) scopeDiagD[scopeDiagN++ % 24] = best;
+      }
+      continue;
+    }
+    bool dup = false;
+    const uint32_t n = scopeOwnN < 8 ? scopeOwnN : 8;
+    for (uint32_t i = 0; i < n; i++) {
+      int32_t d = (int32_t)(tt - scopeOwnT[i]);
+      if (d < 0) d = -d;
+      if (d <= SCOPE_SYNC_MATCH_US) { dup = true; break; }
+    }
+    if (dup) { scopeSyncDup++; continue; }
+    if (scopeRemoteN < 8) scopeRemoteT[scopeRemoteN++] = tt;
+  }
+}
+
+// 待ち行列の「撮る時刻」を、リング上の位置に直して窓を出す。
+void scopeSyncEmitRemote() {
+  if (!scopeAnchorOk) { scopeRemoteN = 0; return; }
+  int keep = 0;
+  for (int i = 0; i < scopeRemoteN; i++) {
+    const uint32_t tt = scopeRemoteT[i];
+    const int32_t agoUs = (int32_t)(scopeAnchorUs - tt);   // その時刻は、いまの塊の最後から何 us 前か
+    if (agoUs < 0) { if (agoUs > -100000) scopeRemoteT[keep++] = tt; continue; }  // まだ来ていない時刻
+    const int64_t g = (int64_t)scopeAnchorEndG - (int64_t)((float)agoUs / scopePeriodUs + 0.5f);
+    if (g + SCOPE_POST > (int64_t)scopeAnchorEndG) {       // 後ろのサンプルがまだ足りない
+      scopeRemoteT[keep++] = tt;
+      continue;
+    }
+    if (g - SCOPE_PRE < (int64_t)scopeValidFromG || g < 0 ||
+        (int64_t)scopeWritten - (g - SCOPE_PRE) > (int64_t)SCOPE_RING) {
+      scopeSyncOld++;
+      continue;
+    }
+    const unsigned long now = millis();
+    if (scopeLastRemoteMs != 0 && (now - scopeLastRemoteMs) < 10) continue;   // 線のノイズで暴走しない保険
+    scopeEmit((uint64_t)g);
+    scopeLastRemoteMs = now ? now : 1;
+    scopeSyncEmit++;
+  }
+  scopeRemoteN = keep;
+}
+
+// AND: 保留中の自分のトリガーを、相手の合図（同じ出来事の時刻）と突き合わせる。
+// 一致 = 両方がしきい値を超えた → 自分のトリガーに揃えた窓を出す。一致しないまま期限が来たら捨てる。
+void scopeSyncMatchHold() {
+  if (!scopeAnchorOk) return;
+  // 古い相手の時刻（自分のトリガーが検出済みのはずの時間が過ぎたもの）は捨てる
+  int rk = 0;
+  for (int i = 0; i < scopeRemoteN; i++) {
+    if ((int32_t)(scopeAnchorUs - scopeRemoteT[i]) < (int32_t)(SCOPE_SYNC_DELAY_US + 60000)) scopeRemoteT[rk++] = scopeRemoteT[i];
+  }
+  scopeRemoteN = rk;
+  const int32_t W = (int32_t)COINCIDENCE_WINDOW_US;
+  int hk = 0;
+  for (int i = 0; i < scopeHoldN; i++) {
+    const ScopeHold h = scopeHold[i];
+    int hit = -1;
+    for (int j = 0; j < scopeRemoteN; j++) {
+      int32_t d = (int32_t)(scopeRemoteT[j] - h.tg);
+      if (d < 0) d = -d;
+      if (d <= W) { hit = j; break; }
+    }
+    if (hit >= 0) {
+      for (int j = hit; j + 1 < scopeRemoteN; j++) scopeRemoteT[j] = scopeRemoteT[j + 1];
+      scopeRemoteN--;
+      if (h.g >= (uint64_t)scopeValidFromG + SCOPE_PRE && scopeWritten >= h.g + (uint64_t)SCOPE_POST + 1) {
+        scopeEmit(h.g);
+        scopeLastEmitMs = millis();
+        scopeSyncEmit++;
+      } else {
+        scopeSyncOld++;
+      }
+      continue;
+    }
+    // 相手の合図は、早くても自分のトリガーの SCOPE_SYNC_DELAY_US 後に着く。それを少し過ぎても来なければ不成立。
+    if ((int32_t)(scopeAnchorUs - h.tg) > (int32_t)(SCOPE_SYNC_DELAY_US + 6000)) { scopeSyncNoMatch++; continue; }
+    scopeHold[hk++] = h;
+  }
+  scopeHoldN = hk;
+}
+
 // ドライバから吸い出してリングへ積み、同時にトリガを探す。
 // 計数はしない（オシロ中は測定を止めているので count には触らない）。
 void scopeService() {
@@ -1544,17 +1899,51 @@ void scopeService() {
     scopeOvfCount++;
     scopePendValid = false;
     scopeArmed = false;
+    scopeResync = true;   // プールが空になるまで読み切ってから、時刻の対応と連続区間を取り直す
   }
 
   // 再アームの水準 = しきい値 − オフセット。
   const int rearm = scopeRearmLevel();
+  const bool sync = scopeSync;
 
   // レート制限は「出力するとき」に millis() で見る（下の scopeLastEmitMs）。
   // 拾う側は scopePendValid で 1 窓ずつに制限してあるので、ここでは何もしない。
   for (int iter = 0; iter < 8; iter++) {
+    const uint32_t headBefore = scopeFrameHead;
     uint32_t outLen = 0;
     esp_err_t err = adc_continuous_read(scopeAdc, scopeReadBuf, SCOPE_READ_BYTES, &outLen, 0);
-    if (err != ESP_OK || outLen == 0) break;
+    if (err != ESP_OK || outLen == 0) {
+      // プールが空。この間に完了したフレームが無ければ、フレームの数え方をここで揃え直す
+      // （オーバーフローで落ちたフレームの分のずれを消す）。
+      if (scopeFrameHead == headBefore) {
+        scopeFrameTail = headBefore;
+        if (scopeResync) { scopeValidFromG = scopeWritten; scopeResync = false; }
+      }
+      break;
+    }
+
+    // この塊の完了時刻。フレームごとの時刻を順に消費する（loop が遅れて何フレームも溜まっていても正しい）。
+    uint32_t frames = outLen / SCOPE_READ_BYTES;
+    if (frames == 0) frames = 1;
+    uint32_t stampUs = (uint32_t)micros();
+    if (scopeFrameTail + frames <= scopeFrameHead) {
+      stampUs = scopeFrameUs[(scopeFrameTail + frames - 1) & 63];
+    }
+    scopeFrameTail += frames;
+    const uint32_t nSamples = outLen / SOC_ADC_DIGI_RESULT_BYTES;
+    scopeAnchorUs   = stampUs;
+    scopeAnchorEndG = scopeWritten + nSamples - 1;
+    scopeAnchorOk   = true;
+    // 周期の実測（数秒の間隔でフレーム時刻を比べる）
+    {
+      const uint32_t k = scopeFrameTail;
+      if (!scopeEstOk) { scopeEstK0 = k; scopeEstT0 = stampUs; scopeEstOk = true; }
+      else if (k - scopeEstK0 >= 4000) {   // 約 6 秒
+        const float p = (float)(int32_t)(stampUs - scopeEstT0) / ((float)(k - scopeEstK0) * (float)SCOPE_FRAME_SAMPLES);
+        if (p > 11.8f && p < 12.2f) scopePeriodUs = p;
+        scopeEstK0 = k; scopeEstT0 = stampUs;
+      }
+    }
 
     for (uint32_t off = 0; off + SOC_ADC_DIGI_RESULT_BYTES <= outLen;
          off += SOC_ADC_DIGI_RESULT_BYTES) {
@@ -1567,6 +1956,7 @@ void scopeService() {
       scopeWritten = g + 1;
 
       if (scopeFree) continue;       // 連続撮影はトリガーを使わない
+      if (sync && scopeFollow) continue;  // 従う側: 自分のしきい値では撮らない（相手の合図で撮る）
       if (scopePendValid) continue;  // 既に確定待ちの窓がある
 
       if (!scopeArmed) {
@@ -1576,9 +1966,34 @@ void scopeService() {
       if ((int)v <= SIGNAL_THRESHOLD) continue;
 
       scopeArmed = false;
+      if (sync) {
+        // レート上限は合図を出す前に守る（出さなければ相手も撮らない）。
+        const unsigned long minMs = (scopeRate > 0) ? (1000UL / scopeRate) : 0UL;
+        if (minMs != 0 && (millis() - scopeLastEmitMs) < minMs) continue;
+        // このサンプルの時刻（いまの塊の最後から数えて何点前か）
+        const uint32_t tg = scopeAnchorUs - (uint32_t)((float)(scopeAnchorEndG - g) * scopePeriodUs + 0.5f);
+        scopeOwnT[scopeOwnN & 7] = tg;
+        scopeOwnN++;
+        scopeSyncSchedule(tg);
+      }
+      if (sync && scopeAnd) {   // AND: 相手の合図で確かめられるまで窓を出さない
+        if (scopeHoldN < 8) {
+          scopeHold[scopeHoldN].g = g;
+          scopeHold[scopeHoldN].tg = scopeOwnT[(scopeOwnN - 1) & 7];
+          scopeHoldN++;
+        }
+        continue;
+      }
       scopePendTrigG = g;
       scopePendValid = true;
     }
+  }
+
+  // 同時トリガー: 相手の合図を取り込み、撮る時刻が来た窓を出す。
+  if (sync) {
+    scopeSyncTakeEdges();
+    if (scopeAnd) scopeSyncMatchHold();
+    else scopeSyncEmitRemote();
   }
 
   // 連続撮影: いちばん新しい窓（SCOPE_PRE + 1 + SCOPE_POST 点）を一定間隔で出す。
@@ -1597,7 +2012,7 @@ void scopeService() {
   if (scopePendValid && scopeWritten >= scopePendTrigG + (uint64_t)SCOPE_POST + 1) {
     unsigned long now = millis();
     unsigned long minMs = (scopeRate > 0) ? (1000UL / scopeRate) : 0UL;
-    if (minMs == 0 || (now - scopeLastEmitMs) >= minMs) {
+    if (sync || minMs == 0 || (now - scopeLastEmitMs) >= minMs) {   // 同時トリガーのレート上限は検出時に済んでいる
       scopeEmit(scopePendTrigG);
       scopeLastEmitMs = now;
     }
@@ -1615,6 +2030,7 @@ bool scopeSetOn(bool on) {
       return false;
     }
     scopeOn = true;
+    if (scopeSync) scopeSyncEnter();   // コインシデンス線を同時トリガー用の状態にする
     scopeEnterMs = millis();
     scopeEnterUs = micros64();
     scopeEmitted = 0;
@@ -1649,6 +2065,7 @@ bool scopeSetOn(bool on) {
 
   scopeAdcStop();
   scopeOn = false;
+  if (scopeSync) scopeSyncLeave();   // 線を元の設定（Master / Slave / Pair）に戻す
 #if ARDUINO_USB_CDC_ON_BOOT
   Serial.setTxTimeoutMs(0);
 #endif
@@ -1932,6 +2349,7 @@ void coinPulseEndCb(void* arg) {
 // COIN_PIN のピン設定と ISR を現在の coincMode / deviceMode に合わせて適用する。
 // setup / SET_MODE / SET_COINC（いずれも core1 で実行される）からのみ呼ぶこと。
 void applyCoinPinConfig() {
+  if (scopeOn && scopeSync) { scopeSyncEnter(); return; }  // オシロの同時トリガー中は線の使い方が決まっている
   detachInterrupt(digitalPinToInterrupt(COIN_PIN));  // 未アタッチでも安全
   coinSelfDriving = false;
   coinRingsClear();
@@ -1976,7 +2394,8 @@ void updateDisplay() {
     }
   }
 
-  if (OLED != 1 || !oledEnabled || !oledReady) return;
+  // 同時トリガー中は OLED を更新しない（I2C で数十 ms 止まると、トリガーの検出が遅れて合図に間に合わない）
+  if (OLED != 1 || !oledEnabled || !oledReady || (scopeOn && scopeSync)) return;
 
   display.setCursor(0, 0);
   display.clearDisplay();
@@ -2112,6 +2531,14 @@ void setup() {
     if (esp_timer_create(&targs, &coinPulseTimer) != ESP_OK) {
       coinPulseTimer = nullptr;
     }
+  }
+  // オシロの同時トリガーの合図用タイマ（scopeSyncTimerCb）。失敗しても通常動作には影響しない。
+  {
+    esp_timer_create_args_t targs = {};
+    targs.callback = scopeSyncTimerCb;
+    targs.dispatch_method = ESP_TIMER_TASK;
+    targs.name = "scopesync";
+    if (esp_timer_create(&targs, &scopeSyncTimer) != ESP_OK) scopeSyncTimer = nullptr;
   }
   // リマップモード（nano_nora 既定）ではピン番号 != GPIO 番号なので実行時に解決する
   coinPinMask = (uint32_t)1UL << RESOLVED_GPIO(COIN_PIN);

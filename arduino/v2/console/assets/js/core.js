@@ -1710,9 +1710,14 @@ function processLine(line) {
     if (/^\d+$/.test(a)) { settings.scopeRearm = String(parseInt(a)); Bus.emit('device', 'scopeRearm'); }
     return;
   }
+  if (line.startsWith('SCOPE_SYNC:')) {
+    // V1 の同時トリガー（コインシデンス線）。A の返事。追加した検出器の返事は linkLine が受ける。
+    if (line.substring(11).trim().toUpperCase() === 'ON') v1Sync.ack[0] = true;
+    return;
+  }
   if (line.startsWith('SCOPE_TRIG:')) {
     const a = line.substring(11).trim().toUpperCase();
-    // V1 で検出器を追加しているときは、A だけ連続にしていることがある。A の返事で画面全体の撮り方を変えない
+    // V1 で検出器を追加しているときは、A だけ連続・従うにしていることがある。A の返事で画面全体の撮り方を変えない
     if ((a === 'FREE' || a === 'NORMAL') && !(modelProfile.fmtV1 && anyLinkOpen())) { settings.scopeTrig = a; Bus.emit('device', 'scopeTrig'); }
     return;
   }
@@ -3813,6 +3818,7 @@ function newLink() {
     thr: null, rst: null,
     deviceOn: false, count: 0,
     trig: 'NORMAL',     // この基板に送った撮り方（デモの仮想基板もこれで動く）
+    sync: false,        // デモの仮想基板: 同時トリガーが入っているか
     // デモ用
     nextMs: 0, emitted: 0, enterMs: 0, demoThr: 120, demoRst: 100,
   };
@@ -3823,7 +3829,59 @@ let linkDemoTimer = null;
 // 基板ごとの「トリガーする / 連続」。画面を開いている間だけの設定（保存しない）。
 // 「トリガー」を選んだ撮り方のとき、ここが true の基板は自分のしきい値でトリガー、false の基板は連続で撮る。
 const v1Trig = { on: [true, true, true, true] };
-function v1BoardTrig(ch, global) { return (global === 'FREE' || !v1Trig.on[ch]) ? 'FREE' : 'NORMAL'; }
+// 同時トリガー（コインシデンス線でつないだ基板どうし）。on のときは、トリガーしない基板は「連続」ではなく
+// 「従う」（相手の合図で、同じ瞬間の窓を撮る）になる。ack = 基板がこの機能に答えたか（古いファームは答えない）。
+const v1Sync = { on: false, ack: [false, false, false, false], timer: null };
+// 光らせた検出器が「トリガーする」側。同時トリガーのとき:
+//   1 台だけ光らせる → その検出器がしきい値を超えたら、全部の検出器が同じ瞬間の窓を出す（ほかは「従う」）
+//   2 台光らせる   → 2 台とも同じ瞬間にしきい値を超えたとき（コインシデンス）だけ窓を出す（AND）。
+//                    ほかの検出器は連続で撮る（コインシデンス線は 2 台のあいだだけなので）
+function v1LitCount() { return scopeChList().filter(c => v1Trig.on[c]).length; }
+function v1BoardTrig(ch, global) {
+  if (global === 'FREE') return 'FREE';
+  if (v1Sync.on) {
+    const lit = v1LitCount();
+    // AND の 2 台には別々の合図の枠（AND0 / AND1）を割り当てる。合図が同じ瞬間に重ならないようにするため
+    if (v1Trig.on[ch]) return lit >= 2 ? 'AND' + scopeChList().filter(c => v1Trig.on[c]).indexOf(ch) : 'NORMAL';
+    return lit >= 2 ? 'FREE' : 'FOLLOW';
+  }
+  return v1Trig.on[ch] ? 'NORMAL' : 'FREE';
+}
+// 同時トリガーの入り切り。追加した基板が無いときは入れられない（相手がいない）。
+function v1SetSync(on) {
+  v1Sync.on = !!on && anyLinkOpen();
+  if (v1Sync.on) {   // コインシデンス線は 2 台のあいだ。光らせるのは 2 台まで
+    let keep = 0;
+    const next = v1Trig.on.slice();
+    for (const c of scopeChList()) { if (next[c] && ++keep > 2) next[c] = false; }
+    v1Trig.on = next;
+  }
+  v1Sync.ack = [false, false, false, false];
+  scope.traces = [];
+  clearTimeout(v1Sync.timer); v1Sync.timer = null;
+  if (state.isConnected && scope.active) {
+    // SET_SCOPE_* は sendCommand が全部の基板へ配る。撮り方は基板ごとに書き換わって届く。
+    sendCommand('SET_SCOPE_SYNC:' + (v1Sync.on ? 'ON' : 'OFF'));
+    sendCommand('SET_SCOPE_TRIG:' + (settings.scopeTrig === 'FREE' ? 'FREE' : 'NORMAL'));
+    sendCommand('GET_SCOPE_SYNC');
+    v1ArmSyncCheck();
+  }
+  Bus.emit('link2');
+  Bus.emit('scopeDraw');
+}
+// 1.5 秒たっても答えない基板があれば、ファームがこの機能に未対応。入れたままにしない。
+function v1ArmSyncCheck() {
+  clearTimeout(v1Sync.timer);
+  if (!v1Sync.on) return;
+  v1Sync.timer = setTimeout(() => {
+    v1Sync.timer = null;
+    if (!v1Sync.on || !scope.active) return;
+    const miss = scopeChList().filter(c => !v1Sync.ack[c]);
+    if (!miss.length) return;
+    showNotice('v1.syncOld', { n: miss.map(c => LINK_LETTERS[c]).join(', ') });
+    v1SetSync(false);
+  }, 1500);
+}
 function openLinkChs() { return [1, 2, 3].filter(c => scopeLinks[c].open); }
 function anyLinkOpen() { return openLinkChs().length > 0; }
 
@@ -3897,6 +3955,7 @@ function linkAfterOpen(ch) {
       linkSend(ch, 'SET_SCOPE_RATE:' + (parseInt(settings.scopeRate) || 3));
       linkSend(ch, 'SET_SCOPE_TRIG:' + L.trig);
       linkSend(ch, 'SET_SCOPE_REARM:' + (parseInt(settings.scopeRearm) >= 0 ? parseInt(settings.scopeRearm) : 5));
+      if (v1Sync.on) { linkSend(ch, 'SET_SCOPE_SYNC:ON'); linkSend(ch, 'GET_SCOPE_SYNC'); v1ArmSyncCheck(); }
       linkSend(ch, 'SET_SCOPE:ON');
     }, 700);
   }
@@ -3916,6 +3975,7 @@ function linkLine(ch, line) {
   if (!line || !L.open) return;
   if (line.startsWith('WF,')) { L.count++; scopeOnLine(line, ch); return; }
   if (line.startsWith('SCOPE:')) { L.deviceOn = line.substring(6).trim().toUpperCase() === 'ON'; Bus.emit('link2'); return; }
+  if (line.startsWith('SCOPE_SYNC:')) { if (line.substring(11).trim().toUpperCase() === 'ON') v1Sync.ack[ch] = true; return; }
   if (line.startsWith('BOARD:')) {
     L.board = line.substring(6).trim().split(',')[0].trim().toUpperCase() === 'NANO' ? 'NANO' : 'ESP32S3';
     Bus.emit('link2'); return;
@@ -3948,6 +4008,7 @@ function closeLink(ch) {
   scope.traces = scope.traces.filter(tr => !tr.chans.some(c => c.ch === ch));
   v1Trig.on[ch] = true;
   // 追加した検出器がなくなったら、A の撮り方を画面の「トリガー / 連続」に戻す（A だけ連続にしていたことがある）
+  if (!anyLinkOpen() && v1Sync.on) { v1Sync.on = false; if (scope.active && state.isConnected) sendCommand('SET_SCOPE_SYNC:OFF'); }
   if (!anyLinkOpen() && scope.active && state.isConnected) sendCommand('SET_SCOPE_TRIG:' + (settings.scopeTrig === 'FREE' ? 'FREE' : 'NORMAL'));
   Bus.emit('link2');
   Bus.emit('scopeDraw');
@@ -3964,6 +4025,7 @@ function v1ToggleTrigBoard(ch) {
   const on = v1Trig.on.slice();
   on[ch] = !on[ch];
   if (!scopeChList().some(c => on[c])) return;
+  if (v1Sync.on && scopeChList().filter(c => on[c]).length > 2) { showNotice('v1.syncMax2'); return; }
   v1Trig.on = on;
   scope.traces = [];
   if (state.isConnected && scope.active) sendCommand('SET_SCOPE_TRIG:' + (settings.scopeTrig === 'FREE' ? 'FREE' : 'NORMAL'));
@@ -3976,7 +4038,7 @@ function openLinkDemo(ch) {
   const L = scopeLinks[ch];
   L.open = true; L.demo = true; L.board = demo.dev.board === 'NANO' ? 'NANO' : 'ESP32S3';
   L.thr = null; L.rst = null; L.deviceOn = false; L.emitted = 0; L.trig = 'NORMAL';
-  L.demoThr = 120 + 30 * ch; L.demoRst = L.demoThr - 20;
+  L.demoThr = 120 + 30 * ch; L.demoRst = L.demoThr - 20; L.sync = false;
   if (!linkDemoTimer) linkDemoTimer = setInterval(demoLinksTick, 100);
   linkAfterOpen(ch);
 }
@@ -3994,7 +4056,9 @@ function linkDemoCommand(ch, cmd) {
   } else if (cmd === 'SET_SCOPE:ON') {
     if (!L.deviceOn) { L.enterMs = performance.now(); L.nextMs = L.enterMs + 300; L.emitted = 0; say('SCOPE:ON'); }
   } else if (cmd === 'SET_SCOPE:OFF') { if (L.deviceOn) say('SCOPE:OFF'); }
-  else if (cmd.startsWith('SET_SCOPE_TRIG:')) { L.trig = cmd.slice(15) === 'FREE' ? 'FREE' : 'NORMAL'; }
+  else if (cmd.startsWith('SET_SCOPE_TRIG:')) { const a = cmd.slice(15); L.trig = (a === 'FREE' || a === 'FOLLOW') ? a : (a.startsWith('AND') ? 'AND' : 'NORMAL'); say('SCOPE_TRIG:' + L.trig); }
+  else if (cmd.startsWith('SET_SCOPE_SYNC:')) { const a = cmd.slice(15); if (a === 'ON' || a === 'OFF') L.sync = (a === 'ON'); say('SCOPE_SYNC:' + (L.sync ? 'ON' : 'OFF')); }
+  else if (cmd === 'GET_SCOPE_SYNC') say('SCOPE_SYNC:' + (L.sync ? 'ON' : 'OFF'));
   else if (cmd === 'GET_SCOPE') say(L.deviceOn ? 'SCOPE:ON' : 'SCOPE:OFF');
 }
 
@@ -4008,13 +4072,37 @@ function demoLinksTick() {
     const free = L.trig === 'FREE';
     let guard = 0;
     while (L.nextMs <= now && guard++ < 8) {
+      if (L.sync && L.trig === 'FOLLOW') { L.nextMs += 50; continue; }   // 従う側は、自分のしきい値では撮らない
       demoEmitLink(ch, L.nextMs, free);
       L.nextMs += free ? 1000 / Math.max(1, demo.scope.rate) : demoExp(1000 / Math.max(0.05, Math.min(demo.scope.rate, demoRate(now))));
     }
   }
 }
 
-function demoEmitLink(ch, tMs, free) {
+// 同時トリガー: 1 つの出来事を、撮る側（トリガー・従う）の全部の基板が同じ時刻の窓で出す。
+// src = 出来事を起こした基板（0 = A）。連続の基板は参加しない。
+function demoSyncFire(src, tMs) {
+  const A = demo.scope;
+  if (src !== 0 && A.on && A.sync && A.trig !== 'FREE') demoEmitWaveform(tMs, false, A.trig === 'AND' ? 'and' : true);
+  for (const lc of openLinkChs()) {
+    const L = scopeLinks[lc];
+    if (lc !== src && L.demo && L.deviceOn && L.sync && L.trig !== 'FREE') demoEmitLink(lc, tMs, false, L.trig === 'AND' ? 'and' : true);
+  }
+}
+// AND: 出来事を起こした基板（src）のほかに、AND の基板が全部しきい値を超えたか。超えるかどうかは確率で決める
+// （同じ粒子が両方の検出器を通ることは、空気シャワーのときのほうが多い）。
+function demoAndOk(src, tMs) {
+  const shower = (tMs < demo.burstUntilMs);
+  const partners = [];
+  if (src !== 0 && demo.scope.on && demo.scope.sync && demo.scope.trig === 'AND') partners.push(0);
+  for (const lc of openLinkChs()) {
+    const L = scopeLinks[lc];
+    if (lc !== src && L.demo && L.deviceOn && L.sync && L.trig === 'AND') partners.push(lc);
+  }
+  return partners.every(() => Math.random() < (shower ? 0.8 : 0.3));
+}
+
+function demoEmitLink(ch, tMs, free, follow) {
   const L = scopeLinks[ch];
   const G = demoWaveGeom();
   const npre = G.pre, ntot = G.pre + 1 + G.post, dtUs = G.periodNs / 1000, winSec = ntot * dtUs / 1e6;
@@ -4022,10 +4110,13 @@ function demoEmitLink(ch, tMs, free) {
   const shower = (tMs < demo.burstUntilMs) && Math.random() < 0.75;
   const pulse = !free || Math.random() < 0.5;
   const amp = pulse ? Math.max(5, demoSampleAdcTrue(shower) - base) : 0;
-  if (!free && base + amp <= L.demoThr) return;
+  if (!free && !follow && base + amp <= L.demoThr) return;
+  if (L.sync && L.trig === 'AND' && !free && !follow && !demoAndOk(ch, tMs)) return;   // AND: 相手が超えていなければ出さない
+  const ampF = (follow === 'and') ? Math.max(amp, L.demoThr - base + 30 + Math.random() * 120) : amp;   // AND の相手は必ずしきい値を超えている
   const tStart = free ? Math.random() * (ntot * dtUs - 100) - npre * dtUs : -(4 + 8 * Math.random());
-  const v = demoPulseTrace(G, npre, ntot, dtUs, base, pulse, amp, tStart, false, free, tMs, winSec, true);
+  const v = demoPulseTrace(G, npre, ntot, dtUs, base, pulse, ampF, tStart, false, free, tMs, winSec, true);
   L.emitted++;
+  if (L.sync && !follow && !free) demoSyncFire(ch, tMs);   // 自分のトリガーで撮った出来事は、ほかの基板も同じ時刻で撮る
   linkLine(ch, 'WF,' + L.emitted + ',' + Math.round(tMs - L.enterMs) + ',U,' + npre + ',' + ntot + ',' + G.periodNs + ',' + v.join(','));
 }
 
@@ -4051,6 +4142,11 @@ function scopeEnter() {
       scope.chPending = 1;
       scope.chWant = scope.chs.slice();
       scopeArmChTimer();
+    }
+    // V1: 同時トリガーは、オシロを ON にする前に入れる（コインシデンス線の使い方を先に切り替えるため）
+    if (modelProfile.fmtV1 && (v1Sync.on || anyLinkOpen())) {
+      sendCommand('SET_SCOPE_SYNC:' + (v1Sync.on ? 'ON' : 'OFF'));
+      if (v1Sync.on) { sendCommand('GET_SCOPE_SYNC'); v1ArmSyncCheck(); }
     }
     sendCommand('SET_SCOPE:ON');
   }
@@ -4540,7 +4636,7 @@ function demoPulseTrace(G, npre, ntot, dtUs, base, pulse, amp, tStart, ext, free
 // とノイズだけで、窓の中に事象が入ったときだけパルスが見える。
 // 複数の入力を同時に見ているときは、ファームと同じく 1 チャンネルあたりの間隔が 12 us × 入力の数になり、
 // どれかがトリガー水準を超えたら全部の入力を同じ時刻の窓で出す（M 行）。
-function demoEmitWaveform(tMs, free) {
+function demoEmitWaveform(tMs, free, follow) {
   const G = demoWaveGeom();
   const chs = demoScopeChs();
   const n = chs.length;
@@ -4561,9 +4657,10 @@ function demoEmitWaveform(tMs, free) {
   // 連続撮影ではトリガ点がないので、窓のどこに来てもよい。
   const trig = chs[Math.floor(Math.random() * n)];
   const pulse0 = !free || Math.random() < 1 - Math.exp(-demoRate(tMs) * winSec);
-  const amp0 = pulse0 ? demoSampleAdcTrue(shower) - baseOf(trig) : 0;
+  let amp0 = pulse0 ? demoSampleAdcTrue(shower) - baseOf(trig) : 0;
+  if (follow === 'and') amp0 = Math.max(amp0, demo.dev.threshold - baseOf(trig) + 30 + Math.random() * 120);   // AND の相手は必ずしきい値を超えている
   // トリガーモードで、波高がその入力のトリガー水準に届かなければ、実機でも波形は出ない
-  if (trig > 0 && !free && baseOf(trig) + amp0 <= demoScopeLevel(trig)) return;
+  if (trig > 0 && !free && !follow && baseOf(trig) + amp0 <= demoScopeLevel(trig)) return;
   const tStart0 = free ? Math.random() * (ntot * dtUs - 100) - npre * dtUs
                        : -(4 + 8 * Math.random());
 
@@ -4580,10 +4677,15 @@ function demoEmitWaveform(tMs, free) {
     parts.push(demoPulseTrace(G, npre, ntot, dtUs, base, pulse, amp, tStart, ch > 0, free, tMs, winSec, ch === trig));
   }
 
-  for (const lc of openLinkChs()) {
-    const L = scopeLinks[lc];
-    if (L.demo && L.deviceOn && L.trig !== 'FREE' && !free && Math.random() < (shower ? 0.85 : 0.4)) {
-      setTimeout(() => { if (L.open && L.deviceOn) demoEmitLink(lc, performance.now(), false); }, 4 + Math.random() * 10);
+  if (demo.scope.sync && demo.scope.trig === 'AND' && !free && !follow && !demoAndOk(0, tMs)) return;   // AND: 相手が超えていなければ出さない
+  if (demo.scope.sync && !free && !follow) {
+    demoSyncFire(0, tMs);   // 同時トリガー: ほかの基板も同じ時刻の窓を出す
+  } else if (!demo.scope.sync) {
+    for (const lc of openLinkChs()) {
+      const L = scopeLinks[lc];
+      if (L.demo && L.deviceOn && L.trig !== 'FREE' && !free && Math.random() < (shower ? 0.85 : 0.4)) {
+        setTimeout(() => { if (L.open && L.deviceOn) demoEmitLink(lc, performance.now(), false); }, 4 + Math.random() * 10);
+      }
     }
   }
   demo.scope.emitted++;
@@ -4642,7 +4744,7 @@ function demoTick() {
         demoEmitWaveform(demo.scope.nextMs, true);
         demo.scope.nextMs += 1000 / Math.max(1, demo.scope.rate);
       } else {
-        if (demoScopeCanArm()) demoEmitWaveform(demo.scope.nextMs, false);
+        if (!(demo.scope.sync && demo.scope.trig === 'FOLLOW') && demoScopeCanArm()) demoEmitWaveform(demo.scope.nextMs, false);
         demo.scope.nextMs += demoExp(1000 / Math.max(0.05, eff));
       }
     }
@@ -4834,10 +4936,16 @@ function demoCommand(cmd) {
     say('SCOPE_REARM:' + demo.scope.rearm);
   } else if (cmd.startsWith('SET_SCOPE_TRIG:')) {
     const a = cmd.slice(15).toUpperCase();
-    if (a === 'FREE' || a === 'NORMAL') demo.scope.trig = a;
+    if (a === 'FREE' || a === 'NORMAL' || a === 'FOLLOW' || a === 'AND' || a === 'AND0' || a === 'AND1') demo.scope.trig = a.startsWith('AND') ? 'AND' : a;
     say('SCOPE_TRIG:' + demo.scope.trig);
   } else if (cmd === 'GET_SCOPE_TRIG') {
     say('SCOPE_TRIG:' + demo.scope.trig);
+  } else if (cmd.startsWith('SET_SCOPE_SYNC:')) {
+    const a = cmd.slice(15).toUpperCase();
+    if (a === 'ON' || a === 'OFF') demo.scope.sync = (a === 'ON');
+    say('SCOPE_SYNC:' + (demo.scope.sync ? 'ON' : 'OFF'));
+  } else if (cmd === 'GET_SCOPE_SYNC') {
+    say('SCOPE_SYNC:' + (demo.scope.sync ? 'ON' : 'OFF'));
   } else if (cmd.startsWith('SET_SCOPE_CH:')) {
     // 0 = 自分の A0、1〜3 = 外部検出器。カンマで区切って複数。読めない値は全体を無視する（実機と同じ）
     const parts = cmd.slice(13).split(',').map(x => x.trim());

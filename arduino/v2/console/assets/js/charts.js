@@ -304,6 +304,15 @@ function scopeChName(ch) {
   return ch === 0 ? t('scope.chSelf') : t('scope.chExt', { n: ch });
 }
 // 線のそばに並べる短い名前（V1 は A〜D の 1 文字。4 本が同じ高さに並んでも重ならないように）
+// V1 の複数台のオシロで、波形が 1 本もないときの案内。トリガーの条件（OR ではなく、光らせた検出器の規則）を正しく言う。
+function v1WaitingText(chs) {
+  const lit = chs.filter(c => v1Trig.on[c]);
+  const names = lit.map(c => scopeChName(c)).join(' / ');
+  if (v1Sync.on) {
+    return lit.length >= 2 ? t('scope.waitingAnd', { n: names }) : t('scope.waitingOne', { n: names });
+  }
+  return t('scope.waitingEach');   // 同時トリガーなし: 各検出器が自分のしきい値で撮る
+}
 function scopeChShort(ch) { return modelProfile.fmtV1 ? LINK_LETTERS[ch] : scopeChName(ch); }
 function scopeHexA(hex, a) {
   const n = parseInt(hex.slice(1), 16);
@@ -496,11 +505,18 @@ function drawScope(canvas) {
     ctx.setLineDash([]);
   }
 
+  // 「いちばん新しい波形を濃く、古いものを薄く」は入力（検出器）ごとに数える。
+  // V1 の複数台は基板ごとに別の行で届くので、まとめて数えると、同じ出来事の相手の窓が
+  // 「1 つ前の残光」として薄く描かれ、片方しか見えなくなる（同時トリガーで実際に起きた）。
+  const chTotal = {}, chSeen = {};
+  for (const tr of traces) for (const c of tr.chans) chTotal[c.ch] = (chTotal[c.ch] || 0) + 1;
   for (let k = 0; k < traces.length; k++) {
     const tr = traces[k];
-    const newest = (k === traces.length - 1);
-    const age = traces.length > 1 ? k / (traces.length - 1) : 1;
     for (const c of tr.chans) {
+      const idx = chSeen[c.ch] = (chSeen[c.ch] ?? -1) + 1;
+      const n = chTotal[c.ch];
+      const newest = (idx === n - 1);
+      const age = n > 1 ? idx / (n - 1) : 1;
       const hex = scopeChColor(c.ch);
       ctx.strokeStyle = newest ? hex : scopeHexA(hex, (0.07 + 0.30 * age).toFixed(3));
       ctx.lineWidth = newest ? 2 : 1;
@@ -557,6 +573,7 @@ function drawScope(canvas) {
     const mid = padT + ph / 2, ty = thrs.length ? thrs[0].y : mid;
     drawEmpty(ctx, state.isConnected
                 ? (free ? t('scope.waitingFree')
+                        : (multi && modelProfile.fmtV1) ? v1WaitingText(chs)
                         : multi ? t('scope.waitingMulti')
                         : extOnly ? t('scope.waitingExt', { n: chs[0] }) : t('scope.waiting'))
                 : t('scope.notConnected'),
