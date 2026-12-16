@@ -3,10 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <title>CosmicRay Recorder v1</title>
-  <!-- v1 のページは v2/console/v1.html に統合した。古いリンクのためにここから転送する。 -->
-  <meta http-equiv="refresh" content="0; url=../v2/console/v1.html">
+  <!-- v1 のページは v2/console/index.html に統合した（2026-12-16）。古いリンクのためにここから転送する。
+       機種を v1 に覚えさせておくと、index.html は機種を選ぶ画面を飛ばして v1 で開く。 -->
+  <script>
+    try { localStorage.setItem('detectorModel', 'v1'); localStorage.removeItem('v1new'); } catch (_) {}
+    location.replace('../v2/console/index.html');
+  </script>
+  <noscript><meta http-equiv="refresh" content="0; url=../v2/console/index.html"></noscript>
 </head>
 <body>
-  <p><a href="../v2/console/v1.html">v2/console/v1.html</a> に移動しました。</p>
+  <p><a href="../v2/console/index.html">v2/console/index.html</a> に移動しました。</p>
 </body>
 </html>

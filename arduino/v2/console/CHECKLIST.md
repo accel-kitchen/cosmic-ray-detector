@@ -15,10 +15,10 @@
 | ID | 機能 | 場所 | 確認 |
 |---|---|---|---|
 | K1 | v1 / v2 / v2.1 をケースの見た目で選ぶ | 最初の画面。画像は `assets/img/model-*.webp`（v1・v2 はケースの STL、v2.1 は LP の 3D データから描画） | デモ |
-| K2 | 選んだ機種を記憶（`localStorage.detectorModel`）。v2 は次回から接続画面、v1 は `v1.html` へ転送 | `index.html` の head と `ui.js` | デモ |
+| K2 | 選んだ機種を記憶（`localStorage.detectorModel`）。次回から接続画面（v1 も同じページ。2026-12-16 に統合） | `index.html` の head と `ui.js` | デモ |
 | K3 | 機種を選び直す | 接続画面の見出しの横、v1 ページのロゴの下。`index.html?choose` でも開く | デモ |
 | K4 | ~~v2.1 は「準備中」で選べない~~ → 2026-11-15 から選べる（K10〜K16） | 選ぶ画面 | デモ |
-| K5 | v1 のページ（旧 `v1/index.html`） | `v1.html`。旧パスは転送のみ | デモ（中身は旧ページのまま） |
+| K5 | v1 のページ（旧 `v1/index.html`、旧 `v1.html`） | `index.html`（機種プロファイル v1）。旧パスは v1 を覚えさせて転送するだけ | 実機（ESP32-S3 版 2 台、同時トリガーまで） |
 | K6 | OKOME（お米、MUON FOB）を選ぶカード。OHASHI と同じページ・同じ `core.js` を、機種プロファイル（`core.js` の `MODEL_PROFILES`）で切り替えて使う。`localStorage.detectorModel` = `okome`。カードの絵は `assets/img/okome-unit.svg`（ケース v4 の蓋の設計図をもとにした図。写真ではない）、紋章・ステッカーは `crest-okome.svg` / `sticker-okome.svg`（OWAN・OHASHI と同じ作り方: Lovart の生成画像をトレース。元データと手順は `cad/omochi/sticker/moon-logo/okome/`。地は臙脂 #6E1F35）。2026-11-14 に旧名 OMAME（お豆）から改名。旧名で保存された `detectorModel` = `omame` と `bleName_omame` は、開いたときに `okome` / `bleName_okome` へ引き継ぐ（`ui.js` の `migrateOldModelName`） | `index.html` の選ぶ画面、`ui.js` の `chooseModel` / `applyModel` / `migrateOldModelName` | デモ（日英）。選ぶ画面は 1366 / 700 / 375 px 幅で確認（700 px 前後では 2 列になり OKOME のカードが 1 枚だけ下の段に残る）。計測画面と詳細設定は約 1024 px のブラウザ枠 |
 | K7 | OKOME で隠すもの（基板に無い）: トリガーモード、コンパレータ PWM、SD・外部検出器・GPS のスイッチ、湿度・気圧・外部検出器・トリガーの表示、ファーム書き込みのリンク（nRF52840 用の書き込みはこのアプリに無い）。`body[data-model="okome"]` と `data-v2-only` / `data-okome-only` で出し分け | `console.css` の末尾近く、`index.html` | デモ |
 | K8 | OKOME の言い換え: 「OLED 画面」→「LED」、温度→「チップ温度」（nRF52840 のダイ温度。外気温ではない）、オシロの注記（ピークホールドではなく生のアンプ出力、6 µs・81 点）。`i18n.js` の「キー@okome」で、無いキーは OHASHI と同じ文言に戻る | `i18n.js` の `t()` / `glossary()` | デモ・比較（OHASHI の全 856 文言が旧版と一致） |

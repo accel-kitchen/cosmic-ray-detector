@@ -117,7 +117,6 @@
         <tr><td><a href="index.html"><span class="ui">記録</span></a>（<code>index.html</code>）</td><td>検出器とつなぐ、計数を見る、保存する、オシロスコープ、検出器の設定、サーバーへの送信</td></tr>
         <tr><td><a href="plotter.html"><span class="ui">解析</span></a>（<code>plotter.html</code>）</td><td>保存した <code>.dat</code> / <code>.csv</code> を読み込んで、ヒストグラム・天頂角分布・エネルギー校正を行う。検出器は要りません</td></tr>
         <tr><td><span class="ui">マニュアル</span>（このページ）</td><td>使い方と資料</td></tr>
-        <tr><td><a href="v1.html">v1 のページ</a>（<code>v1.html</code>）</td><td>v1 の検出器の記録用。v1 の使い方は画面左の「注意事項・ヒント」を見てください</td></tr>
       </tbody>
     </table></div>
     <div class="note"><svg class="i"><use href="#i-info"/></svg><div>
@@ -150,7 +149,7 @@ python -m http.server 8000</code></pre>
       <figcaption>機種を選ぶ画面。v2.1 は「準備中」で、まだ選べません。</figcaption>
     </figure>
     <div class="models-fig">
-      <figure><img src="assets/img/model-v1.webp" width="640" height="480" alt="v1 のケース" loading="lazy"><figcaption><b>v1</b>縦長の箱。上の面に画面の小窓と小さな丸い穴。<code>v1.html</code> が開きます。</figcaption></figure>
+      <figure><img src="assets/img/model-v1.webp" width="640" height="480" alt="v1 のケース" loading="lazy"><figcaption><b>v1</b>縦長の箱。上の面に画面の小窓と小さな丸い穴。このページで記録します（前の <code>v1.html</code> は統合しました）。</figcaption></figure>
       <figure><img src="assets/img/model-v2.webp" width="640" height="480" alt="v2 のケース" loading="lazy"><figcaption><b>v2</b>ほぼ立方体の箱。横の面に画面の窓と丸い穴 2 つ。このアプリの本体です。</figcaption></figure>
       <figure><img src="assets/img/model-v2-1.webp" width="640" height="480" alt="v2.1 のケース" loading="lazy"><figcaption><b>v2.1</b>四隅に柱がある平たい箱。横に丸い穴が 4 つ。画面は準備中です。</figcaption></figure>
     </div>
@@ -396,7 +395,7 @@ python -m http.server 8000</code></pre>
       <b>開いても波形が 1 本も出ないとき</b>
       <p>トリガーのままで、A0 のベースラインが<b>再アームの水準（しきい値 − 入力欄の値）より下まで下がらない</b>と、波形は出ません（ベースラインは、基板によりますが 86 前後の例があります）。しきい値をベースラインより十分上に、入力欄の値をベースラインのゆらぎより小さくしてください。しきい値の線をドラッグして動かせます。受信ログに、取り方を示す行（<code>### trigger above … , re-arm at or below …</code>）が出ます。確かめるだけなら <span class="ui">連続</span> にすると、ベースラインが見えます。</p>
     </div></div>
-    <p><a href="v1.html">v1 のページ</a>のオシロにも、同じ <span class="ui">トリガー / 連続</span> と <span class="ui">再アーム（しきい値 −）</span> があります（v1 の 2 つのファーム、ESP32-S3 版と Arduino Nano 版を、更新したスケッチに書き込み直したとき）。再アームの水準は、v1 でも「しきい値 − 入力欄の値」（初期値 5）で、<strong>オシロだけが使います</strong>。計数のリセットしきい値（<code>THRESH:信号,リセット</code>）とは別です。v1 のページでも、<strong>しきい値の線（右端のつまみ）をつかんで上下にドラッグ</strong>でき（↑↓ キーでも。Shift で 10、PageUp / PageDown で 100）、再アームの線が一緒に動きます。離したところで <code>SET_THRESH:信号,リセット</code> を 1 回送ります。Arduino Nano 版はこの 2 つの値の形しか受けないので、リセットのしきい値は「信号 − 今の差」で一緒に決めて送ります（差は引く前のまま。信号を下げすぎてリセットが 0 になっても、差は覚えています）。ESP32-S3 版にも同じ形で送ります。</p>
+    <p>v1 のオシロにも、同じ <span class="ui">トリガー / 連続</span> と <span class="ui">再アーム（しきい値 −）</span> があります（v1 の 2 つのファーム、ESP32-S3 版と Arduino Nano 版を、更新したスケッチに書き込み直したとき）。再アームの水準は、v1 でも「しきい値 − 入力欄の値」（初期値 5）で、<strong>オシロだけが使います</strong>。計数のリセットしきい値（<code>THRESH:信号,リセット</code>）とは別です。v1 でも、<strong>しきい値の線（右端のつまみ）をつかんで上下にドラッグ</strong>でき（↑↓ キーでも。Shift で 10、PageUp / PageDown で 100）、再アームの線が一緒に動きます。離したところで <code>SET_THRESH:信号,リセット</code> を 1 回送ります。Arduino Nano 版はこの 2 つの値の形しか受けないので、リセットのしきい値は「信号 − 今の差」で一緒に決めて送ります（差は引く前のまま。信号を下げすぎてリセットが 0 になっても、差は覚えています）。ESP32-S3 版にも同じ形で送ります。</p>
 
     <!-- ============================================================ -->
     <h2 id="settings"><span class="no">08</span>詳細設定</h2>

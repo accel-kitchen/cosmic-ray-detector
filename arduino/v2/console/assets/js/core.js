@@ -793,7 +793,7 @@ async function usbLinesSafe() {
 }
 
 async function disconnect() {
-  closeLink2();
+  for (const c of openLinkChs()) closeLink(c);   // 追加した検出器（オシロ専用）も閉じる
   // Stop a pending BLE reconnect first.
   if (state.reconnecting) {
     state.reconnecting = false;

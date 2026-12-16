@@ -221,6 +221,7 @@ const I18N = {
 
     // --- 最初の画面 ---
     'connect.eyebrow': '宇宙線検出器 v2 のデータ記録アプリ',
+    'connect.eyebrow@v1': '宇宙線検出器 v1（OWAN）のデータ記録アプリ',
     'connect.eyebrow@okome': '宇宙線検出器 OKOME（MUON FOB）のデータ記録アプリ',
     'notes.v2only@okome': 'OKOME 専用です。ほかの機種は「機種を選び直す」から選んでください。',
     'connect.title': '宇宙線を数えよう',
@@ -633,6 +634,7 @@ const I18N = {
     'notes.https': 'Bluetooth は https:// か localhost で開いたページでだけ使えます。',
     'notes.adc': 'ADC の範囲は 0〜4095（12 ビット）です。',
     'notes.v2only': 'v2 基板専用です。v1 基板は「機種を選び直す」から v1 を選んでください（列の並びが違います）。',
+    'notes.v2only@v1': 'v1 基板（OWAN。ESP32-S3 版と Arduino Nano 版）専用です。ほかの機種は「機種を選び直す」から選んでください（列の並びとコマンドが違います）。',
     'notes.csv': "保存した .csv の先頭には # で始まるメモの行があります（pandas では read_csv(..., comment='#')）。",
     'footer.company': '加速キッチン合同会社',
 
@@ -653,6 +655,7 @@ const I18N = {
     'scope.desc': 'オシロスコープを開いている間、検出器は宇宙線を数えるのを止めて、A0 の波形を送ってきます（12 µs ごとに 1 点）。止まっていた時間はファームがデッドタイムに足し、この画面はライブタイムで割るので、カウントレートは正しいままです。10 分間操作がなければ、自動で閉じて計数に戻ります。',
     'scope.holdNote': '見えているのはアンプの生の信号ではなく、ピークホールド回路の出力です。立ち上がって頂点で止まり、ゆっくり下がってからリセットされる形になります。',
     'scope.fwNote': 'v2 の本番ファーム専用です。波形ファーム（COSMICRAY_WAVEFORM_*）では使えないので、wave_plotter.html を使ってください。',
+    'scope.fwNote@v1': 'v1 の計数ファーム（オシロに対応した版）専用です。古いファームでは波形が出ません。そのときは、オシロに対応したスケッチ（arduino/v1 の ESP32-S3 版か Arduino Nano 版）を書き込み直してください。',
     'scope.bleWarn': 'Bluetooth では 1 本の波形がいくつもの通知に分かれて届きます。レート上限は低めにしてください。',
     'scope.rate': 'レート上限 [/s]',
     'scope.trigNormal': 'トリガー',
@@ -911,6 +914,7 @@ const I18N = {
     'nav.desktopTitle': 'Download the desktop app (Windows, Mac) for long recordings (opens in a new tab)',
 
     'connect.eyebrow': 'Data recorder for the v2 cosmic-ray detector',
+    'connect.eyebrow@v1': 'Data recorder for the v1 (OWAN) cosmic-ray detector',
     'connect.eyebrow@okome': 'Data recorder for the OKOME (MUON FOB) cosmic-ray detector',
     'notes.v2only@okome': 'For OKOME only. For another model, use "Choose another model".',
     'connect.title': 'Count cosmic rays',
@@ -1316,6 +1320,7 @@ const I18N = {
     'notes.https': 'Bluetooth needs a page opened over https:// or localhost.',
     'notes.adc': 'The ADC range is 0–4095 (12-bit).',
     'notes.v2only': 'For the v2 board only. For a v1 board, use "Choose another model" and pick v1 (the columns differ).',
+    'notes.v2only@v1': 'For the v1 board (OWAN, ESP32-S3 or Arduino Nano version) only. For another model, use "Choose another model" (the columns and commands differ).',
     'notes.csv': "Saved .csv files start with # note lines (pandas: read_csv(..., comment='#')).",
     'footer.company': 'Accel Kitchen LLC',
 
@@ -1335,6 +1340,7 @@ const I18N = {
     'scope.desc': 'While the oscilloscope is open the detector stops counting and streams the waveform on A0 (one point every 12 µs). The firmware adds the paused time to deadtime and this page divides by live time, so the count rate stays correct. Left alone for 10 minutes, it closes by itself and counting resumes.',
     'scope.holdNote': 'What you see is the peak-hold output, not the raw amplifier pulse: it rises, holds at the top, droops slowly and is then reset.',
     'scope.fwNote': 'For the v2 detector firmware only. The waveform firmware (COSMICRAY_WAVEFORM_*) does not support it; use wave_plotter.html with that firmware.',
+    'scope.fwNote@v1': 'For the v1 counting firmware with scope support only. Older firmware shows no waveforms; flash the updated sketch (arduino/v1, ESP32-S3 or Arduino Nano version) again.',
     'scope.bleWarn': 'Over Bluetooth each waveform arrives in many notifications. Keep the rate limit low.',
     'scope.rate': 'Rate limit [/s]',
     'scope.trigNormal': 'Triggered',

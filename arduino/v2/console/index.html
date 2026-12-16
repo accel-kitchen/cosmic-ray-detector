@@ -4,16 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CosmicRay Recorder v2</title>
-  <script>
-    // 前回 v1 を選んだ人は、描画の前に v1 のページへ送る（?choose なら機種を選ぶ画面を出す）。
-    try {
-      if (!/[?&]choose(=|&|$)/.test(location.search) && localStorage.getItem('detectorModel') === 'v1' && localStorage.getItem('v1new') !== '1' && !/[?&]v1new=1/.test(location.search)) location.replace('v1.html');
-    } catch (_) {}
-  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@600;700&display=swap">
-  <link rel="stylesheet" href="assets/css/console.css?v=20261220">
+  <link rel="stylesheet" href="assets/css/console.css?v=20261223">
 </head>
 <body data-view="model">
 
@@ -1088,11 +1082,11 @@
   <p class="pop-body" id="popBody"></p>
 </div>
 
-<script src="assets/js/i18n.js?v=20261220"></script>
-<script src="assets/js/core.js?v=20261220"></script>
-<script src="assets/js/charts.js?v=20261220"></script>
-<script src="assets/js/ui.js?v=20261220"></script>
-<script src="assets/js/meter.js?v=20261220"></script>
-<script src="assets/js/desktop.js?v=20261220"></script>
+<script src="assets/js/i18n.js?v=20261223"></script>
+<script src="assets/js/core.js?v=20261223"></script>
+<script src="assets/js/charts.js?v=20261223"></script>
+<script src="assets/js/ui.js?v=20261223"></script>
+<script src="assets/js/meter.js?v=20261223"></script>
+<script src="assets/js/desktop.js?v=20261223"></script>
 </body>
 </html>

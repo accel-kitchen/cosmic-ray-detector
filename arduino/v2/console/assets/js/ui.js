@@ -23,8 +23,8 @@ const busy = { autoThresh: false, autoThreshM: 0, testVib: false, modeSwitch: nu
 let uiAlert = null;   // { key, params } raised by core (folder API missing, demo upload)
 
 // ========== Detector model ==========
-// v1 / v2 / v2.1 は見た目（ケース）で選んでもらう。v2 はこのページ、v1 は v1.html。
-// 選んだ機種は覚えておき、次回からは選ぶ画面を飛ばす（v1 は index.html の head で v1.html へ送る）。
+// 機種は見た目（ケース）で選んでもらう。全機種（V1 の OWAN も）このページで扱う（v1.html は 2026-12-16 に廃止、転送だけ残す）。
+// 選んだ機種は覚えておき、次回からは選ぶ画面を飛ばす。
 // ?choose を付けて開くと、覚えた機種に関係なく選ぶ画面を出す。
 const MODEL_KEY = 'detectorModel';
 let modelChosen = false;
@@ -41,17 +41,9 @@ function migrateOldModelName() {
   } catch (_) {}
 }
 
-// V1 は、まだ実機で確かめていないので、?v1new を付けて開いたときだけこのページで扱う（付けなければ従来どおり v1.html）。
-const V1_ON_THIS_PAGE = (() => {
-  const q = new URLSearchParams(location.search);
-  if (q.has('v1new')) lsSet('v1new', q.get('v1new') === '0' ? '' : '1');   // ?v1new=0 で元（v1.html）に戻す
-  return lsGet('v1new') === '1';
-})();
-
 function chooseModel(model) {
   lsSet(MODEL_KEY, model);
-  if (model === 'v1' && !V1_ON_THIS_PAGE) { location.href = 'v1.html'; return; }
-  // v2 (OHASHI)・otama (OTAMA)・okome (OKOME)・v21 (v2.1) はこのページ。違いは機種プロファイル（core.js の MODEL_PROFILES）。
+  // v1 (OWAN)・v2 (OHASHI)・otama (OTAMA)・okome (OKOME)・v21 (v2.1) はすべてこのページ。違いは機種プロファイル（core.js の MODEL_PROFILES）。
   setModelProfile(model);
   applyModel();
   modelChosen = true;
@@ -2277,7 +2269,7 @@ document.addEventListener('DOMContentLoaded', () => {
   currentLang = detectLanguage();
   migrateOldModelName();
   const savedModel = lsGet(MODEL_KEY);
-  const pageModels = V1_ON_THIS_PAGE ? ['v2', 'otama', 'okome', 'v21', 'v1'] : ['v2', 'otama', 'okome', 'v21'];   // このページで扱う機種（v1 は v1.html）
+  const pageModels = ['v2', 'otama', 'okome', 'v21', 'v1'];   // このページで扱う機種
   modelChosen = pageModels.includes(savedModel) && !new URLSearchParams(location.search).has('choose');
   setModelProfile(pageModels.includes(savedModel) ? savedModel : 'v2');
   renderModelChooser();
