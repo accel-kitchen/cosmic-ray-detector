@@ -1,0 +1,104 @@
+/* 4ch console (fourch.html). Uses the colours, fonts and buttons of console.css. */
+
+body.fourch { background: var(--paper); }
+.f4-top {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding: 10px 20px; background: var(--paper); border-bottom: 1px solid var(--rule-strong);
+}
+.f4-brand { display: flex; align-items: baseline; gap: 10px; }
+.f4-brand b { font-family: var(--f-disp); font-size: 19px; letter-spacing: .02em; }
+.f4-brand span { font-family: var(--f-num); font-size: 12px; color: var(--ink-3); }
+.f4-tag { font-size: 11px; padding: 2px 7px; border-radius: 10px; background: var(--coral-pale); color: var(--coral-2); }
+.f4-status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
+.f4-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ink-4); }
+.f4-dot.on { background: var(--signal); box-shadow: 0 0 0 3px var(--signal-pale); }
+.f4-dot.demo { background: #E0B04B; }
+.f4-meta { display: flex; gap: 14px; font-size: 12.5px; color: var(--ink-3); }
+.f4-meta .num { color: var(--ink); }
+.f4-spacer { flex: 1; }
+.f4-top .btn { height: 32px; }
+.btn-line { border-color: var(--rule-strong); }
+.btn-line:hover { background: var(--paper-2); }
+.btn-primary:hover { background: var(--ink-2); }
+.btn[disabled] { opacity: .45; cursor: default; }
+
+.f4-main { max-width: 1500px; margin: 0 auto; padding: 16px 20px 60px; }
+.f4-msgs:empty { display: none; }
+.f4-msgs { margin-bottom: 12px; display: grid; gap: 6px; }
+.f4-msg { display: flex; gap: 10px; align-items: flex-start; padding: 8px 12px; border-radius: var(--r); font-size: 13px; background: var(--paper-2); }
+.f4-msg.warn { background: var(--coral-pale); color: var(--coral-2); }
+.f4-msg button { margin-left: auto; border: 0; background: none; cursor: pointer; color: inherit; }
+
+.f4-intro { font-size: 13px; color: var(--ink-3); margin-bottom: 12px; }
+.f4-intro b { color: var(--ink-2); font-weight: 500; }
+
+/* ---- scope ---- */
+.f4-scope { border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--field); }
+.f4-scope-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 14px; border-bottom: 1px solid var(--rule); font-size: 13px; }
+.f4-scope-bar label { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
+.f4-scope-bar input[type=number], .f4-scope-bar select { height: 28px; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--field); padding: 0 6px; }
+.f4-scope-bar input[type=number] { width: 64px; font-family: var(--f-num); }
+.f4-chips { display: inline-flex; gap: 4px; }
+.f4-chip { height: 28px; padding: 0 10px; border-radius: 14px; border: 1.5px solid var(--c); background: transparent; color: var(--c); font-weight: 700; font-size: 12.5px; cursor: pointer; }
+.f4-chip[aria-pressed=true] { background: var(--c); color: #fff; }
+.f4-seg { display: inline-flex; border: 1px solid var(--rule-strong); border-radius: var(--r); overflow: hidden; }
+.f4-seg button { height: 28px; padding: 0 10px; border: 0; background: transparent; cursor: pointer; font-size: 12.5px; }
+.f4-seg button + button { border-left: 1px solid var(--rule); }
+.f4-seg button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+.f4-canvas-wrap { position: relative; height: 420px; }
+.f4-canvas-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.f4-scope-foot { display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 8px 14px; border-top: 1px solid var(--rule); font-size: 12.5px; color: var(--ink-3); }
+.f4-scope-foot .num { color: var(--ink); }
+.f4-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.f4-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.f4-legend i { width: 14px; height: 3px; background: var(--c); display: inline-block; }
+.f4-fire { font-size: 11px; padding: 0 6px; border-radius: 8px; background: var(--c); color: #fff; }
+.f4-note { font-size: 12px; color: var(--ink-3); padding: 0 14px 10px; }
+
+/* ---- channel cards ---- */
+.f4-chs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+@media (max-width: 1250px) { .f4-chs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px)  { .f4-chs { grid-template-columns: 1fr; } .f4-canvas-wrap { height: 300px; } }
+.f4-ch { border: 1px solid var(--rule-strong); border-top: 5px solid var(--c); border-radius: var(--r); background: var(--field); padding: 12px 14px 14px; display: grid; gap: 10px; align-content: start; }
+.f4-ch-head { display: flex; align-items: center; gap: 10px; }
+.f4-ch-head h3 { font-size: 18px; color: var(--c); letter-spacing: .03em; }
+.f4-led { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--ink-3); font-family: var(--f-num); }
+.f4-led i { width: 10px; height: 10px; border-radius: 50%; background: var(--paper-3); border: 1px solid var(--rule-strong); }
+.f4-led.hi i { background: var(--coral); border-color: var(--coral-2); }
+.f4-led.flash i { background: var(--signal); border-color: var(--signal-2); }
+.f4-ch-head .f4-show { margin-left: auto; font-size: 12px; display: inline-flex; gap: 5px; align-items: center; color: var(--ink-3); }
+.f4-kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 12.5px; }
+.f4-kv dt { color: var(--ink-3); }
+.f4-kv dd { font-family: var(--f-num); text-align: right; }
+.f4-kv dd small { color: var(--ink-3); }
+.f4-ctl { display: grid; gap: 4px; }
+.f4-ctl-row { display: flex; align-items: center; gap: 6px; }
+.f4-ctl-row b { font-size: 12.5px; width: 34px; }
+.f4-ctl-row input[type=range] { flex: 1; min-width: 60px; accent-color: var(--c); }
+.f4-ctl-row input[type=number] { width: 76px; height: 28px; border: 1px solid var(--rule-strong); border-radius: var(--r); padding: 0 6px; font-family: var(--f-num); background: var(--paper); }
+.f4-ctl-row .unit { font-size: 11.5px; color: var(--ink-3); width: 38px; }
+.f4-ctl-row .btn-sm { height: 26px; padding: 0 8px; font-size: 12px; }
+.f4-hint { font-size: 11.5px; color: var(--ink-3); }
+.f4-hint.warn { color: var(--coral-2); }
+.f4-ch .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.f4-vscan { display: grid; gap: 6px; border-top: 1px dashed var(--rule-strong); padding-top: 8px; }
+.f4-vscan .f4-ctl-row input[type=number] { width: 62px; }
+.f4-vscan canvas { width: 100%; height: 110px; background: var(--paper); border-radius: var(--r); }
+
+/* ---- tools ---- */
+.f4-tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 14px; margin-top: 16px; }
+@media (max-width: 1000px) { .f4-tools { grid-template-columns: 1fr; } }
+.f4-box { border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--field); padding: 12px 14px; display: grid; gap: 10px; align-content: start; }
+.f4-box h2 { font-size: 15px; }
+.f4-box p { font-size: 12.5px; color: var(--ink-3); }
+.f4-box .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.f4-dac { font-family: var(--f-num); font-size: 12px; border-collapse: collapse; width: 100%; }
+.f4-dac th, .f4-dac td { padding: 3px 6px; border-bottom: 1px solid var(--rule); text-align: right; }
+.f4-dac th:first-child, .f4-dac td:first-child { text-align: left; }
+.f4-dac td.bad { color: var(--coral-2); font-weight: 700; }
+.f4-log { height: 260px; overflow: auto; font-family: var(--f-num); font-size: 11.5px; line-height: 1.45; background: var(--paper); border-radius: var(--r); padding: 6px 8px; white-space: pre-wrap; word-break: break-all; }
+.f4-log .tx { color: var(--signal-ink); }
+.f4-log .wn { color: var(--coral-2); }
+.f4-cmd { display: flex; gap: 6px; }
+.f4-cmd input { flex: 1; height: 30px; border: 1px solid var(--rule-strong); border-radius: var(--r); padding: 0 8px; font-family: var(--f-num); background: var(--paper); }

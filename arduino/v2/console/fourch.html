@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CosmicRay Recorder 4ch</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@600;700&display=swap">
+  <link rel="stylesheet" href="assets/css/console.css?v=20261223">
+  <link rel="stylesheet" href="assets/css/fourch.css?v=20261218">
+</head>
+<!-- 4ch 基板（cosmic-ray-detector-4ch）の試験用コンソール。相手のファームは 4ch リポジトリの
+     firmware/fourch_console（プロトコルはそのスケッチの先頭のコメントが正）。v2 / v2.1 のファームとは話さない。 -->
+<body class="fourch">
+
+<header class="f4-top">
+  <div class="f4-brand"><b>CosmicRay Recorder</b><span>4ch</span><span class="f4-tag" data-t="tagTest">試験用</span></div>
+  <div class="f4-status"><span class="f4-dot" id="dot"></span><span id="statusText"></span></div>
+  <div class="f4-meta">
+    <span>HV <b class="num" id="hv">--</b> V</span>
+    <span>DAC <b class="num" id="dacSt">--</b></span>
+    <span>FW <b class="num" id="fw">--</b></span>
+  </div>
+  <div class="f4-spacer"></div>
+  <button type="button" class="btn btn-primary btn-sm" id="btnUsb" data-t="connectUsb">USB でつなぐ</button>
+  <button type="button" class="btn btn-line btn-sm" id="btnDemo" data-t="demo">デモ</button>
+  <button type="button" class="btn btn-line btn-sm" id="btnDisc" data-t="disconnect" hidden>切断</button>
+  <button type="button" class="btn btn-line btn-sm" id="btnLang">EN</button>
+  <a class="btn btn-line btn-sm" href="index.html?choose" data-t="backMain">ほかの機種</a>
+</header>
+
+<main class="f4-main">
+  <div class="f4-msgs" id="msgs" aria-live="polite"></div>
+  <p class="f4-intro" data-t="intro" data-html></p>
+
+  <!-- ===== scope ===== -->
+  <section class="f4-scope">
+    <div class="f4-scope-bar">
+      <label><input type="checkbox" id="scopeOn" checked><span data-t="scopeRun">オシロを動かす</span></label>
+      <span class="f4-chips" id="chips"></span>
+      <span data-t="trigMode">撮り方</span>
+      <span class="f4-seg" id="trigMode"><button type="button" data-v="NORMAL" data-t="normal">トリガー</button><button type="button" data-v="FREE" data-t="free">連続</button></span>
+      <label><span data-t="src">トリガー元</span><select id="src"></select></label>
+      <label><span data-t="rate">最大</span><input type="number" id="rate" min="1" max="20" value="10"><span data-t="perSec">本/秒</span></label>
+      <label><span data-t="persist">残像</span><input type="number" id="persist" min="0" max="200" value="15"></label>
+      <label><span data-t="yAxis">縦軸</span><select id="yMode"><option value="auto" data-t="yAuto">自動</option><option value="full" data-t="yFull">0〜4095</option></select></label>
+      <label><input type="checkbox" id="showVth" checked><span data-t="showVth">VTH の線</span></label>
+      <button type="button" class="btn btn-line btn-sm" id="btnFreeze" data-t="freeze">止める</button>
+      <button type="button" class="btn btn-line btn-sm" id="btnClear" data-t="clear">クリア</button>
+      <button type="button" class="btn btn-line btn-sm" id="btnSave" data-t="save">波形を保存</button>
+    </div>
+    <div class="f4-canvas-wrap"><canvas id="scope"></canvas></div>
+    <div class="f4-scope-foot">
+      <span class="f4-legend" id="legend"></span>
+      <span><span data-t="frames">波形</span> <b class="num" id="nWf">0</b></span>
+      <span><b class="num" id="fps">0.0</b> <span data-t="perSec">本/秒</span></span>
+      <span><span data-t="period">1 点</span> <b class="num" id="period">--</b> µs</span>
+      <span><span data-t="bad">壊れた行</span> <b class="num" id="nBad">0</b></span>
+    </div>
+    <p class="f4-note" data-t="scopeNote"></p>
+  </section>
+
+  <!-- ===== channels ===== -->
+  <section class="f4-chs" id="chs"></section>
+
+  <!-- ===== tools ===== -->
+  <section class="f4-tools">
+    <div class="f4-box">
+      <h2 data-t="toolsTitle">基板の設定</h2>
+      <p data-t="toolsLead"></p>
+      <div class="actions">
+        <button type="button" class="btn btn-line btn-sm" id="btnDacRead" data-t="dacRead">DAC を読み返す</button>
+        <button type="button" class="btn btn-line btn-sm" id="btnSaveCfg" data-t="saveCfg">設定を基板に保存</button>
+        <button type="button" class="btn btn-line btn-sm" id="btnResetCfg" data-t="resetCfg">初期値に戻す</button>
+        <button type="button" class="btn btn-line btn-sm" id="btnSafe" data-t="safeVth">VTH を全部 2000 mV に</button>
+        <button type="button" class="btn btn-line btn-sm" id="btnProbe" data-t="dacProbe">DAC の向きを調べ直す</button>
+      </div>
+      <table class="f4-dac" id="dacTable" hidden></table>
+      <div class="f4-dead">
+        <h3 data-t="dead">比較器のデッドタイム</h3>
+        <p class="f4-hint" data-t="deadLead"></p>
+        <div class="f4-ctl-row"><input type="number" id="deadN" min="0" max="100000" step="50" value="300"><span class="unit">µs</span><button type="button" class="btn btn-line btn-sm" id="deadSet" data-t="deadSet">設定</button><span class="f4-hint" id="deadCur">--</span></div>
+      </div>
+    </div>
+    <div class="f4-box">
+      <h2 data-t="logTitle">シリアルの記録</h2>
+      <div class="actions">
+        <label class="f4-hint"><input type="checkbox" id="logAll"> <span data-t="logAll">ST4・WF4 の行も出す</span></label>
+        <button type="button" class="btn btn-line btn-sm" id="btnLogClear" data-t="clear">クリア</button>
+      </div>
+      <div class="f4-log" id="log"></div>
+      <form class="f4-cmd" id="cmdForm"><input id="cmdIn" autocomplete="off" spellcheck="false" placeholder="HELP"><button type="submit" class="btn btn-line btn-sm" data-t="send">送る</button></form>
+    </div>
+  </section>
+</main>
+
+<script src="assets/js/fourch.js?v=20261218e"></script>
+</body>
+</html>
