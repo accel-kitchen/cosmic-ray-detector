@@ -332,6 +332,7 @@ button.model:hover img { transform: translateY(-3px); }
 .model-ohashi { --tone: #1F2A80; }
 .model-okome { --tone: #6E1F35; }
 .model-v21 { --tone: #4A5D23; }
+.model-fourch { --tone: #2E5E6B; }
 .model-otama { --tone: #7A4B14; }
 /* 準備中のカードは、3 枚の下に横長の 1 行で */
 .model-soon { grid-column: 1 / -1; display: grid; grid-template-columns: 220px minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 20px; row-gap: 2px; padding: 0 20px 0 0; }

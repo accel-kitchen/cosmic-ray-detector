@@ -43,6 +43,8 @@ function migrateOldModelName() {
 
 function chooseModel(model) {
   lsSet(MODEL_KEY, model);
+  // 4ch 基板は別のページ（fourch.html）。そちらの「ほかの機種」は index.html?choose に戻る。
+  if (model === 'fourch') { location.href = 'fourch.html'; return; }
   // v1 (OWAN)・v2 (OHASHI)・otama (OTAMA)・okome (OKOME)・v21 (v2.1) はすべてこのページ。違いは機種プロファイル（core.js の MODEL_PROFILES）。
   setModelProfile(model);
   applyModel();
@@ -2269,6 +2271,7 @@ document.addEventListener('DOMContentLoaded', () => {
   currentLang = detectLanguage();
   migrateOldModelName();
   const savedModel = lsGet(MODEL_KEY);
+  if (savedModel === 'fourch' && !new URLSearchParams(location.search).has('choose')) { location.replace('fourch.html'); return; }
   const pageModels = ['v2', 'otama', 'okome', 'v21', 'v1'];   // このページで扱う機種
   modelChosen = pageModels.includes(savedModel) && !new URLSearchParams(location.search).has('choose');
   setModelProfile(pageModels.includes(savedModel) ? savedModel : 'v2');
