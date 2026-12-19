@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CosmicRay Recorder</title>
+  <!-- v1（OWAN）のページは 2026-12-16 に index.html へ統合した。古いリンクとブックマークのために、
+       機種を v1 に覚えさせてから転送する（index.html は覚えた機種で開く）。 -->
+  <script>
+    try { localStorage.setItem('detectorModel', 'v1'); localStorage.removeItem('v1new'); } catch (_) {}
+    location.replace('index.html' + location.hash);
+  </script>
+  <noscript><meta http-equiv="refresh" content="0; url=index.html"></noscript>
+</head>
+<body>
+  <p><a href="index.html">CosmicRay Recorder</a> に移動しました。 / Moved to <a href="index.html">CosmicRay Recorder</a>.</p>
+</body>
+</html>

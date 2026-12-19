@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CosmicRay Recorder 4ch</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@600;700&display=swap">
+  <link rel="stylesheet" href="assets/css/console.css?v=20261223">
+  <link rel="stylesheet" href="assets/css/fourch.css?v=20261219e">
+</head>
+<!-- 4ch 基板（cosmic-ray-detector-4ch）のコンソール。相手のファームは 4ch リポジトリの firmware/fourch（計測用）か
+     firmware/fourch_console（調整だけの旧版）。プロトコルはそれぞれのスケッチの先頭のコメントが正。
+     v2 / v2.1 のファームとは話さない。 -->
+<body class="fourch">
+
+<header class="f4-top">
+  <div class="f4-brand"><b>CosmicRay Recorder</b><span>4ch</span><span class="f4-tag" data-t="tagTest">試験用</span></div>
+  <div class="f4-status"><span class="f4-dot" id="dot"></span><span id="statusText"></span></div>
+  <div class="f4-meta">
+    <span>HV <b class="num" id="hv">--</b> V</span>
+    <span>DAC <b class="num" id="dacSt">--</b></span>
+    <span>FW <b class="num" id="fw">--</b></span>
+  </div>
+  <div class="f4-spacer"></div>
+  <button type="button" class="btn btn-primary btn-sm" id="btnUsb" data-t="connectUsb">USB でつなぐ</button>
+  <button type="button" class="btn btn-line btn-sm" id="btnDemo" data-t="demo">デモ</button>
+  <button type="button" class="btn btn-line btn-sm" id="btnDisc" data-t="disconnect" hidden>切断</button>
+  <button type="button" class="btn btn-line btn-sm" id="btnLang">EN</button>
+  <a class="btn btn-line btn-sm" href="index.html?choose" data-t="backMain">ほかの機種</a>
+</header>
+
+<main class="f4-main">
+  <nav class="f4-tabs" id="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="meas" data-t="tabMeas">計測</button>
+    <button type="button" role="tab" data-tab="tune" data-t="tabTune">調整</button>
+    <button type="button" role="tab" data-tab="set" data-t="tabSet">設定</button>
+  </nav>
+  <div class="f4-msgs" id="msgs" aria-live="polite"></div>
+  <p class="f4-intro" data-t="intro" data-html></p>
+
+  <!-- ===================================================== 計測 ===================================================== -->
+  <div class="f4-view" data-view="meas">
+    <div class="f4-banner warn" id="mPaused" hidden><span id="mPausedTxt"></span><button type="button" class="btn btn-line btn-sm" id="mScopeOff" data-t="scopeStop">オシロを止める</button></div>
+    <div class="f4-banner" id="mOldFw" hidden><span data-t="oldFw"></span><button type="button" class="btn btn-line btn-sm" id="mGoTune" data-t="goTune">調整へ</button></div>
+
+    <div class="f4-mbar">
+      <label><input type="checkbox" id="mNoTest" checked><span data-t="noTest">TEST パルスを除く</span></label>
+      <button type="button" class="btn btn-line btn-sm" id="mReset" data-t="resetRun" data-need-meas>RESET（数え直す）</button>
+      <span class="f4-spacer"></span>
+      <label><input type="checkbox" id="mBeep"><span data-t="pcBeep">PC で音を鳴らす</span></label>
+      <button type="button" class="btn btn-line btn-sm" id="mSaveLog" data-t="saveLog">ログを保存</button>
+      <button type="button" class="btn btn-line btn-sm" id="mAuto" data-t="autoSave">自動保存…</button>
+      <span class="f4-hint" id="mAutoSt"></span>
+    </div>
+
+    <div class="f4-stats">
+      <div><span data-t="stEvents">イベント</span><b class="num" id="mN">--</b><small id="mBoardN"></small></div>
+      <div><span data-t="stElapsed">経過</span><b class="num" id="mEl">--</b><small id="mElS"></small></div>
+      <div><span data-t="stLive">有効時間</span><b class="num" id="mLive">--</b><small id="mDead"></small></div>
+      <div><span data-t="stRate">全体の計数率</span><b class="num" id="mRate">--</b><small id="mRateE"></small></div>
+      <div><span data-t="stM2">2ch 以上</span><b class="num" id="mM2">--</b><small id="mM2R"></small></div>
+      <div><span>HV</span><b class="num" id="mHv">--</b><small>V</small></div>
+      <div><span data-t="stEnv">気温・湿度・気圧</span><b class="num" id="mEnv">--</b><small id="mEnvP"></small></div>
+      <div><span data-t="stTrig">トリガー</span><b class="num" id="mTrig">--</b><small id="mTrigW"></small></div>
+    </div>
+
+    <div class="f4-mch" id="mCh"></div>
+
+    <div class="f4-mgrid">
+      <div class="f4-box f4-wide">
+        <div class="f4-boxhead">
+          <h2 data-t="histTitle">波高分布</h2>
+          <label><span data-t="binW">ビン幅</span><select id="hBin"><option>4</option><option>8</option><option selected>16</option><option>32</option><option>64</option><option>128</option></select></label>
+          <label><span data-t="hSrc">波高</span><select id="hSrc"><option value="max" data-t="hSrcMax">最大値法</option><option value="fit" data-t="hSrcFit">当てはめ（FIT4）</option></select></label>
+          <label><span data-t="hMult">対象</span><select id="hMult"><option value="all" data-t="multAll">すべて</option><option value="m2" data-t="multM2">2ch 以上のイベント</option></select></label>
+          <label><span data-t="hY">縦軸</span><select id="hY"><option value="n" data-t="hYn">件数 / ビン</option><option value="r" data-t="hYr">計数率 / ビン</option></select></label>
+          <label><input type="checkbox" id="hLog"><span data-t="logY">縦軸を対数に</span></label>
+        </div>
+        <div class="f4-hbar">
+          <label><span data-t="hRange">横軸</span><input type="number" id="hX0" min="0" max="4095" step="4" value="0"><span>–</span><input type="number" id="hX1" min="1" max="4096" step="4" value="4096"><span data-t="hCounts">counts</span></label>
+          <button type="button" class="btn btn-line btn-sm" id="hXAll" data-t="hXAll">全体</button>
+          <button type="button" class="btn btn-line btn-sm f4-toggle" id="hPeak" aria-pressed="false" data-t="hPeak">ピーク</button>
+          <span class="f4-spacer"></span>
+          <button type="button" class="btn btn-line btn-sm" id="hClear" data-t="hClear">分布だけ消す</button>
+          <button type="button" class="btn btn-line btn-sm" id="hCsv" data-t="hCsv">CSV を保存</button>
+          <button type="button" class="btn btn-line btn-sm" id="hPng" data-t="hPng">PNG を保存</button>
+        </div>
+        <div class="f4-hbar">
+          <span data-t="hRefT">基準の分布</span>
+          <button type="button" class="btn btn-line btn-sm" id="hRefHold" data-t="hRefHold">いまの分布を基準にする</button>
+          <button type="button" class="btn btn-line btn-sm" id="hRefLoad" data-t="hRefLoad">基準を読み込む</button>
+          <button type="button" class="btn btn-line btn-sm" id="hRefDrop" data-t="hRefDrop">基準を外す</button>
+          <input type="file" id="hRefFile" accept=".csv,.txt,text/csv,text/plain" hidden>
+          <label><span data-t="hRefShow">表示</span><select id="hRefMode"><option value="none" data-t="hRefNone">なし</option><option value="over" data-t="hRefOver">重ねる</option><option value="sub" data-t="hRefSub">引く</option></select></label>
+          <span class="f4-hint" id="hRefInfo"></span>
+        </div>
+        <div class="f4-hists" id="hists"></div>
+        <p class="f4-hint" data-t="histNote"></p>
+        <p class="f4-hint" data-t="histNote2"></p>
+      </div>
+
+      <div class="f4-box f4-wide">
+        <div class="f4-boxhead">
+          <h2 data-t="lcTitle">計数率の移り変わり</h2>
+          <label><span data-t="lcWin">1 点の幅</span><select id="lcWin"><option value="10">10 s</option><option value="60" selected>60 s</option><option value="600" data-t="min10">10 分</option></select></label>
+          <span class="f4-chips" id="lcSeries"></span>
+        </div>
+        <div class="f4-lc-wrap"><canvas id="lc"></canvas></div>
+        <p class="f4-hint" id="lcHover"></p>
+      </div>
+
+      <div class="f4-box">
+        <h2 data-t="multTitle">何チャンネル同時か</h2>
+        <div class="f4-bars" id="mMult"></div>
+        <table class="f4-dac f4-pairs" id="mPairs"></table>
+        <p class="f4-hint" data-t="pairNote"></p>
+      </div>
+
+      <div class="f4-box">
+        <h2 data-t="recentTitle">最近のイベント</h2>
+        <div class="f4-recent-wrap"><table class="f4-dac f4-recent" id="mRecent"></table></div>
+        <p class="f4-hint" data-t="flagNote"></p>
+      </div>
+    </div>
+    <p class="f4-hint f4-foot" data-t="logCapNote"></p>
+  </div>
+
+  <!-- ===================================================== 調整 ===================================================== -->
+  <div class="f4-view" data-view="tune" hidden>
+    <section class="f4-scope">
+      <div class="f4-scope-bar">
+        <label><input type="checkbox" id="scopeOn" checked><span data-t="scopeRun">オシロを動かす</span></label>
+        <span class="f4-chips" id="chips"></span>
+        <span data-t="trigMode">撮り方</span>
+        <span class="f4-seg" id="trigMode"><button type="button" data-v="NORMAL" data-t="normal">トリガー</button><button type="button" data-v="FREE" data-t="free">連続</button></span>
+        <label><span data-t="src">トリガー元</span><select id="src"></select></label>
+        <label><span data-t="rate">最大</span><input type="number" id="rate" min="1" max="20" value="10"><span data-t="perSec">本/秒</span></label>
+        <label><span data-t="persist">残像</span><input type="number" id="persist" min="0" max="200" value="15"></label>
+        <label><span data-t="yAxis">縦軸</span><select id="yMode"><option value="auto" data-t="yAuto">自動</option><option value="full" data-t="yFull">0〜4095</option></select></label>
+        <label><input type="checkbox" id="showVth" checked><span data-t="showVth">VTH の線</span></label>
+        <button type="button" class="btn btn-line btn-sm" id="btnFreeze" data-t="freeze">止める</button>
+        <button type="button" class="btn btn-line btn-sm" id="btnClear" data-t="clear">クリア</button>
+        <button type="button" class="btn btn-line btn-sm" id="btnSave" data-t="save">波形を保存</button>
+      </div>
+      <div class="f4-canvas-wrap"><canvas id="scope"></canvas></div>
+      <div class="f4-scope-foot">
+        <span class="f4-legend" id="legend"></span>
+        <span><span data-t="frames">波形</span> <b class="num" id="nWf">0</b></span>
+        <span><b class="num" id="fps">0.0</b> <span data-t="perSec">本/秒</span></span>
+        <span><span data-t="period">1 点</span> <b class="num" id="period">--</b> µs</span>
+        <span><span data-t="bad">壊れた行</span> <b class="num" id="nBad">0</b></span>
+      </div>
+      <p class="f4-note" data-t="scopeNote"></p>
+    </section>
+
+    <section class="f4-chs" id="chs"></section>
+
+    <section class="f4-tools">
+      <div class="f4-box">
+        <h2 data-t="toolsTitle">基板の設定</h2>
+        <p data-t="toolsLead"></p>
+        <div class="actions">
+          <button type="button" class="btn btn-line btn-sm" id="btnDacRead" data-t="dacRead">DAC を読み返す</button>
+          <button type="button" class="btn btn-line btn-sm" id="btnSaveCfg" data-t="saveCfg">設定を基板に保存</button>
+          <button type="button" class="btn btn-line btn-sm" id="btnResetCfg" data-t="resetCfg">初期値に戻す</button>
+          <button type="button" class="btn btn-line btn-sm" id="btnSafe" data-t="safeVth">VTH を全部 2000 mV に</button>
+          <button type="button" class="btn btn-line btn-sm" id="btnProbe" data-t="dacProbe">DAC の向きを調べ直す</button>
+        </div>
+        <table class="f4-dac" id="dacTable" hidden></table>
+        <p class="f4-hint" data-t="deadMoved"></p>
+      </div>
+      <div id="logSlotTune">
+        <div class="f4-box" id="logBox">
+          <h2 data-t="logTitle">シリアルの記録</h2>
+          <div class="actions">
+            <label class="f4-hint"><input type="checkbox" id="logAll"> <span data-t="logAll">ST4・WF4・RUN4・イベントの行も出す</span></label>
+            <button type="button" class="btn btn-line btn-sm" id="btnLogClear" data-t="clear">クリア</button>
+          </div>
+          <div class="f4-log" id="log"></div>
+          <form class="f4-cmd" id="cmdForm"><input id="cmdIn" autocomplete="off" spellcheck="false" placeholder="HELP"><button type="submit" class="btn btn-line btn-sm" data-t="send">送る</button></form>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===================================================== 設定 ===================================================== -->
+  <div class="f4-view" data-view="set" hidden>
+    <div class="f4-banner" id="sOldFw" hidden><span data-t="oldFwSet"></span></div>
+    <section class="f4-set">
+      <div class="f4-box">
+        <h2 data-t="setTrigTitle">トリガー</h2>
+        <div class="f4-ctl-row"><span class="f4-lbl" data-t="trigSrc">トリガー元</span>
+          <span class="f4-seg" id="sTrigSrc"><button type="button" data-v="ADC" data-need-meas>ADC</button><button type="button" data-v="CMP" data-need-meas>CMP</button></span>
+          <span class="f4-hint" id="sTrigCur"></span></div>
+        <p class="f4-hint" data-t="trigSrcNote"></p>
+        <div class="f4-ctl-row"><span class="f4-lbl" data-t="coinWin">同時とみなす幅</span>
+          <input type="number" id="sCoin" min="10" max="20000" step="10" data-need-meas><span class="unit">µs</span>
+          <button type="button" class="btn btn-line btn-sm" id="sCoinSet" data-t="set" data-need-meas>設定</button><span class="f4-hint" id="sCoinCur"></span></div>
+        <p class="f4-hint" data-t="coinNote"></p>
+        <div class="f4-ctl-row"><span class="f4-lbl" data-t="chMask">トリガーに使う CH</span><span class="f4-masks" id="sMask"></span><span class="f4-hint" id="sMaskCur"></span></div>
+        <div class="f4-dead">
+          <h3 data-t="dead">デッドタイム</h3>
+          <p class="f4-hint" data-t="deadLead"></p>
+          <div class="f4-ctl-row"><input type="number" id="deadN" min="0" max="100000" step="50" value="300"><span class="unit">µs</span><button type="button" class="btn btn-line btn-sm" id="deadSet" data-t="deadSet">設定</button><span class="f4-hint" id="deadCur">--</span></div>
+        </div>
+      </div>
+
+      <div class="f4-box">
+        <h2 data-t="setOutTitle">表示・音・振動・SD</h2>
+        <div class="f4-switches" id="sSw"></div>
+        <h3 data-t="beepTitle">ブザーの音の高さ</h3>
+        <div class="f4-ctl-row"><span class="f4-lbl" data-t="low">低い</span><input type="number" id="sBeepMin" min="50" max="20000" step="10" data-need-meas><span class="unit">Hz</span>
+          <span class="f4-lbl" data-t="high">高い</span><input type="number" id="sBeepMax" min="51" max="20000" step="10" data-need-meas><span class="unit">Hz</span></div>
+        <div class="f4-ctl-row"><span class="f4-lbl" data-t="length">長さ</span><input type="number" id="sBeepMs" min="1" max="500" step="1" data-need-meas><span class="unit">ms</span>
+          <button type="button" class="btn btn-line btn-sm" id="sBeepSet" data-t="set" data-need-meas>設定</button>
+          <button type="button" class="btn btn-line btn-sm" id="sBeepTest" data-t="beepTest" data-need-meas>試しに鳴らす</button></div>
+        <p class="f4-hint" id="sBeepCur"></p>
+        <h3 data-t="vibTitle">振動の長さ</h3>
+        <div class="f4-ctl-row"><span class="f4-lbl" data-t="short">短い</span><input type="number" id="sVibMin" min="1" max="2000" step="5" data-need-meas><span class="unit">ms</span>
+          <span class="f4-lbl" data-t="long">長い</span><input type="number" id="sVibMax" min="1" max="2000" step="5" data-need-meas><span class="unit">ms</span></div>
+        <div class="f4-ctl-row"><span class="f4-lbl"></span>
+          <button type="button" class="btn btn-line btn-sm" id="sVibSet" data-t="set" data-need-meas>設定</button>
+          <button type="button" class="btn btn-line btn-sm" id="sVibTest" data-t="vibTest" data-need-meas>試しに振動</button></div>
+        <p class="f4-hint" id="sVibCur"></p>
+        <p class="f4-hint" data-t="outNote"></p>
+      </div>
+
+      <div class="f4-box">
+        <h2 data-t="devTitle">つながっている部品</h2>
+        <dl class="f4-kv" id="sDev"></dl>
+        <h3 data-t="timeTitle">時刻</h3>
+        <div class="f4-ctl-row"><span class="f4-hint" id="sTime">--</span><button type="button" class="btn btn-line btn-sm" id="sTimeSet" data-t="timeSend" data-need-meas>PC の時刻を送る</button></div>
+        <p class="f4-hint" data-t="timeNote"></p>
+      </div>
+
+      <div class="f4-box">
+        <h2 data-t="testTitle">TEST パルス</h2>
+        <p class="f4-hint" data-t="testLead"></p>
+        <div class="f4-ctl-row"><span class="f4-lbl" data-t="testN">回数</span><input type="number" id="sTestN" min="1" max="100000" value="100" data-need-meas>
+          <span class="f4-lbl" data-t="testMs">間隔</span><input type="number" id="sTestMs" min="15" max="60000" value="100" data-need-meas><span class="unit">ms</span></div>
+        <div class="f4-ctl-row"><span class="f4-lbl"></span>
+          <button type="button" class="btn btn-primary btn-sm" id="sTestGo" data-t="testGo" data-need-meas>始める</button>
+          <button type="button" class="btn btn-line btn-sm" id="sTestStop" data-t="testStop" data-need-meas>止める</button>
+          <span class="f4-hint" id="sTestSt">--</span></div>
+      </div>
+
+      <div class="f4-box f4-wide">
+        <h2 data-t="sdTitle">SD カード</h2>
+        <p class="f4-hint" data-t="sdLead"></p>
+        <div class="actions"><button type="button" class="btn btn-line btn-sm" id="sSdList" data-t="sdList" data-need-meas>一覧</button><span class="f4-hint" id="sSdSt"></span></div>
+        <table class="f4-dac f4-sd" id="sSdTable" hidden></table>
+      </div>
+    </section>
+    <div id="logSlotSet"></div>
+  </div>
+</main>
+
+<script src="assets/js/fourch.js?v=20261219e"></script>
+</body>
+</html>

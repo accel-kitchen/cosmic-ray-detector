@@ -1,0 +1,6 @@
+# console-deploy ブランチに自動で入る（元は master の .github/console-deploy/htaccess）。
+# サーバーの git の管理情報と、配信しないメモを外から見えなくする。
+# AllowOverride で .htaccess が無効なサーバーでは効かないので、clone は --separate-git-dir で
+# .git をドキュメントルートの外に置く（arduino/console-deploy.md）。これは二重目の守り。
+RedirectMatch 404 (^|/)\.git
+RedirectMatch 404 \.md$

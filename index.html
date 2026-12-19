@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CosmicRay Recorder v2</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@600;700&display=swap">
+  <link rel="stylesheet" href="assets/css/console.css?v=20261224">
+</head>
+<body data-view="model">
+
+<!-- Icons: one stroke family, 24px grid. Styled by .i in console.css. -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="i-usb" viewBox="0 0 24 24"><path d="M12 4v13.6"/><path d="M9.6 6.4 12 4l2.4 2.4"/><circle cx="12" cy="19.2" r="1.6"/><path d="M12 14.5 7.5 12V9.6"/><circle cx="7.5" cy="8.3" r="1.3"/><path d="M12 12.3l4.5-2.4V7.6"/><path d="M15.3 5h2.4v2.4h-2.4z"/></symbol>
+  <symbol id="i-bluetooth" viewBox="0 0 24 24"><path d="M7 7.6l10 8.9-5 4.5V3l5 4.5-10 8.9"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9.5 3h5"/><path d="M10.5 3v5.6L5.3 18.1A1.9 1.9 0 0 0 7 21h10a1.9 1.9 0 0 0 1.7-2.9L13.5 8.6V3"/><path d="M7.7 14.5h8.6"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5.5v13M15 5.5v13"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></symbol>
+  <symbol id="i-unplug" viewBox="0 0 24 24"><path d="M9 3v4M15 3v4"/><path d="M7 7h10v3a5 5 0 0 1-10 0z"/><path d="M12 15v6"/><path d="M4 4l16 16"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2.5 12.5h3.3l2.2-6.5 3.5 12 3-9.5 1.8 4h5.2"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M3.5 16l5-4.5 4 3.5 3-2.5 5 4"/><circle cx="15.5" cy="9.5" r="1.5"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7M10 10.5v6M14 10.5v6"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.6 5.2 3.6 8.5s-1.2 6.1-3.6 8.5c-2.4-2.4-3.6-5.2-3.6-8.5s1.2-6.1 3.6-8.5z"/></symbol>
+  <symbol id="i-cloud"viewBox="0 0 24 24"><path d="M7 18.5a4 4 0 0 1-.6-7.95A6 6 0 0 1 17.8 9.6 4.5 4.5 0 0 1 17 18.5"/><path d="M12 12.5v7M9.2 15.2 12 12.5l2.8 2.7"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.6"/><path d="M12 16.8v.2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 21 19.5H3z"/><path d="M12 10v4.5M12 17v.2"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.2"/></symbol>
+  <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+  <symbol id="i-vibrate" viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="1.5"/><path d="M4.5 9v6M19.5 9v6M2 10.5v3M22 10.5v3"/></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 3 5.5 13.5H11L10 21l8-11h-5.5z"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><path d="M7.5 20v-5M11 20V9M14.5 20v-7M18 20v-3"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7.5 4.5 4 4.5v13c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2v-13c-3.5 0-6 .5-8 2z"/><path d="M12 6.5v13"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 17.5a8.5 8.5 0 1 1 16 0"/><path d="M12 17.5l4-5.5"/><circle cx="12" cy="17.5" r="1.2"/><path d="M5.5 11.5l1.2.7M12 7.5v1.4M18.5 11.5l-1.2.7"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/><path d="M9.5 3v3M14.5 3v3M9.5 18v3M14.5 18v3M3 9.5h3M3 14.5h3M18 9.5h3M18 14.5h3"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 16.5v3h15v-3"/></symbol>
+</svg>
+
+<!-- ===== Top bar: the one place that shows the connection ===== -->
+<header class="topbar" id="topbar">
+  <div class="topbar-row">
+    <div class="brand">
+      <span class="brand-name">CosmicRay Recorder</span>
+      <span class="brand-ver" id="brandVer">OHASHI · v2</span>
+    </div>
+
+    <div class="status" id="status">
+      <span class="live off" id="liveDot" aria-hidden="true"></span>
+      <span class="status-text" id="statusText">未接続</span>
+      <span class="status-device" id="statusDevice"></span>
+    </div>
+
+    <div class="top-actions" id="topActions">
+      <button type="button" class="btn btn-line btn-sm" id="btnPauseLog">
+        <svg class="i"><use href="#i-pause"/></svg><span id="pauseLabel"></span>
+      </button>
+      <button type="button" class="btn btn-quiet btn-sm" id="btnDisconnect">
+        <svg class="i"><use href="#i-unplug"/></svg><span data-i18n="conn.disconnect">切断</span>
+      </button>
+      <span class="quick-connect" id="quickConnect">
+        <span class="quick-label" data-i18n="conn.reconnectLabel">もう一度つなぐ:</span>
+        <button type="button" class="btn btn-line btn-sm" id="btnQuickUSB"><svg class="i"><use href="#i-usb"/></svg><span data-i18n="conn.quickUsb">USB</span></button>
+        <button type="button" class="btn btn-line btn-sm" id="btnQuickBLE"><svg class="i"><use href="#i-bluetooth"/></svg><span data-i18n="conn.quickBle">Bluetooth</span></button>
+        <button type="button" class="btn btn-line btn-sm" id="btnQuickDemo"><svg class="i"><use href="#i-flask"/></svg><span data-i18n="conn.quickDemo">デモ</span></button>
+      </span>
+    </div>
+
+    <span class="scope-chip" id="scopeBadge" hidden></span>
+
+    <div class="scope-state" id="scopeState"></div>
+
+    <nav class="top-right">
+      <button type="button" class="btn btn-quiet btn-sm" id="btnOpenScope" data-i18n-title="scope.openTitle">
+        <svg class="i"><use href="#i-wave"/></svg><span class="lbl" data-i18n="scope.open">オシロスコープ</span>
+      </button>
+      <!-- 計測を止めないよう、別のタブで開く -->
+      <a class="btn btn-quiet btn-sm" id="linkPlotter" href="plotter.html" target="_blank" rel="noopener" data-i18n-title="nav.plotterTitle">
+        <svg class="i"><use href="#i-chart"/></svg><span class="lbl" data-i18n="nav.plotter">解析</span>
+      </a>
+      <a class="btn btn-quiet btn-sm" id="linkManual" href="manual.html" target="_blank" rel="noopener" data-i18n-title="nav.manualTitle">
+        <svg class="i"><use href="#i-book"/></svg><span class="lbl" data-i18n="nav.manual">マニュアル</span>
+      </a>
+      <a class="btn btn-quiet btn-sm" id="linkFlash" href="flash.html" target="_blank" rel="noopener" data-i18n-title="nav.flashTitle">
+        <svg class="i"><use href="#i-chip"/></svg><span class="lbl" data-i18n="nav.flash">書き込み</span>
+      </a>
+      <a class="btn btn-quiet btn-sm" id="linkDesktop" href="desktop.html" target="_blank" rel="noopener" data-i18n-title="nav.desktopTitle">
+        <svg class="i"><use href="#i-download"/></svg><span class="lbl" data-i18n="nav.desktop">アプリ</span>
+      </a>
+      <a class="btn btn-quiet btn-sm" id="linkServer" href="https://cosmicray.accel-kitchen.com" target="_blank" rel="noopener" data-i18n-title="nav.serverTitle">
+        <svg class="i"><use href="#i-globe"/></svg><span class="lbl" data-i18n="nav.server">観測サーバー</span>
+      </a>
+      <button type="button" class="btn btn-quiet btn-sm" id="btnOpenAdvanced" aria-controls="drawer" aria-expanded="false" aria-labelledby="lblOpenAdvanced">
+        <svg class="i"><use href="#i-sliders"/></svg><span class="lbl" id="lblOpenAdvanced" data-i18n="advanced.title">詳細設定</span>
+      </button>
+      <button type="button" class="btn btn-signal btn-sm" id="btnCloseScope">
+        <svg class="i"><use href="#i-back"/></svg><span data-i18n="scope.close">閉じて計数に戻る</span>
+      </button>
+      <div class="lang" role="group" data-i18n-aria="lang.label" aria-label="Language">
+        <button type="button" data-lang="ja" lang="ja">日本語</button><span aria-hidden="true">/</span><button type="button" data-lang="en" lang="en">English</button>
+      </div>
+    </nav>
+  </div>
+  <div class="demo-band" id="demoBanner" hidden>
+    <span class="demo-tag" data-i18n="demo.bannerTag">デモ</span>
+    <span data-i18n="demo.banner"></span>
+  </div>
+</header>
+
+<div class="page" id="page">
+  <main class="col-main">
+    <div class="msgs" id="msgs" aria-live="polite"></div>
+
+    <!-- ===== 0. Which detector? Judged by the case, so each card shows it ===== -->
+    <section class="view-model" id="viewModel" hidden>
+      <div class="hero">
+        <p class="eyebrow" data-i18n="model.eyebrow"></p>
+        <h1 class="hero-title" data-i18n="model.title">お使いの検出器はどれですか</h1>
+        <p class="hero-lead" data-i18n="model.lead"></p>
+      </div>
+
+      <div class="models">
+        <button type="button" class="model model-main model-owan" data-model="v1">
+          <span class="model-fig">
+            <img class="model-photo" src="assets/img/owan-kit.webp" width="800" height="600" alt="" decoding="async">
+            <img class="model-sticker" src="assets/img/sticker-owan.svg" width="50" height="68" alt="" decoding="async">
+            <span class="model-photo-note" data-i18n="model.v1Photo"></span>
+          </span>
+          <span class="model-name">
+            <img class="model-crest" src="assets/img/crest-owan.svg" width="30" height="30" alt="">
+            <span class="model-word">OWAN</span>
+            <span class="model-jp" data-i18n="model.v1Name">お椀</span>
+            <span class="model-ver">v1</span>
+            <span class="model-last" data-i18n="model.last" hidden>前回</span>
+          </span>
+          <span class="model-go"><span data-i18n="model.go">この機種で始める</span><svg class="i"><use href="#i-chevron"/></svg></span>
+        </button>
+        <button type="button" class="model model-main model-ohashi" data-model="v2">
+          <span class="model-fig">
+            <img class="model-photo" src="assets/img/ohashi-unit.webp" width="800" height="600" alt="" decoding="async">
+            <img class="model-sticker" src="assets/img/sticker-ohashi.svg" width="50" height="68" alt="" decoding="async">
+            <span class="model-photo-note" data-i18n="model.v2Photo"></span>
+          </span>
+          <span class="model-name">
+            <img class="model-crest" src="assets/img/crest-ohashi.svg" width="30" height="30" alt="">
+            <span class="model-word">OHASHI</span>
+            <span class="model-jp" data-i18n="model.v2Name">お箸</span>
+            <span class="model-ver">v2</span>
+            <span class="model-last" data-i18n="model.last" hidden>前回</span>
+          </span>
+          <span class="model-go"><span data-i18n="model.go">この機種で始める</span><svg class="i"><use href="#i-chevron"/></svg></span>
+        </button>
+        <button type="button" class="model model-main model-okome" data-model="okome">
+          <span class="model-fig">
+            <img class="model-photo" src="assets/img/okome-unit.svg" width="800" height="600" alt="" decoding="async">
+            <img class="model-sticker" src="assets/img/sticker-okome.svg" width="50" height="68" alt="" decoding="async">
+            <span class="model-photo-note" data-i18n="model.okomePhoto"></span>
+          </span>
+          <span class="model-name">
+            <img class="model-crest" src="assets/img/crest-okome.svg" width="30" height="30" alt="">
+            <span class="model-word">OKOME</span>
+            <span class="model-jp" data-i18n="model.okomeName">お米</span>
+            <span class="model-ver">MUON FOB</span>
+            <span class="model-last" data-i18n="model.last" hidden>前回</span>
+          </span>
+          <span class="model-go"><span data-i18n="model.go">この機種で始める</span><svg class="i"><use href="#i-chevron"/></svg></span>
+        </button>
+        <!-- OTAMA（お玉）: 宇宙線で光る LED リング版。OHASHI と同じページを、機種プロファイル otama で使う。
+             写真は試作機（紋章・ステッカーはまだ無い） -->
+        <button type="button" class="model model-main model-otama" data-model="otama">
+          <span class="model-fig">
+            <img class="model-photo" src="assets/img/model-otama.webp" width="640" height="480" alt="" decoding="async">
+            <span class="model-photo-note" data-i18n="model.otamaPhoto"></span>
+          </span>
+          <span class="model-name">
+            <span class="model-word">OTAMA</span>
+            <span class="model-jp" data-i18n="model.otamaName">お玉</span>
+            <span class="model-ver" data-i18n="model.otamaVer">LED リング版</span>
+            <span class="model-last" data-i18n="model.last" hidden>前回</span>
+          </span>
+          <span class="model-go"><span data-i18n="model.go">この機種で始める</span><svg class="i"><use href="#i-chevron"/></svg></span>
+        </button>
+        <!-- v2.1: ほかの 3 枚と同じ形のカード。OHASHI / OKOME と同じページを、機種プロファイル v21 で使う。
+             写真の代わりに 3D データから描いた図（ステッカーと紋章はまだ無い） -->
+        <button type="button" class="model model-main model-v21" data-model="v21">
+          <span class="model-fig">
+            <img class="model-photo" src="assets/img/model-v2-1.webp" width="640" height="480" alt="" decoding="async">
+            <span class="model-photo-note" data-i18n="model.v21Photo"></span>
+          </span>
+          <span class="model-name">
+            <span class="model-word">v2.1</span>
+            <span class="model-last" data-i18n="model.last" hidden>前回</span>
+          </span>
+          <span class="model-go"><span data-i18n="model.go">この機種で始める</span><svg class="i"><use href="#i-chevron"/></svg></span>
+        </button>
+        <!-- 4ch: 4 チャンネル基板（開発中）。別のページ fourch.html を使う（ui.js の chooseModel がそちらへ移り、
+             覚えた機種が fourch なら次回もそちらへ）。相手は 4ch リポジトリの firmware/fourch（調整だけなら fourch_console）。
+             図は KiCad の 3D 描画 -->
+        <button type="button" class="model model-main model-fourch" data-model="fourch">
+          <span class="model-fig">
+            <img class="model-photo" src="assets/img/model-fourch.webp" width="640" height="480" alt="" decoding="async">
+            <span class="model-photo-note" data-i18n="model.fourchPhoto"></span>
+          </span>
+          <span class="model-name">
+            <span class="model-word">4ch</span>
+            <span class="model-jp" data-i18n="model.fourchName">4 チャンネル</span>
+            <span class="model-ver" data-i18n="model.fourchVer">開発中</span>
+            <span class="model-last" data-i18n="model.last" hidden>前回</span>
+          </span>
+          <span class="model-go"><span data-i18n="model.go">この機種で始める</span><svg class="i"><use href="#i-chevron"/></svg></span>
+        </button>
+      </div>
+      <p class="connect-note" data-i18n="model.note"></p>
+    </section>
+
+    <!-- ===== 1. Not connected: only the ways to connect ===== -->
+    <section class="view-connect" id="viewConnect">
+      <div class="hero">
+        <p class="eyebrow"><span data-i18n="connect.eyebrow"></span><button type="button" class="link-btn model-change" id="btnChangeModel"><span data-i18n="model.change">機種を選び直す</span></button></p>
+        <h1 class="hero-title" data-i18n="connect.title">宇宙線を数えよう</h1>
+        <p class="hero-lead" data-i18n="connect.lead"></p>
+      </div>
+
+      <div class="choices">
+        <div class="choice">
+          <button type="button" class="choice-btn" id="btnConnectUSB">
+            <svg class="i choice-icon"><use href="#i-usb"/></svg>
+            <span class="choice-title" data-i18n="conn.connectUsb">USBでつなぐ</span>
+            <span class="choice-desc" data-i18n="conn.usbDesc"></span>
+          </button>
+          <div class="choice-foot">
+            <p class="choice-na" id="usbNA" hidden></p>
+            <details class="choice-opt">
+              <summary><span data-i18n="conn.options">接続オプション</span><svg class="i"><use href="#i-chevron"/></svg></summary>
+              <label class="field">
+                <span data-i18n="conn.baud">ボーレート（USB）</span>
+                <select id="baudRate">
+                  <option value="9600" selected>9600</option>
+                  <option value="115200">115200</option>
+                </select>
+              </label>
+            </details>
+          </div>
+        </div>
+
+        <div class="choice">
+          <button type="button" class="choice-btn" id="btnConnectBLE">
+            <svg class="i choice-icon"><use href="#i-bluetooth"/></svg>
+            <span class="choice-title" data-i18n="conn.connectBle">Bluetoothでつなぐ</span>
+            <span class="choice-desc" data-i18n="conn.bleDesc"></span>
+          </button>
+          <div class="choice-foot">
+            <p class="choice-na" id="bleNA" hidden></p>
+            <label class="field field-row">
+              <span data-i18n="conn.bleName">検出器の名前</span>
+              <input type="text" id="bleName" value="CosmicRay" maxlength="19" placeholder="CosmicRay" spellcheck="false" autocomplete="off">
+            </label>
+          </div>
+        </div>
+
+        <div class="choice choice-demo">
+          <button type="button" class="choice-btn" id="btnConnectDemo">
+            <svg class="i choice-icon"><use href="#i-flask"/></svg>
+            <span class="choice-title" data-i18n="demo.connect">デモで試す</span>
+            <span class="choice-desc" data-i18n="demo.connectDesc"></span>
+          </button>
+        </div>
+      </div>
+
+      <ol class="steps">
+        <li><span class="step-n">1</span><div><b data-i18n="steps.connect">つなぐ</b><span data-i18n="steps.connectDesc"></span></div></li>
+        <li><span class="step-n">2</span><div><b data-i18n="steps.measure">測る</b><span data-i18n="steps.measureDesc"></span></div></li>
+        <li><span class="step-n">3</span><div><b data-i18n="steps.save">保存する</b><span data-i18n="steps.saveDesc"></span>
+          <button type="button" class="link-btn" id="btnPreFolder"><svg class="i"><use href="#i-folder"/></svg><span data-i18n="steps.preFolder">保存先を先に選ぶ</span></button>
+          <span class="pre-folder-done" id="preFolderInfo" hidden><svg class="i"><use href="#i-check"/></svg><span data-i18n="steps.preFolderDone"></span></span>
+        </div></li>
+      </ol>
+      <p class="connect-note" data-i18n="connect.note"></p>
+    </section>
+
+    <!-- ===== 2. Measuring: numbers and graphs first ===== -->
+    <section class="view-measure" id="viewMeasure" hidden>
+      <div class="vtabs" id="vtabs" role="tablist">
+        <button type="button" role="tab" data-vtab="count" aria-selected="true"><svg class="i"><use href="#i-chart"/></svg><span data-i18n="vtab.count">カウント</span></button>
+        <button type="button" role="tab" data-vtab="meter" aria-selected="false"><svg class="i"><use href="#i-gauge"/></svg><span data-i18n="vtab.meter">メーター</span></button>
+      </div>
+
+      <div class="first" id="firstScreen">
+        <div class="readouts">
+          <div class="readout">
+            <div class="readout-label"><span data-i18n="stat.totalEvents">総イベント数</span><button type="button" class="term" data-term="event"></button></div>
+            <div class="readout-value num" id="statTotalEvents">0</div>
+          </div>
+          <div class="readout">
+            <div class="readout-label"><span data-i18n="stat.avgRate">平均カウントレート</span><button type="button" class="term" data-term="rate"></button></div>
+            <div class="readout-value"><span class="num" id="statRate">0.000</span><span class="unit" data-i18n="unit.cps">回/秒</span><span class="readout-err"><span class="num">± <span id="statRateErr">—</span></span><button type="button" class="term" data-term="rateErr"></button></span></div>
+          </div>
+          <div class="readout">
+            <div class="readout-label"><span data-i18n="stat.elapsed">経過時間</span><button type="button" class="term" data-term="elapsed"></button></div>
+            <div class="readout-value num" id="statElapsed">00:00:00</div>
+          </div>
+          <p class="paused-note" id="logPausedInfo" hidden><svg class="i"><use href="#i-pause"/></svg><span data-i18n="conn.pausedInfo"></span></p>
+        </div>
+
+        <div class="charts">
+          <figure class="chart chart-hist">
+            <figcaption class="chart-head">
+              <h2 class="chart-title"><span data-i18n="chart.histTitle">エネルギー分布</span> <span class="chart-sub" data-i18n="chart.histSub">ADC ヒストグラム</span><button type="button" class="term" data-term="histogram"></button></h2>
+              <div class="chart-tools">
+                <label class="mini">
+                  <span data-i18n="chart.binWidth">ビン幅</span>
+                  <select id="binWidth">
+                    <option value="4">4</option>
+                    <option value="8">8</option>
+                    <option value="16">16</option>
+                    <option value="32">32</option>
+                    <option value="64" selected>64</option>
+                    <option value="128">128</option>
+                  </select>
+                </label>
+                <label class="mini check"><input type="checkbox" id="histLogScale"><span data-i18n="chart.logScale">対数</span></label>
+                <button type="button" class="term" data-term="logScale"></button>
+                <button type="button" class="icon-btn" id="btnSaveHistPng" data-i18n-title="chart.savePng"><svg class="i"><use href="#i-image"/></svg></button>
+              </div>
+            </figcaption>
+            <div class="chart-box" id="histBox">
+              <canvas id="histogramChart"></canvas>
+              <canvas id="histOverlay" class="overlay" aria-hidden="true"></canvas>
+            </div>
+          </figure>
+          <figure class="chart chart-rate">
+            <figcaption class="chart-head">
+              <h2 class="chart-title"><span data-i18n="chart.rateTitle">カウントレートの変化</span></h2>
+              <div class="chart-tools">
+                <span class="mini muted"><span data-i18n="chart.dataPoints">点数</span> <span class="num" id="rateDataCount">0</span></span>
+                <button type="button" class="icon-btn" id="btnSaveRatePng" data-i18n-title="chart.savePng"><svg class="i"><use href="#i-image"/></svg></button>
+              </div>
+            </figcaption>
+            <div class="chart-box" id="rateBox">
+              <canvas id="rateChart"></canvas>
+            </div>
+          </figure>
+        </div>
+
+        <dl class="aux">
+          <div class="aux-item"><dt><span data-i18n="env.temp">温度</span><button type="button" class="term" data-term="env"></button></dt><dd><span class="num" id="envTemp">--</span> °C</dd></div>
+          <div class="aux-item" data-v2-only><dt data-i18n="env.hum">湿度</dt><dd><span class="num" id="envHum">--</span> %</dd></div>
+          <div class="aux-item" data-v2-only><dt data-i18n="env.press">気圧</dt><dd><span class="num" id="envPress">--</span> hPa</dd></div>
+          <div class="aux-item aux-ext" data-v2-only><dt><span data-i18n="ext.title">外部検出器</span><button type="button" class="term" data-term="external"></button></dt><dd id="extGrid"></dd></div>
+          <div class="aux-item" id="coincAux" data-v2-only hidden><dt><span data-i18n="coinc.aux">同時</span><button type="button" class="term" data-term="coinc"></button></dt><dd><span class="num" id="coincRate">--</span> <span class="num">± <span id="coincErr">--</span></span> <span data-i18n="unit.cps">回/秒</span></dd></div>
+          <div class="aux-item"><dt><span data-i18n="stat.avgAdc">平均 ADC</span><button type="button" class="term" data-term="adc"></button></dt><dd class="num" id="statAdc">--</dd></div>
+          <div class="aux-item"><dt><span data-i18n="stat.totalDeadtime">デッドタイム</span><button type="button" class="term" data-term="deadtime"></button></dt><dd><span class="num" id="statDeadtime">--</span> s</dd></div>
+          <div class="aux-item" id="gpsAux" hidden><dt><span data-i18n="gps.aux">GPS</span></dt><dd id="gpsAuxVal">--</dd></div>
+          <div class="aux-item" data-v2-only><dt><span data-i18n="stat.mode">トリガー</span><button type="button" class="term" data-term="triggerMode"></button></dt><dd id="modeBadge">--</dd></div>
+        </dl>
+      </div>
+
+      <section class="data" id="dataSection">
+        <h2 class="data-title" data-i18n="data.title">記録の中身</h2>
+        <div class="data-tabs" role="tablist">
+          <button type="button" role="tab" data-dtab="table" aria-selected="true"><span data-i18n="data.table">測定データ</span></button>
+          <button type="button" role="tab" data-dtab="raw" aria-selected="false"><span data-i18n="data.raw">受信ログ</span></button>
+          <button type="button" role="tab" data-dtab="stats" aria-selected="false"><span data-i18n="data.stats">統計</span></button>
+        </div>
+
+        <div class="dpanel" id="dtab-table" role="tabpanel">
+          <p class="dpanel-desc" data-i18n="table.desc"></p>
+          <div class="table-wrap">
+            <table class="events">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th data-i18n="table.pcTs">PC 時刻</th>
+                  <th data-i18n="table.time">基板の時刻 [µs]</th>
+                  <th data-i18n="table.adc">ADC</th>
+                  <th data-i18n="table.deadtime">デッドタイム [µs]</th>
+                  <th data-i18n="table.temp">温度 [°C]</th>
+                  <th data-i18n="table.hum">湿度 [%]</th>
+                  <th data-i18n="table.press">気圧 [hPa]</th>
+                  <th>D1</th><th>D2</th><th>D3</th>
+                  <th>A1</th><th>A2</th><th>A3</th>
+                  <th data-i18n="table.gpsUtc">GPS の UTC</th>
+                </tr>
+              </thead>
+              <tbody id="dataTableBody"></tbody>
+            </table>
+            <div class="no-data" id="noDataMsg" data-i18n="table.noData">データを待っています…</div>
+          </div>
+        </div>
+
+        <div class="dpanel" id="dtab-raw" role="tabpanel" hidden>
+          <p class="dpanel-desc" data-i18n="raw.desc"></p>
+          <pre class="raw" id="rawDataDisplay"></pre>
+        </div>
+
+        <div class="dpanel" id="dtab-stats" role="tabpanel" hidden>
+          <dl class="stats-grid">
+            <div><dt data-i18n="stats.total">総イベント数</dt><dd id="ds_total">0</dd></div>
+            <div><dt data-i18n="stats.elapsed">測定時間</dt><dd id="ds_elapsed">--</dd></div>
+            <div><dt data-i18n="stats.rate">平均カウントレート</dt><dd id="ds_rate">--</dd></div>
+            <div><dt data-i18n="stats.rateStd">統計誤差</dt><dd id="ds_rateStd">--</dd></div>
+            <div><dt data-i18n="stats.devCounts">検出器の計数</dt><dd id="ds_devCounts">--</dd></div>
+            <div><dt><span data-i18n="stats.liveTime">ライブタイム</span><button type="button" class="term" data-term="livetime"></button></dt><dd id="ds_liveTime">--</dd></div>
+            <div><dt data-i18n="stats.deadtime">総デッドタイム</dt><dd id="ds_deadtime">--</dd></div>
+            <div><dt data-i18n="stats.adcMean">平均 ADC 値</dt><dd id="ds_adcMean">--</dd></div>
+            <div><dt data-i18n="stats.adcMax">最大 ADC 値</dt><dd id="ds_adcMax">--</dd></div>
+            <div><dt data-i18n="stats.temp">平均温度</dt><dd id="ds_temp">--</dd></div>
+            <div><dt data-i18n="stats.tempStd">温度の標準偏差</dt><dd id="ds_tempStd">--</dd></div>
+            <div><dt data-i18n="stats.tempRange">最高 / 最低温度</dt><dd id="ds_tempRange">--</dd></div>
+            <div data-v2-only><dt data-i18n="stats.hum">平均湿度</dt><dd id="ds_hum">--</dd></div>
+            <div data-v2-only><dt data-i18n="stats.humRange">最高 / 最低湿度</dt><dd id="ds_humRange">--</dd></div>
+            <div data-v2-only><dt data-i18n="stats.press">平均気圧</dt><dd id="ds_press">--</dd></div>
+            <div data-v2-only><dt data-i18n="stats.pressRange">最高 / 最低気圧</dt><dd id="ds_pressRange">--</dd></div>
+            <div data-v2-only><dt data-i18n="stats.digRate">外部検出器の反応率</dt><dd id="ds_digRate">--</dd></div>
+            <div data-v2-only><dt data-i18n="stats.anaMean">外部検出器のアナログ平均</dt><dd id="ds_anaMean">--</dd></div>
+            <div data-v2-only><dt><span data-i18n="stats.coinc">同時計数率</span><button type="button" class="term" data-term="coinc"></button></dt><dd id="ds_coinc">--</dd></div>
+            <div data-v2-only><dt data-i18n="stats.coincAcc">偶然に重なる分の目安</dt><dd id="ds_coincAcc">--</dd></div>
+            <!-- v2.1 だけ: イベント行の Flags の内訳 -->
+            <div data-v21-only><dt><span data-i18n="stats.flagLowBase">ベースライン 55 mV 未満</span><button type="button" class="term" data-term="flags"></button></dt><dd id="ds_flagLowBase">--</dd></div>
+            <div data-v21-only><dt data-i18n="stats.flagPile">前後のパルスと重なり</dt><dd id="ds_flagPile">--</dd></div>
+            <div data-v21-only><dt data-i18n="stats.flagSat">ADC の飽和</dt><dd id="ds_flagSat">--</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <!-- Meter tab: a Geiger-style needle for the count rate (assets/js/meter.js) -->
+      <section class="meter" id="meterPanel" data-state="idle" data-zone="calm" hidden>
+        <div class="meter-head">
+          <div class="meter-status"><span class="meter-chip" id="meterChip"></span><span class="meter-ratio" id="meterRatio"></span></div>
+        </div>
+        <div class="meter-dial" id="meterDial"><canvas id="meterCanvas" role="img" data-i18n-aria="meter.aria"></canvas></div>
+        <div class="meter-tools">
+          <div class="mtool"><span data-i18n="meter.window">平均する時間</span>
+            <div class="seg" id="meterWin" role="group">
+              <button type="button" data-win="3">3 秒</button><button type="button" data-win="10">10 秒</button><button type="button" data-win="30">30 秒</button><button type="button" data-win="60">60 秒</button>
+            </div>
+          </div>
+          <div class="mtool"><span data-i18n="meter.range">目盛りの最大（回/秒）</span>
+            <div class="seg" id="meterRange" role="group">
+              <button type="button" data-range="auto" data-i18n="meter.auto">オート</button><button type="button" data-range="0">1</button><button type="button" data-range="1">3</button><button type="button" data-range="2">10</button><button type="button" data-range="3">30</button><button type="button" data-range="4">100</button>
+            </div>
+          </div>
+          <span class="tools-gap"></span>
+          <button type="button" class="btn btn-line btn-sm" id="meterPeakReset"><svg class="i"><use href="#i-refresh"/></svg><span data-i18n="meter.peakReset">ピークをリセット</span></button>
+        </div>
+        <dl class="meter-stats">
+          <div><dt data-i18n="meter.avg">平均（全体）</dt><dd class="num" id="meterAvg">--</dd></div>
+          <div><dt data-i18n="meter.peak">ピーク</dt><dd class="num" id="meterPeak">--</dd></div>
+          <div><dt id="meterCountLabel"></dt><dd class="num" id="meterCount">--</dd></div>
+        </dl>
+        <p class="meter-note" data-i18n="meter.note"></p>
+      </section>
+    </section>
+
+    <!-- ===== 3. Oscilloscope: a mode of its own, counting is stopped ===== -->
+    <section class="view-scope" id="viewScope" hidden>
+      <div class="scope-tools">
+        <!-- 見る入力: 自分の A0 / 外部検出器 1〜3 の ANA_IN（オーディオジャックから来る相手のピークホールド出力）。
+             複数を同時に選べる切り替えボタン（最後の 1 つは外せない）。
+             v2 と OTAMA のファームだけ（OKOME と v2.1 には無い） -->
+        <!-- V1 だけ: 2 台目の V1 をオシロ専用につなぐ（2 台同時のオシロ） -->
+        <span class="mini" data-v1-only id="link2Box">
+          <button type="button" class="btn btn-line btn-sm" id="btnLink2"><svg class="i"><use href="#i-usb"/></svg><span data-i18n="v1.link2Open">検出器を追加（オシロ用）</span></button>
+          <button type="button" class="btn btn-line btn-sm" id="btnLink2Close" hidden><span data-i18n="v1.link2Close">最後の検出器を外す</span></button>
+          <span class="state" id="link2Info"></span>
+          <label class="mini" id="scopeSyncBox" style="display:none"><input type="checkbox" id="scopeSync"><span data-i18n="scope.sync">同時にトリガー（コインシデンス線）</span></label><button type="button" class="term" id="scopeSyncTerm" data-term="scopeSync" style="display:none"></button>
+        </span>
+        <span class="mini no-links" id="scopeChBox" data-v2-only data-v1-show data-hide-v21>
+          <span id="lblScopeCh" data-i18n="scope.ch">入力</span>
+          <div class="seg" id="scopeCh" role="group" aria-labelledby="lblScopeCh">
+            <button type="button" data-ch="0" class="active" aria-pressed="true" data-i18n="scope.chSelf">自分</button>
+            <button type="button" data-ch="1" aria-pressed="false">外部 1</button>
+            <button type="button" data-ch="2" aria-pressed="false">外部 2</button>
+            <button type="button" data-ch="3" aria-pressed="false">外部 3</button>
+          </div><button type="button" class="term" data-term="scopeCh"></button>
+        </span>
+        <!-- v2.1 のファームには撮り方と再アームが無い（コンパレータのトリガーごとに 1 本） -->
+        <div class="seg" id="scopeTrig" role="group" data-i18n-aria="scope.trigAria" data-hide-v21>
+          <button type="button" data-trig="NORMAL" class="active" aria-pressed="true" data-i18n="scope.trigNormal">トリガー</button>
+          <button type="button" data-trig="FREE" aria-pressed="false" data-i18n="scope.trigFree">連続</button>
+        </div><button type="button" class="term" data-term="scopeTrig" data-hide-v21></button>
+        <label class="mini" for="scopeRate">
+          <span id="lblScopeRate" data-i18n="scope.rate">レート上限 [/s]</span><button type="button" class="term" data-term="scopeRate"></button>
+          <input type="number" id="scopeRate" value="3" min="1" max="20" aria-labelledby="lblScopeRate">
+        </label>
+        <label class="mini" for="scopeRearm" id="scopeRearmBox" data-hide-v21>
+          <span id="lblScopeRearm" data-i18n="scope.rearm">再アーム（しきい値 −）</span><button type="button" class="term" data-term="scopeRearm"></button>
+          <input type="number" id="scopeRearm" value="5" min="0" max="4095" step="1" aria-labelledby="lblScopeRearm">
+        </label>
+        <label class="mini" for="scopePersist">
+          <span id="lblScopePersist" data-i18n="scope.persist">残光</span><button type="button" class="term" data-term="persistence"></button>
+          <input type="number" id="scopePersist" value="20" min="0" max="200" aria-labelledby="lblScopePersist">
+        </label>
+        <label class="mini check"><input type="checkbox" id="scopeAutoY"><span data-i18n="scope.autoY">縦軸を自動で合わせる</span></label>
+        <span class="tools-gap"></span>
+        <button type="button" class="btn btn-line btn-sm" id="scopeFreeze"><svg class="i"><use href="#i-pause"/></svg><span id="scopeFreezeLabel"></span></button>
+        <button type="button" class="btn btn-line btn-sm" id="scopeClear"><svg class="i"><use href="#i-trash"/></svg><span data-i18n="scope.clear">クリア</span></button>
+        <button type="button" class="btn btn-line btn-sm" id="scopeSave"><svg class="i"><use href="#i-download"/></svg><span data-i18n="scope.save">.wfm で保存</span></button>
+      </div>
+      <p class="scope-warn" id="scopeBleWarn" hidden><svg class="i"><use href="#i-alert"/></svg><span data-i18n="scope.bleWarn"></span></p>
+      <div class="scope-wrap" id="scopeWrap">
+        <canvas id="scopeCanvas" tabindex="0" role="slider" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="4095" data-i18n-aria="scope.threshAria"></canvas>
+      </div>
+      <dl class="scope-stats">
+        <div><dt data-i18n="scope.peak">ピーク ADC</dt><dd class="num" id="scopePeak">--</dd></div>
+        <div><dt><span data-i18n="scope.tpeak">t_peak [µs]</span><button type="button" class="term" data-term="tPeak"></button></dt><dd class="num" id="scopeTPeak">--</dd></div>
+        <div><dt data-i18n="scope.frames">波形の数</dt><dd class="num" id="scopeCount">0</dd></div>
+        <div><dt data-i18n="scope.fps">波形/秒</dt><dd class="num" id="scopeFps">0.0</dd></div>
+        <div><dt data-i18n="scope.bad">壊れた行</dt><dd class="num" id="scopeBad">0</dd></div>
+      </dl>
+      <details class="scope-about">
+        <summary><span data-i18n="scope.about">このモードについて</span><svg class="i"><use href="#i-chevron"/></svg></summary>
+        <p data-i18n="scope.desc"></p>
+        <p><span data-i18n="scope.holdNote"></span><button type="button" class="term" data-term="peakHold"></button></p>
+        <p data-i18n="scope.trigNote"></p>
+        <p data-i18n="scope.extNote" data-v2-only data-hide-v21></p>
+        <p data-i18n="scope.fwNote"></p>
+      </details>
+    </section>
+
+    <footer class="foot" id="foot">
+      <span>&copy; 2020&ndash;2026 <a href="https://accel-kitchen.com/" target="_blank" rel="noopener" data-i18n="footer.company">加速キッチン合同会社</a></span>
+      <a href="mailto:info@accel-kitchen.com">info@accel-kitchen.com</a>
+      <span class="foot-v2only" data-i18n="notes.v2only"></span>
+    </footer>
+  </main>
+
+  <!-- ===== Save: always within reach while measuring ===== -->
+  <aside class="rail" id="rail" aria-labelledby="railTitle">
+    <button type="button" class="icon-btn rail-close" id="btnCloseRail" data-i18n-title="common.close"><svg class="i"><use href="#i-close"/></svg></button>
+
+    <section class="rail-sec demo-sec" id="demoSection" hidden>
+      <h2 class="rail-title"><svg class="i"><use href="#i-flask"/></svg><span data-i18n="demo.title">デモの設定</span></h2>
+      <div class="seg seg-wide" id="demoScenario">
+        <button type="button" data-scenario="background" class="active" data-i18n="demo.scBackground">通常</button>
+        <button type="button" data-scenario="source" data-i18n="demo.scSource">線源あり</button>
+        <button type="button" data-scenario="shower" data-i18n="demo.scShower">シャワー</button>
+      </div>
+      <p class="hint" id="demoScenarioInfo"></p>
+      <label class="field">
+        <span id="demoRateLabel"></span>
+        <input type="range" class="range" id="demoRate" min="0" max="100" step="1" value="50">
+      </label>
+      <div class="row">
+        <button type="button" class="btn btn-line btn-sm" id="btnDemoBurst"><svg class="i"><use href="#i-zap"/></svg><span data-i18n="demo.burst">バーストを起こす</span></button>
+        <label class="check"><input type="checkbox" id="demoSound"><span id="demoSoundLabel" data-i18n="demo.sound">ブザー音を鳴らす</span></label>
+      </div>
+      <p class="hint num-hint" id="demoInfo"></p>
+    </section>
+
+    <section class="rail-sec">
+      <h2 class="rail-title" data-i18n="meas.title">測定</h2>
+
+      <div class="block" id="timerBlock">
+        <h3 class="block-title" data-i18n="timer.title">測定時間の予約</h3>
+        <div class="frow">
+          <select id="timerMode" aria-label="mode">
+            <option value="elapsed" data-i18n="timer.modeElapsed">経過時間（分）</option>
+            <option value="live" data-i18n="timer.modeLive">ライブタイム（分）</option>
+            <option value="counts" data-i18n="timer.modeCounts">件数</option>
+          </select>
+          <input type="number" class="num-input" id="timerAmount" value="10" min="0.1" step="any" aria-label="amount">
+        </div>
+        <div class="row">
+          <button type="button" class="btn btn-line btn-sm" id="btnTimerStart"><svg class="i"><use href="#i-play"/></svg><span data-i18n="timer.start">予約して始める</span></button>
+          <button type="button" class="btn btn-line btn-sm" id="btnTimerCancel" hidden><svg class="i"><use href="#i-close"/></svg><span data-i18n="timer.cancel">予約をやめる</span></button>
+        </div>
+        <p class="state num-hint" id="timerStatus" hidden></p>
+        <p class="hint" data-i18n="timer.hint"></p>
+      </div>
+
+      <div class="block">
+        <label class="check"><input type="checkbox" id="pcSound"><span data-i18n="pcsound.label">このパソコンで音を鳴らす</span></label>
+        <p class="hint" data-i18n="pcsound.hint"></p>
+      </div>
+    </section>
+
+    <section class="rail-sec">
+      <h2 class="rail-title" id="railTitle" data-i18n="save.title">保存</h2>
+
+      <div class="block">
+        <h3 class="block-title" data-i18n="autosave.title">自動保存</h3>
+        <p class="hint" id="autoSaveIntro" data-i18n="autosave.intro"></p>
+        <div class="autosave-status" id="autoSaveStatus" hidden></div>
+        <div class="row">
+          <button type="button" class="btn btn-primary" id="btnSelectFolder"><svg class="i"><use href="#i-folder"/></svg><span id="selectFolderLabel"></span></button>
+        </div>
+        <label class="field field-row" for="autoSaveFormat">
+          <span><span id="lblAutoFormat" data-i18n="autosave.format">形式</span><button type="button" class="term" data-term="format"></button></span>
+          <select id="autoSaveFormat" aria-labelledby="lblAutoFormat">
+            <option value="dat" data-i18n="autosave.datOnly">.dat</option>
+            <option value="csv" data-i18n="autosave.csvOnly">.csv</option>
+            <option value="both" data-i18n="autosave.both">.dat と .csv</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="block">
+        <label class="field">
+          <span data-i18n="file.comment">メモ</span>
+          <textarea id="fileComment" rows="2" data-i18n-placeholder="file.commentPlaceholder"></textarea>
+          <small class="hint" data-i18n="file.commentHint"></small>
+        </label>
+      </div>
+
+      <div class="block">
+        <h3 class="block-title" data-i18n="file.download">ダウンロード</h3>
+        <div class="row">
+          <button type="button" class="btn btn-line" id="btnExportDat" disabled><svg class="i"><use href="#i-download"/></svg><span data-i18n="file.downloadDat">.dat で保存</span></button>
+          <button type="button" class="btn btn-line" id="btnExportCsv" disabled><svg class="i"><use href="#i-download"/></svg><span data-i18n="file.downloadCsv">.csv で保存</span></button>
+        </div>
+        <p class="hint" id="exportStatus" hidden></p>
+        <p class="warn-text" id="memWarning" hidden></p>
+      </div>
+    </section>
+
+    <section class="rail-sec rail-end">
+      <button type="button" class="btn btn-danger" id="btnClearData"><svg class="i"><use href="#i-trash"/></svg><span data-i18n="file.clearData">データを消去して最初から</span></button>
+      <p class="hint" data-i18n="file.clearHint"></p>
+    </section>
+  </aside>
+</div>
+
+<button type="button" class="save-fab" id="btnSaveFab" aria-controls="rail"><svg class="i"><use href="#i-folder"/></svg><span data-i18n="save.fab">保存</span><span class="fab-dot" id="fabDot"></span></button>
+
+<!-- ===== Advanced settings: out of the way until needed ===== -->
+<aside class="drawer" id="drawer" role="dialog" aria-labelledby="drawerTitle" aria-hidden="true">
+  <div class="drawer-head">
+    <h2 id="drawerTitle" data-i18n="advanced.title">詳細設定</h2>
+    <button type="button" class="icon-btn" id="btnCloseDrawer" data-i18n-title="common.close"><svg class="i"><use href="#i-close"/></svg></button>
+  </div>
+  <nav class="drawer-nav" id="drawerNav">
+    <a href="#adv-trigger" data-i18n="adv.trigger">トリガーとしきい値</a>
+    <a href="#adv-features" data-i18n="adv.features">検出器の機能</a>
+    <a href="#adv-ring" data-otama-only data-i18n="adv.ring">LED リング</a>
+    <a href="#adv-sound" data-i18n="adv.soundVib">音と振動</a>
+    <a href="#adv-display" data-i18n="adv.display">表示</a>
+    <a href="#adv-connection" data-i18n="adv.connection">接続</a>
+    <a href="#adv-upload" data-i18n="adv.upload">サーバー送信</a>
+    <a href="#adv-help" data-i18n="adv.help">ヘルプ</a>
+  </nav>
+  <div class="drawer-body" id="drawerBody">
+    <p class="drawer-note" id="drawerOffline"><svg class="i"><use href="#i-info"/></svg><span data-i18n="advanced.offline"></span></p>
+
+    <!-- Trigger and thresholds -->
+    <details class="adv" id="adv-trigger" open>
+      <summary><span data-i18n="adv.trigger">トリガーとしきい値</span><svg class="i"><use href="#i-chevron"/></svg></summary>
+      <div class="adv-body">
+        <div class="group" data-v2-only>
+          <div class="group-head"><h3 data-i18n="trigger.title">トリガーモード</h3><button type="button" class="term" data-term="triggerMode"></button></div>
+          <div class="seg" id="modeSelect">
+            <button type="button" data-mode="DIGITAL" disabled>Digital</button>
+            <button type="button" data-mode="DUAL" disabled>Dual</button>
+            <button type="button" data-mode="ANALOG" disabled>Analog</button>
+          </div>
+          <p class="state" id="modeInfo"></p>
+          <p class="hint" data-i18n="trigger.desc"></p>
+        </div>
+
+        <!-- V1 だけ: Master / Slave（SET_MODE:0|1）。V2 のトリガーモードの代わり -->
+        <div class="group" data-v1-only>
+          <div class="group-head"><h3 data-i18n="v1.modeTitle">Master / Slave</h3></div>
+          <div class="seg" id="v1ModeSelect">
+            <button type="button" data-v1mode="0" disabled>Master</button>
+            <button type="button" data-v1mode="1" disabled>Slave</button>
+          </div>
+          <p class="state" id="v1ModeInfo"></p>
+          <p class="hint" data-i18n="v1.modeDesc"></p>
+        </div>
+
+        <div class="group">
+          <div class="group-head"><h3 id="lblThresh" data-i18n="thresh.signalLabel">信号しきい値（0〜4095）</h3><button type="button" class="term" data-term="threshold"></button></div>
+          <div class="frow">
+            <input type="number" class="num-input" id="threshSignal" min="0" max="4095" value="120" aria-labelledby="lblThresh">
+            <button type="button" class="btn btn-line btn-sm" id="btnSetThresh" disabled data-i18n="common.set">設定</button>
+            <button type="button" class="icon-btn" id="btnGetThresh" disabled data-i18n-title="common.get"><svg class="i"><use href="#i-refresh"/></svg></button>
+          </div>
+          <div class="frow" data-v1-only>
+            <label class="field field-inline"><span data-i18n="v1.resetLabel">リセットしきい値</span><input type="number" class="num-input" id="threshReset" min="0" max="4095" value="100"></label>
+          </div>
+          <p class="field-msg" id="threshMsg" hidden></p>
+          <p class="state" id="threshInfo"></p>
+          <div class="frow">
+            <label class="field field-inline" data-v1-esp><span data-i18n="thresh.marginLabel">自動校正のマージン</span><input type="number" class="num-input" id="autoMargin" min="0" max="4095" value="50"></label>
+            <button type="button" class="btn btn-line btn-sm" id="btnAutoThresh" disabled><svg class="i"><use href="#i-refresh"/></svg><span data-i18n="thresh.autoCal">自動校正</span></button>
+            <button type="button" class="term" data-term="autoCal"></button>
+          </div>
+          <p class="field-msg" id="marginMsg" hidden></p>
+          <p class="hint" data-i18n="thresh.autoDesc"></p>
+        </div>
+
+        <!-- V1（ESP32-S3 版のファームだけ）: 波高のとり方、コインシデンスの判定、カウンタのリセット -->
+        <div class="group" data-v1-only data-v1-esp>
+          <div class="frow">
+            <label class="field field-inline"><span data-i18n="v1.sampleLabel">波高のとり方</span>
+              <select id="v1Sample" disabled>
+                <option value="PEAK" data-i18n="v1.samplePeak">ピークを追う（おすすめ）</option>
+                <option value="SINGLE" data-i18n="v1.sampleSingle">もう一度読む（Nano と同じ）</option>
+              </select></label>
+          </div>
+          <div class="frow">
+            <label class="field field-inline"><span data-i18n="v1.coincLabel">コインシデンスの判定</span>
+              <select id="v1Coinc" disabled>
+                <option value="SLAVE" data-i18n="v1.coincSlave">Slave 側で判定（Nano と同じ）</option>
+                <option value="OFF" data-i18n="v1.coincOff">判定しない</option>
+                <option value="PAIR" data-i18n="v1.coincPair">両方で判定（対称）</option>
+              </select></label>
+          </div>
+          <div class="frow">
+            <button type="button" class="btn btn-line btn-sm" id="btnV1Reset" disabled><svg class="i"><use href="#i-refresh"/></svg><span data-i18n="v1.resetCounter">カウンタを 0 に戻す</span></button>
+          </div>
+          <p class="state" id="v1Info"></p>
+        </div>
+
+        <!-- OKOME だけ: SiPM のバイアス電圧（GET_HV / SET_HV）。他の機種では隠れている -->
+        <div class="group" data-okome-only id="hvGroup">
+          <div class="group-head"><h3 id="lblHv" data-i18n="hv.title">SiPM のバイアス電圧（HV）</h3></div>
+          <div class="seg" id="hvSelect" role="group" aria-labelledby="lblHv">
+            <button type="button" data-hv="25.9" disabled>25.9 V</button>
+            <button type="button" data-hv="27.1" disabled>27.1 V</button>
+            <button type="button" data-hv="27.9" disabled>27.9 V</button>
+          </div>
+          <p class="state" id="hvInfo"></p>
+          <div class="frow" id="hvAfter" hidden>
+            <p class="hint" data-i18n="hv.changed"></p>
+            <button type="button" class="btn btn-line btn-sm" id="btnHvAuto"><svg class="i"><use href="#i-refresh"/></svg><span data-i18n="hv.autoNow">自動校正する</span></button>
+          </div>
+          <p class="hint" data-i18n="hv.desc"></p>
+        </div>
+
+        <div class="group" data-v2-only data-hide-v21>
+          <div class="group-head"><h3 id="lblPwm" data-i18n="pwm.label">コンパレータしきい値</h3><button type="button" class="term" data-term="pwm"></button></div>
+          <div class="frow">
+            <input type="number" class="num-input" id="pwmDuty" min="0" max="255" value="96" aria-labelledby="lblPwm">
+            <button type="button" class="btn btn-line btn-sm" id="btnSetPwm" disabled data-i18n="common.set">設定</button>
+            <button type="button" class="icon-btn" id="btnGetPwm" disabled data-i18n-title="common.get"><svg class="i"><use href="#i-refresh"/></svg></button>
+          </div>
+          <p class="field-msg" id="pwmMsg" hidden></p>
+          <p class="state" id="pwmInfo"></p>
+          <div class="frow">
+            <label class="field field-inline"><span data-i18n="pwm.targetLabel">Auto PWM の目標</span><input type="number" class="num-input" id="pwmTarget" min="0" max="100000" value="50"></label>
+            <button type="button" class="btn btn-line btn-sm" id="btnAutoPwm" disabled><svg class="i"><use href="#i-refresh"/></svg><span data-i18n="pwm.auto">Auto PWM</span></button>
+          </div>
+          <p class="field-msg" id="pwmTargetMsg" hidden></p>
+          <p class="hint" data-i18n="pwm.desc"></p>
+        </div>
+
+        <!-- v2.1 だけ: コンパレータのしきい値 VTH（MCP4728 ch A、0.5 mV 刻み）。PWM の代わり -->
+        <div class="group" data-v21-only>
+          <div class="group-head"><h3 id="lblVth" data-i18n="vth.label">コンパレータのしきい値 VTH [mV]</h3><button type="button" class="term" data-term="vth"></button></div>
+          <div class="frow">
+            <input type="number" class="num-input" id="vthMv" min="0" max="2047.5" step="0.5" value="212" aria-labelledby="lblVth">
+            <button type="button" class="btn btn-line btn-sm" id="btnSetVth" disabled data-i18n="common.set">設定</button>
+            <button type="button" class="icon-btn" id="btnGetVth" disabled data-i18n-title="common.get"><svg class="i"><use href="#i-refresh"/></svg></button>
+          </div>
+          <p class="field-msg" id="vthMsg" hidden></p>
+          <p class="state" id="vthInfo"></p>
+          <div class="frow">
+            <label class="field field-inline"><span data-i18n="vth.targetLabel">目標 [回/秒]</span><input type="number" class="num-input" id="vthTarget" min="1" max="100000" value="50"></label>
+            <label class="field field-inline"><span data-i18n="vth.marginLabel">余裕 [mV]</span><input type="number" class="num-input" id="vthMargin" min="0" max="200" step="0.5" value="4"></label>
+            <button type="button" class="btn btn-line btn-sm" id="btnAutoVth" disabled><svg class="i"><use href="#i-refresh"/></svg><span data-i18n="vth.auto">自動で合わせる</span></button>
+          </div>
+          <p class="field-msg" id="vthAutoMsg" hidden></p>
+          <p class="state" id="vthResult" hidden></p>
+          <p class="hint" data-i18n="vth.desc"></p>
+        </div>
+
+        <!-- v2.1 だけ: ベースライン（MCP4728 ch C）と較正、A0 のノイズ -->
+        <div class="group" data-v21-only>
+          <div class="group-head"><h3 data-i18n="cal.title">ベースラインと較正</h3><button type="button" class="term" data-term="baseline"></button></div>
+          <p class="state" id="calInfo" style="white-space:pre-line"></p>
+          <p class="field-msg" id="calLow" hidden data-i18n="cal.low"></p>
+          <p class="field-msg" id="calWarn" hidden></p>
+          <div class="frow">
+            <button type="button" class="btn btn-line btn-sm" id="btnCalibrate" disabled><svg class="i"><use href="#i-refresh"/></svg><span data-i18n="cal.calibrate">まとめて較正</span></button>
+            <button type="button" class="icon-btn" id="btnGetBase" disabled data-i18n-title="cal.getBase"><svg class="i"><use href="#i-refresh"/></svg></button>
+          </div>
+          <div class="frow">
+            <label class="field field-inline"><span data-i18n="cal.liftLabel">持ち上げ [mV]</span><input type="number" class="num-input" id="baseLift" min="10" max="300" value="90"></label>
+            <button type="button" class="btn btn-line btn-sm" id="btnAutoBase" disabled><span data-i18n="cal.autoBase">ベースラインだけ合わせる</span></button>
+          </div>
+          <p class="field-msg" id="baseMsg" hidden></p>
+          <div class="frow">
+            <label class="field field-inline"><span data-i18n="noise.msLabel">測る時間</span>
+              <select id="noiseMs"><option value="1000">1 s</option><option value="2000" selected>2 s</option><option value="5000">5 s</option><option value="10000">10 s</option></select></label>
+            <button type="button" class="btn btn-line btn-sm" id="btnNoise" disabled><span data-i18n="noise.run">ノイズを測る</span></button>
+            <button type="button" class="term" data-term="noise"></button>
+          </div>
+          <p class="state" id="noiseInfo" hidden></p>
+          <p class="hint" data-i18n="cal.desc"></p>
+        </div>
+
+        <!-- v2.1 だけ: HV は 29.0 V 固定で、見るだけ（テスターの値で読みの係数を合わせられる） -->
+        <div class="group" data-v21-only>
+          <div class="group-head"><h3 data-i18n="hvmon.title">SiPM の電圧（HV）</h3><button type="button" class="term" data-term="hvmon"></button></div>
+          <div class="frow">
+            <p class="state" id="hvMonInfo"></p>
+            <button type="button" class="icon-btn" id="btnGetHvMon" disabled data-i18n-title="common.get"><svg class="i"><use href="#i-refresh"/></svg></button>
+          </div>
+          <p class="field-msg" id="hvMonWarn" hidden data-i18n="hvmon.warn"></p>
+          <div class="frow">
+            <label class="field field-inline"><span data-i18n="hvmon.calLabel">テスターで測った電圧 [V]</span><input type="number" class="num-input" id="hvCalV" min="20" max="40" step="0.01" placeholder="29.00"></label>
+            <button type="button" class="btn btn-line btn-sm" id="btnHvCal" disabled data-i18n="hvmon.cal">読みを合わせる</button>
+          </div>
+          <p class="field-msg" id="hvCalMsg" hidden></p>
+          <p class="hint" data-i18n="hvmon.desc"></p>
+        </div>
+      </div>
+    </details>
+
+    <!-- Feature switches -->
+    <details class="adv" id="adv-features" data-v1-esp>
+      <summary><span data-i18n="adv.features">検出器の機能</span><svg class="i"><use href="#i-chevron"/></svg></summary>
+      <div class="adv-body">
+        <p class="hint" data-i18n="feat.desc"></p>
+        <ul class="switches">
+          <li data-v2-only><span id="lblFeatSd" data-i18n="feat.sd">microSD に記録</span><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="lblFeatSd" data-feature="SD" disabled><span class="knob"></span></button></li>
+          <li data-v2-only><span><span id="lblFeatExt" data-i18n="feat.ext">外部検出器の読み取り</span><button type="button" class="term" data-term="external"></button></span><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="lblFeatExt" data-feature="EXT" disabled><span class="knob"></span></button></li>
+          <li><span id="lblFeatOled" data-i18n="feat.oled">OLED 画面</span><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="lblFeatOled" data-feature="OLED" disabled><span class="knob"></span></button></li>
+          <li data-v2-only data-hide-v21 data-v1-show data-v1-esp><span id="lblFeatLed" data-i18n="feat.led">検出表示 LED</span><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="lblFeatLed" data-feature="LED" disabled><span class="knob"></span></button></li>
+          <li data-hide-v1><span id="lblFeatBuzzer" data-i18n="feat.buzzer">ブザー</span><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="lblFeatBuzzer" data-feature="BUZZER" disabled><span class="knob"></span></button></li>
+          <li data-hide-v1><span id="lblFeatVib" data-i18n="feat.vib">振動モーター</span><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="lblFeatVib" data-feature="VIB" disabled><span class="knob"></span></button></li>
+          <li data-v2-only data-hide-v21 data-hide-otama><span id="lblFeatGps" data-i18n="feat.gps">GPS モジュール</span><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="lblFeatGps" data-feature="GPS" disabled><span class="knob"></span></button></li>
+        </ul>
+        <div id="gpsBox" data-v2-only data-hide-v21 data-hide-otama hidden>
+          <p class="hint" id="gpsInfo" style="white-space:pre-line"></p>
+          <button type="button" class="btn btn-line btn-sm" id="btnGpsToUpload" hidden data-i18n="gps.useForUpload">この位置を送信設定の緯度・経度に入れる</button>
+        </div>
+        <div class="group" id="sdGroup" data-v2-only data-hide-v21>
+          <div class="group-head"><h3 data-i18n="sdx.title">microSD のログを取り込む（USB）</h3></div>
+          <p class="hint" data-i18n="sdx.hint"></p>
+          <div class="row">
+            <button type="button" class="btn btn-line btn-sm" id="btnSdList" disabled><svg class="i"><use href="#i-refresh"/></svg><span data-i18n="sdx.list">ファイルの一覧を読む</span></button>
+          </div>
+          <p class="state" id="sdState" hidden></p>
+          <ul class="sd-files" id="sdFiles"></ul>
+        </div>
+      </div>
+    </details>
+
+    <!-- OTAMA だけ: LED リング（RING-PROTOCOL.md）。他の機種では隠れている -->
+    <details class="adv" id="adv-ring" data-otama-only>
+      <summary><span data-i18n="adv.ring">LED リング</span><svg class="i"><use href="#i-chevron"/></svg></summary>
+      <div class="adv-body">
+        <p class="hint" data-i18n="ring.desc"></p>
+        <p class="ring-note" id="ringFwNote" hidden></p>
+        <ul class="switches">
+          <li><span id="lblRingOn" data-i18n="ring.on">リングを光らせる</span><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="lblRingOn" id="ringOnSw" disabled><span class="knob"></span></button></li>
+        </ul>
+        <p class="hint" data-i18n="ring.onHint"></p>
+
+        <div class="group">
+          <div class="group-head"><h3 id="lblRingBr" data-i18n="ring.brTitle">明るさ</h3></div>
+          <div class="frow ring-row">
+            <input type="range" class="range" id="ringBr" min="4" max="120" step="1" value="48" aria-labelledby="lblRingBr" disabled>
+            <output class="ring-val" id="ringBrVal">48</output>
+          </div>
+          <p class="hint" data-i18n="ring.brHint"></p>
+        </div>
+
+        <div class="group">
+          <div class="group-head"><h3 id="lblRingStyle" data-i18n="ring.styleTitle">光り方</h3></div>
+          <div class="seg" id="ringStyle" role="group" aria-labelledby="lblRingStyle">
+            <button type="button" data-v="0" disabled data-i18n="ring.style0">ふわっと</button>
+            <button type="button" data-v="1" disabled data-i18n="ring.style1">きらっと</button>
+            <button type="button" data-v="2" disabled data-i18n="ring.style2">さざ波</button>
+          </div>
+          <p class="hint" id="ringStyleDesc"></p>
+        </div>
+
+        <div class="group">
+          <div class="group-head"><h3 id="lblRingPal" data-i18n="ring.palTitle">色の割り当て</h3></div>
+          <div class="seg" id="ringPal" role="group" aria-labelledby="lblRingPal">
+            <button type="button" data-v="0" disabled data-i18n="ring.pal0">虹（青→赤）</button>
+            <button type="button" data-v="1" disabled data-i18n="ring.pal1">色覚に優しい</button>
+          </div>
+          <canvas class="ring-swatch" id="ringSwatch" width="480" height="28" role="img" data-i18n-aria="ring.swatchAria"></canvas>
+          <div class="ring-swatch-cap"><span data-i18n="ring.swSmall">信号が小さい</span><span data-i18n="ring.swLarge">信号が大きい</span></div>
+          <p class="hint" id="ringPalDesc"></p>
+        </div>
+
+        <div class="group">
+          <div class="group-head"><h3 id="lblRingIdle" data-i18n="ring.idleTitle">待機中の表示</h3></div>
+          <div class="seg" id="ringIdle" role="group" aria-labelledby="lblRingIdle">
+            <button type="button" data-v="0" disabled data-i18n="ring.idle0">消灯</button>
+            <button type="button" data-v="1" disabled data-i18n="ring.idle1">白い点</button>
+            <button type="button" data-v="2" disabled data-i18n="ring.idle2">呼吸</button>
+          </div>
+          <p class="hint" id="ringIdleDesc"></p>
+        </div>
+
+        <ul class="switches">
+          <li><span><span id="lblRingRare" data-i18n="ring.rare">大きな信号は 2 回光る</span></span><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="lblRingRare" id="ringRareSw" disabled><span class="knob"></span></button></li>
+        </ul>
+        <p class="hint" data-i18n="ring.rareHint"></p>
+
+        <div class="group">
+          <div class="group-head"><h3 id="lblRingPrev" data-i18n="ring.prevTitle">試し光り</h3></div>
+          <div class="frow ring-row">
+            <input type="range" class="range" id="ringPrevX" min="0" max="100" step="1" value="30" aria-labelledby="lblRingPrev" disabled>
+            <output class="ring-val" id="ringPrevVal">30</output>
+          </div>
+          <div class="frow">
+            <button type="button" class="btn btn-quiet btn-sm" id="btnRingPreview" disabled><svg class="i"><use href="#i-play"/></svg><span data-i18n="ring.prevBtn">この大きさで光らせる</span></button>
+            <button type="button" class="btn btn-quiet btn-sm" id="btnRingWiring" disabled><svg class="i"><use href="#i-wave"/></svg><span data-i18n="ring.wiringBtn">配線テスト</span></button>
+          </div>
+          <p class="hint" data-i18n="ring.prevHint"></p>
+          <p class="state" id="ringMsg"></p>
+        </div>
+      </div>
+    </details>
+
+    <!-- Beep and vibration -->
+    <details class="adv" id="adv-sound">
+      <summary><span data-i18n="adv.soundVib">音と振動</span><svg class="i"><use href="#i-chevron"/></svg></summary>
+      <div class="adv-body">
+        <div class="group">
+          <div class="group-head"><svg class="i"><use href="#i-speaker"/></svg><h3 data-i18n="beep.title">ブザー</h3></div>
+          <p class="hint" data-i18n="beep.desc"></p>
+          <div class="frow">
+            <label class="field field-inline"><span data-i18n="beep.minLabel">最低 Hz</span><input type="number" class="num-input" id="beepMin" min="50" max="20000" step="1" value="500"></label>
+            <label class="field field-inline"><span data-i18n="beep.maxLabel">最高 Hz</span><input type="number" class="num-input" id="beepMax" min="50" max="20000" step="1" value="4000"></label>
+            <label class="field field-inline"><span data-i18n="beep.msLabel">長さ ms</span><input type="number" class="num-input" id="beepMs" min="1" max="500" step="1" value="25"></label>
+          </div>
+          <div class="frow">
+            <button type="button" class="btn btn-line btn-sm" id="btnSetBeep" disabled data-i18n="common.set">設定</button>
+            <button type="button" class="btn btn-quiet btn-sm" id="btnTestBeep" disabled><svg class="i"><use href="#i-speaker"/></svg><span data-i18n="beep.test">鳴らしてみる</span></button>
+          </div>
+          <p class="field-msg" id="beepMsg" hidden></p>
+          <p class="state" id="beepInfo"></p>
+        </div>
+        <div class="group">
+          <div class="group-head"><svg class="i"><use href="#i-vibrate"/></svg><h3 data-i18n="vib.title">振動</h3></div>
+          <p class="hint" data-i18n="vib.desc"></p>
+          <div class="frow">
+            <label class="field field-inline"><span data-i18n="vib.minLabel">最短 ms</span><input type="number" class="num-input" id="vibMin" min="1" max="500" step="1" value="20"></label>
+            <label class="field field-inline"><span data-i18n="vib.maxLabel">最長 ms</span><input type="number" class="num-input" id="vibMax" min="1" max="500" step="1" value="120"></label>
+          </div>
+          <div class="frow">
+            <button type="button" class="btn btn-line btn-sm" id="btnSetVib" disabled data-i18n="common.set">設定</button>
+            <button type="button" class="btn btn-quiet btn-sm" id="btnTestVib" disabled><svg class="i"><use href="#i-vibrate"/></svg><span data-i18n="vib.test">振動させてみる</span></button>
+          </div>
+          <p class="field-msg" id="vibMsg" hidden></p>
+          <p class="state" id="vibInfo"></p>
+        </div>
+      </div>
+    </details>
+
+    <!-- Display -->
+    <details class="adv" id="adv-display">
+      <summary><span data-i18n="adv.display">表示</span><svg class="i"><use href="#i-chevron"/></svg></summary>
+      <div class="adv-body">
+        <div class="group">
+          <div class="group-head"><h3 data-i18n="refresh.title">グラフの更新間隔</h3></div>
+          <p class="hint" data-i18n="refresh.desc"></p>
+          <div class="frow">
+            <div class="seg" id="refreshSelect">
+              <button type="button" data-interval="1000" data-i18n="refresh.s1">1 秒</button>
+              <button type="button" data-interval="3000" class="active" data-i18n="refresh.s3">3 秒</button>
+              <button type="button" data-interval="10000" data-i18n="refresh.s10">10 秒</button>
+              <button type="button" data-interval="manual" data-i18n="refresh.manual">手動</button>
+            </div>
+            <button type="button" class="btn btn-line btn-sm" id="btnRefreshNow" disabled><svg class="i"><use href="#i-refresh"/></svg><span data-i18n="refresh.now">今すぐ更新</span></button>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <!-- Connection -->
+    <details class="adv" id="adv-connection">
+      <summary><span data-i18n="adv.connection">接続</span><svg class="i"><use href="#i-chevron"/></svg></summary>
+      <div class="adv-body">
+        <div class="group" id="connDetailGroup">
+          <div class="group-head"><h3 data-i18n="conn.detailTitle">接続先</h3></div>
+          <ul class="conn-detail" id="connDetail"></ul>
+        </div>
+        <div class="group">
+          <div class="group-head"><h3 id="lblAdvBleName" data-i18n="conn.bleNameAdv">Bluetooth の名前</h3></div>
+          <div class="frow">
+            <input type="text" id="advBleName" maxlength="19" placeholder="CosmicRay" spellcheck="false" autocomplete="off" aria-labelledby="lblAdvBleName">
+            <button type="button" class="btn btn-line btn-sm" id="btnSetBleName" disabled data-i18n="conn.renameReboot">名前を変えて再起動</button>
+          </div>
+          <p class="field-msg" id="bleNameMsg" hidden></p>
+          <p class="state" id="bleNameInfo"></p>
+        </div>
+        <div class="group">
+          <div class="group-head"><h3 id="lblBaud" data-i18n="conn.baud">ボーレート（USB）</h3></div>
+          <div class="frow">
+            <select id="advBaudRate" aria-labelledby="lblBaud">
+              <option value="9600" selected>9600</option>
+              <option value="115200">115200</option>
+            </select>
+          </div>
+          <p class="hint" data-i18n="conn.baudHint"></p>
+        </div>
+      </div>
+    </details>
+
+    <!-- Server upload -->
+    <details class="adv" id="adv-upload" data-hide-v1>
+      <summary><span data-i18n="adv.upload">サーバー送信</span><svg class="i"><use href="#i-chevron"/></svg></summary>
+      <div class="adv-body">
+        <p class="hint" data-i18n="upload.desc"></p>
+        <label class="field"><span data-i18n="upload.server">サーバー URL</span><input type="url" id="uploadServer" value="https://cosmicray.accel-kitchen.com" readonly tabindex="-1"></label>
+        <p class="hint"><a id="linkServerSettings" href="https://cosmicray.accel-kitchen.com" target="_blank" rel="noopener" data-i18n="upload.serverOpen">観測サーバーのページを開く（観測局の登録・グラフ・地図）</a></p>
+        <div class="frow frow-fill">
+          <label class="field"><span data-i18n="upload.stationId">観測局 ID</span><input type="text" id="uploadStationId" autocomplete="username" maxlength="64"></label>
+          <label class="field"><span data-i18n="upload.password">パスワード</span><input type="password" id="uploadPassword" autocomplete="current-password"></label>
+        </div>
+        <label class="check"><input type="checkbox" id="uploadRemember"><span data-i18n="upload.remember">このパソコンにパスワードを保存する</span></label>
+        <p class="warn-text" id="uploadRememberWarn" hidden data-i18n="upload.rememberWarn"></p>
+        <label class="field"><span data-i18n="upload.deviceLabel">装置ラベル</span><input type="text" id="uploadDeviceLabel" maxlength="32" data-i18n-placeholder="upload.deviceLabelPlaceholder"></label>
+        <div class="frow frow-fill">
+          <label class="field"><span data-i18n="upload.lat">緯度</span><input type="number" class="num-input" id="uploadLat" step="0.000001" min="-90" max="90"></label>
+          <label class="field"><span data-i18n="upload.lon">経度</span><input type="number" class="num-input" id="uploadLon" step="0.000001" min="-180" max="180"></label>
+        </div>
+        <label class="field"><span data-i18n="upload.decimate">送る量</span>
+          <select id="uploadDecimate">
+            <option value="1" data-i18n="upload.decAll">全イベント</option>
+            <option value="10" data-i18n="upload.dec10">10 件に 1 件</option>
+            <option value="100" data-i18n="upload.dec100">100 件に 1 件</option>
+          </select>
+        </label>
+        <div class="frow">
+          <button type="button" class="btn btn-line btn-sm" id="btnUploadLogin" data-i18n="upload.login">ログイン</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnUploadStart" disabled><svg class="i"><use href="#i-cloud"/></svg><span data-i18n="upload.start">送信開始</span></button>
+          <button type="button" class="btn btn-line btn-sm" id="btnUploadStop" disabled><svg class="i"><use href="#i-stop"/></svg><span data-i18n="upload.stop">送信停止</span></button>
+        </div>
+        <div class="frow">
+          <button type="button" class="btn btn-quiet btn-sm" id="btnUploadResend" disabled><svg class="i"><use href="#i-refresh"/></svg><span data-i18n="upload.resend">未送信のデータを再送</span></button>
+          <button type="button" class="btn btn-quiet btn-sm" id="btnUploadLogout" disabled data-i18n="upload.logout">ログアウト</button>
+        </div>
+        <div class="upload-status" id="uploadStatus"></div>
+        <div class="hint upload-counters" id="uploadCounters"></div>
+      </div>
+    </details>
+
+    <!-- Help -->
+    <details class="adv" id="adv-help">
+      <summary><span data-i18n="adv.help">ヘルプ</span><svg class="i"><use href="#i-chevron"/></svg></summary>
+      <div class="adv-body">
+        <p class="help-links">
+          <a class="btn btn-line btn-sm" href="manual.html" target="_blank" rel="noopener"><svg class="i"><use href="#i-book"/></svg><span data-i18n="nav.manualOpen">マニュアルを開く</span></a>
+          <a class="btn btn-line btn-sm" href="plotter.html" target="_blank" rel="noopener"><svg class="i"><use href="#i-chart"/></svg><span data-i18n="nav.plotterOpen">保存したデータを解析する</span></a>
+        </p>
+        <div class="group">
+          <div class="group-head"><h3 data-i18n="diag.title">診断レポートと設定の控え</h3></div>
+          <p class="hint" data-i18n="diag.hint"></p>
+          <div class="row">
+            <button type="button" class="btn btn-line btn-sm" id="btnDiagReport"><svg class="i"><use href="#i-download"/></svg><span data-i18n="diag.report">診断レポートを保存</span></button>
+          </div>
+          <label class="check"><input type="checkbox" id="diagPrivate"><span data-i18n="diag.private">位置（GPS）と Bluetooth アドレスも入れる</span></label>
+          <div class="row">
+            <button type="button" class="btn btn-line btn-sm" id="btnSettingsExport"><svg class="i"><use href="#i-download"/></svg><span data-i18n="diag.export">設定を書き出す</span></button>
+            <label class="btn btn-line btn-sm" id="lblSettingsImport"><svg class="i"><use href="#i-folder"/></svg><span data-i18n="diag.import">設定を読み込む</span><input type="file" id="settingsImport" accept=".json,application/json" hidden></label>
+          </div>
+          <p class="field-msg" id="diagMsg" hidden></p>
+        </div>
+        <ul class="notes">
+          <li data-i18n="notes.chrome"></li>
+          <li data-i18n="notes.usb"></li>
+          <li data-i18n="notes.ble"></li>
+          <li data-i18n="notes.https"></li>
+          <li data-i18n="notes.adc"></li>
+          <li data-i18n="notes.v2only"></li>
+          <li data-i18n="notes.csv"></li>
+        </ul>
+      </div>
+    </details>
+  </div>
+</aside>
+
+<!-- Confirmations (scope, clear data, rename) -->
+<dialog class="dlg" id="dlg" aria-labelledby="dlgTitle">
+  <form method="dialog">
+    <h2 class="dlg-title" id="dlgTitle"></h2>
+    <div class="dlg-body" id="dlgBody"></div>
+    <label class="check" id="dlgSkipWrap" hidden><input type="checkbox" id="dlgSkip"><span data-i18n="dlg.skip">次回からこの確認を表示しない</span></label>
+    <div class="dlg-actions">
+      <button type="submit" value="cancel" class="btn btn-quiet" id="dlgCancel" data-i18n="common.cancel">やめる</button>
+      <button type="submit" value="ok" class="btn btn-primary" id="dlgOk">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Glossary popover -->
+<div class="pop" id="pop" role="tooltip" hidden>
+  <strong class="pop-title" id="popTitle"></strong>
+  <p class="pop-body" id="popBody"></p>
+</div>
+
+<script src="assets/js/i18n.js?v=20261224"></script>
+<script src="assets/js/core.js?v=20261223"></script>
+<script src="assets/js/charts.js?v=20261223"></script>
+<script src="assets/js/ui.js?v=20261224"></script>
+<script src="assets/js/meter.js?v=20261223"></script>
+<script src="assets/js/desktop.js?v=20261223"></script>
+</body>
+</html>
