@@ -129,13 +129,20 @@
 
   <!-- ===================================================== 調整 ===================================================== -->
   <div class="f4-view" data-view="tune" hidden>
+    <div class="f4-banner warn" id="aVthBanner" hidden><span data-t="avBanner"></span><button type="button" class="btn btn-line btn-sm" id="aVthGo" data-t="avGo">自動調整する</button><button type="button" class="btn btn-line btn-sm" id="aVthLater" data-t="avLater">あとで</button></div>
     <section class="f4-scope">
       <div class="f4-scope-bar">
         <label><input type="checkbox" id="scopeOn" checked><span data-t="scopeRun">オシロを動かす</span></label>
         <span class="f4-chips" id="chips"></span>
         <span data-t="trigMode">撮り方</span>
         <span class="f4-seg" id="trigMode"><button type="button" data-v="NORMAL" data-t="normal">トリガー</button><button type="button" data-v="FREE" data-t="free">連続</button></span>
-        <label><span data-t="src">トリガー元</span><select id="src"></select></label>
+        <span class="f4-srcbox" id="srcBox">
+          <span data-t="src">トリガー元</span>
+          <span class="f4-srclbl" data-t="srcLblAdc">ADC</span><span class="f4-chips" id="srcAdc"></span>
+          <span class="f4-srclbl" data-t="srcLblCmp">比較器</span><span class="f4-chips" id="srcCmp"></span>
+          <span class="f4-seg" id="logic"><button type="button" data-v="OR" data-t="logicOr">OR（どれか）</button><button type="button" data-v="AND" data-t="logicAnd">AND（すべて）</button></span>
+          <label id="winLbl"><span data-t="win">同時とみなす幅</span><input type="number" id="win" min="10" max="20000" step="10" value="200"><span>µs</span></label>
+        </span>
         <label><span data-t="rate">最大</span><input type="number" id="rate" min="1" max="20" value="10"><span data-t="perSec">本/秒</span></label>
         <label><span data-t="persist">残像</span><input type="number" id="persist" min="0" max="200" value="15"></label>
         <label><span data-t="yAxis">縦軸</span><select id="yMode"><option value="auto" data-t="yAuto">自動</option><option value="full" data-t="yFull">0〜4095</option></select></label>
@@ -152,6 +159,7 @@
         <span><span data-t="period">1 点</span> <b class="num" id="period">--</b> µs</span>
         <span><span data-t="bad">壊れた行</span> <b class="num" id="nBad">0</b></span>
       </div>
+      <p class="f4-note" id="srcHint"></p>
       <p class="f4-note" data-t="scopeNote"></p>
     </section>
 
@@ -168,6 +176,9 @@
           <button type="button" class="btn btn-line btn-sm" id="btnSafe" data-t="safeVth">VTH を全部 2000 mV に</button>
           <button type="button" class="btn btn-line btn-sm" id="btnProbe" data-t="dacProbe">DAC の向きを調べ直す</button>
         </div>
+        <div class="f4-ctl-row f4-auto"><button type="button" class="btn btn-sm" id="btnAutoVth" data-t="avBtn">VTH を自動調整（4 CH）</button>
+          <button type="button" class="btn btn-line btn-sm" id="btnAutoStop" data-t="vscanStop" hidden>中止</button><span class="f4-hint" id="autoVthSt"></span></div>
+        <p class="f4-hint" data-t="avNote"></p>
         <table class="f4-dac" id="dacTable" hidden></table>
         <p class="f4-hint" data-t="deadMoved"></p>
       </div>
@@ -217,6 +228,14 @@
           <button type="button" class="btn btn-line btn-sm" id="sBeepSet" data-t="set" data-need-meas>設定</button>
           <button type="button" class="btn btn-line btn-sm" id="sBeepTest" data-t="beepTest" data-need-meas>試しに鳴らす</button></div>
         <p class="f4-hint" id="sBeepCur"></p>
+        <h3 data-t="ledTitle">LED の明るさ・光らせ方</h3>
+        <div class="f4-ctl-row"><span class="f4-lbl" data-t="ledLevel">明るさ</span><input type="range" id="sLedLevel" min="1" max="64" step="1" data-need-led><span class="f4-hint" id="sLedLevelV"></span></div>
+        <div class="f4-ctl-row"><span class="f4-lbl" data-t="ledMs">点灯時間</span><input type="number" id="sLedMs" min="20" max="2000" step="10" data-need-led><span class="unit">ms</span></div>
+        <div class="f4-ctl-row"><span class="f4-lbl" data-t="ledMode">光り方</span><span class="f4-seg" id="sLedMode"><button type="button" data-v="FLAT" data-t="ledFlat" data-need-led>一定</button><button type="button" data-v="HEIGHT" data-t="ledHeight" data-need-led>波高で変える</button></span></div>
+        <div class="f4-ctl-row"><span class="f4-lbl" data-t="ledMin">光る条件</span><select id="sLedMin" data-need-led><option value="1" data-t="ledMin1">すべてのイベント</option><option value="2" data-t="ledMin2">2 CH 以上</option><option value="3" data-t="ledMin3">3 CH 以上</option><option value="4" data-t="ledMin4">4 CH 全部</option></select>
+          <button type="button" class="btn btn-line btn-sm" id="sLedSet" data-t="set" data-need-led>設定</button>
+          <button type="button" class="btn btn-line btn-sm" id="sLedTest" data-t="ledTest" data-need-led>試しに光らせる</button></div>
+        <p class="f4-hint" id="sLedCur"></p>
         <h3 data-t="vibTitle">振動の長さ</h3>
         <div class="f4-ctl-row"><span class="f4-lbl" data-t="short">短い</span><input type="number" id="sVibMin" min="1" max="2000" step="5" data-need-meas><span class="unit">ms</span>
           <span class="f4-lbl" data-t="long">長い</span><input type="number" id="sVibMax" min="1" max="2000" step="5" data-need-meas><span class="unit">ms</span></div>

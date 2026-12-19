@@ -93,7 +93,7 @@ const BLE_CONNECT_TIMEOUT_MS   = 20000;
 // ========== Commands ==========
 const CMD_GAP_MS               = 80;     // pause between the GET_* queries sent after connecting
 const SCOPE_KEEPALIVE_MS       = 15000;  // firmware turns the scope off after 60 s without any command
-const SCOPE_IDLE_RETURN_MS     = 10 * 60 * 1000;  // scope tab left alone this long -> back to Analysis (N-6)
+const SCOPE_IDLE_RETURN_MS     = 0;  // 0 = the scope tab is never closed for idleness (2026-12-19, user request: long scope runs). 10 * 60 * 1000 restores the old return to Analysis (N-6)
 
 // ========== Server upload ==========
 const UPLOAD_TICK_MS       = 1000;   // flush interval, same cadence as auto-save
@@ -157,7 +157,7 @@ function newV1State() {
     thrRst: null,     // リセットしきい値（THRESH:<sig>,<rst> の 2 つ目）
     mode: 0,          // 0 = Master（単独）, 1 = Slave（コインシデンス）
     modeKnown: false,
-    sample: null,     // 'PEAK' | 'SINGLE'（ESP32-S3 のファームだけ）
+    sample: null,     // 'PEAK' | 'SINGLE' | 'DMA'（ESP32-S3 のファームだけ。DMA は 2026-12-19 のファームから）
     coinc: null,      // 'SLAVE' | 'OFF' | 'PAIR'（同上）
     info: '',         // RESET: の答え
   };
@@ -221,7 +221,7 @@ function v1Line(line) {
   }
   if (line.startsWith('SAMPLE:')) {
     const v = line.substring(7).trim().toUpperCase();
-    if (v === 'PEAK' || v === 'SINGLE') { v1.sample = v; Bus.emit('device', 'v1opts'); }
+    if (v === 'PEAK' || v === 'SINGLE' || v === 'DMA') { v1.sample = v; Bus.emit('device', 'v1opts'); }
     return true;
   }
   if (line.startsWith('COINC:')) {
@@ -2199,7 +2199,7 @@ function settingsRestoreCommands(text) {
     if (w.mode === 0 || w.mode === 1) cmds.push(`SET_MODE:${w.mode}`);
     if (state.v1.board === 'ESP32S3') {   // Nano のファームは下の 4 つに答えない
       if (int(s.autoMargin, 0, ADC_MAX)) cmds.push(`SET_AUTO_MARGIN:${s.autoMargin}`);
-      if (w.sample === 'PEAK' || w.sample === 'SINGLE') cmds.push(`SET_SAMPLE:${w.sample}`);
+      if (w.sample === 'PEAK' || w.sample === 'SINGLE' || w.sample === 'DMA') cmds.push(`SET_SAMPLE:${w.sample}`);
       if (w.coinc === 'SLAVE' || w.coinc === 'OFF' || w.coinc === 'PAIR') cmds.push(`SET_COINC:${w.coinc}`);
       if (typeof s.oled === 'boolean') cmds.push(`SET_OLED:${s.oled ? 'ON' : 'OFF'}`);
       if (typeof s.led === 'boolean') cmds.push(`SET_LED:${s.led ? 'ON' : 'OFF'}`);
@@ -4185,6 +4185,7 @@ function scopeStopKeepalive() {
 // as the tab is open. Someone who walks away from it would lose the whole night,
 // so after SCOPE_IDLE_RETURN_MS without any input the page goes back to the
 // Analysis tab, which turns the scope off, and says so (N-6).
+// Switched off since 2026-12-19 (SCOPE_IDLE_RETURN_MS = 0): the scope may run as long as the user wants.
 let lastUserActivityMs = Date.now();
 ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(type => {
   document.addEventListener(type, () => { lastUserActivityMs = Date.now(); }, { passive: true, capture: true });
@@ -4193,6 +4194,7 @@ let lastUserActivityMs = Date.now();
 function scopeIdleTick() {
   if (scope.deviceOn) Bus.emit('scopeDevice');   // keep the "stopped for mm:ss" current
   if (!scope.active || !state.isConnected) return;
+  if (SCOPE_IDLE_RETURN_MS <= 0) return;   // no idle return
   const idleSince = Math.max(lastUserActivityMs, scope.enteredAtMs);
   if (Date.now() - idleSince < SCOPE_IDLE_RETURN_MS) return;
   Hooks.closeScope();
@@ -5096,7 +5098,7 @@ function demoCommandV1(cmd, d, say) {
   }
   if (cmd === 'GET_SAMPLE') { say('SAMPLE:' + d.sample); return true; }
   if (cmd.startsWith('SET_SAMPLE:')) {
-    const v = cmd.slice(11).toUpperCase(); if (v === 'PEAK' || v === 'SINGLE') d.sample = v;
+    const v = cmd.slice(11).toUpperCase(); if (v === 'PEAK' || v === 'SINGLE' || v === 'DMA') d.sample = v;
     say('SAMPLE:' + d.sample); return true;
   }
   if (cmd === 'GET_COINC') { say('COINC:' + d.coinc); return true; }
