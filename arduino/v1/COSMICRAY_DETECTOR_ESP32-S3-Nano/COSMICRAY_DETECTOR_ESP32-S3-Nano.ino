@@ -282,8 +282,11 @@ DeviceMode deviceMode = MODE_MASTER;
 // プリエンプトされうるため、そのまま移植すると減衰波形上のランダムな点を拾い、
 // スペクトルが不当に広がる。既定を PEAK にしているのはそのため。
 // 実測で比較できるよう SET_SAMPLE:SINGLE で V1 互換に戻せるようにしてある。
+//   SAMPLE_DMA    : ADC を DMA で 12 us ごとに読み続け、しきい値を超えた点とその次の点の大きいほうを波高とする
+//                   （2026-12-19 追加。既定ではない。SET_SAMPLE:DMA で選ぶ）。下の「DMA での計数」を参照。
 enum SampleMode : uint8_t { SAMPLE_PEAK   = 0,
-                            SAMPLE_SINGLE = 1 };
+                            SAMPLE_SINGLE = 1,
+                            SAMPLE_DMA    = 2 };
 SampleMode sampleMode = SAMPLE_PEAK;
 
 // コインシデンス判定
@@ -331,7 +334,7 @@ static constexpr uint32_t SCOPE_RATE_MAX     = 20;
 // コンソールが SET_SCOPE:OFF を送れずに閉じても（タブを閉じた、PC が寝た、ケーブルを抜いた）
 // 夜通し計数が止まったままにならないための安全装置。
 // コンソールはオシロタブを開いている間 15 秒ごとに GET_SCOPE を送る（これが keepalive）。
-static constexpr unsigned long SCOPE_IDLE_TIMEOUT_MS = 60000;
+static constexpr unsigned long SCOPE_IDLE_TIMEOUT_MS = 0;   // 0 = 自動で OFF に戻らない（2026-12-19: 利用者の依頼。OFF にするのは SET_SCOPE:OFF だけ）。60000 にすると 60 秒で戻る
 unsigned long lastCommandMs = 0;
 
 // 出力する窓。12us 間隔なので -0.38ms 〜 +1.54ms。1 行あたり約 800 バイト。
@@ -451,6 +454,64 @@ static uint32_t scopeDiagN = 0;
 // 診断。GET_SCOPE_SYNC_STAT
 uint32_t scopeSyncSent = 0, scopeSyncLate = 0, scopeSyncBusy = 0, scopeSyncRecv = 0,
          scopeSyncDup = 0, scopeSyncOld = 0, scopeSyncEmit = 0, scopeSyncNoMatch = 0;
+
+// ==========================================
+//   DMA での計数（SET_SAMPLE:DMA）
+// ==========================================
+// analogRead のポーリング（SAMPLE_PEAK / SINGLE）は 1 回約 30 us かかり、読む時刻もプリエンプトで揺れる。
+// V1 のパルスは立ち上がり約 0.7 us・減衰 tau 約 199 us なので、しきい値を超えた最初の点がほぼピークで、
+// その点が立ち上がりから何 us 後かで波高が決まる。PULSE_REPORT.html の見積もり（実測の tau からの計算で、
+// 1 本ずつの真値と比べたものではない）では、約 32 us 間隔のポーリングで 92.3 +- 4.2 %、
+// 12 us 間隔の DMA で 97.0 +- 1.9 %。このモードはオシロと同じ DMA（ADC1_CH0 だけ、12 us）で読み続け、
+// しきい値を超えた点 g と g+1 の大きいほうを波高にする（g が立ち上がりの途中に落ちた場合の保険）。
+// 波高は今までどおり ADC の生値（ベースラインを引かない）なので、イベント行の形も意味も変わらない。
+// 時刻は、サンプルの通番を DMA のフレーム完了時刻から逆算したもの（オシロの同時トリガーと同じ）。
+// 再アームは V1 と同じ 2 値（RESET_THRESHOLD 以下で再アーム、5 ms で打ち切り）。トリガーから再アームまでを
+// デッドタイムに足すのも、ポーリングと同じ定義。サンプルが途切れたとき（DMA のあふれ、温度の読み取りや
+// AUTO_THRESH のための一時停止）は、途切れた時間を実測してデッドタイムに足す。
+// 制限: サンプルが 128 点（1.5 ms）のまとまりで遅れて届くので、コインシデンスの線の決まり
+// （トリガーの 200 us 後にパルス、PAIR はトリガー時に駆動）を守れない。このモードでは線を駆動も参照もせず、
+// すべてのトリガーを数える（COINC:OFF と同じ）。2 台の同時計測には PEAK か SINGLE を使うこと。
+// 温度（A3）は DMA を止めないと読めないので、このモードでは DMA_TEMP_INTERVAL_MS ごとにだけ読む。
+static constexpr unsigned long DMA_TEMP_INTERVAL_MS = 10000;
+static constexpr int DMA_PEAK_N = 2;     // 波高を探す点数（g, g+1）
+static constexpr int DMA_DBG_PRE = 10;   // デバッグ行のベースライン: g-10 .. g-3 の平均
+static constexpr int DMA_DBG_POST = 5;   // デバッグ行に出す点: g-1 .. g+5
+// --- 2026-12-19 (2): DMA 中のコインシデンス（PAIR のみ）、波高の補正、AUTO_THRESH を止めずに行う --------------
+// コインシデンス: DMA のサンプルは 1.5 ms のまとまりで遅れて届くので、トリガーの瞬間には線を駆動できない。
+// そこで両機とも「自分のトリガーの時刻 Tg（サンプル通番から逆算、12 us 刻み）の DMA_COIN_DELAY_US 後」に
+// 短パルス（COIN_PAIR_PULSE_US）を出し、受け側は「相手のエッジ - DMA_COIN_DELAY_US」を自分の Tg と比べる。
+// 遅れが一定なので、検出が遅れても（OLED 更新で 30 ms 程度止まる）時刻の突き合わせは正確。
+// 検出が DMA_COIN_DELAY_US を過ぎてしまったトリガー（late）は合図を出せない。両機が SAMPLE:DMA + COINC:PAIR のこと。
+static constexpr uint32_t DMA_COIN_DELAY_US = 60000;
+static constexpr uint32_t DMA_COIN_EARLY_US = 400;    // 予約の少し前にタイマを起こして busy-wait
+// 波高の補正（SET_DMA_HEIGHT:CORR）: 最初の点は減衰の途中に当たる。立ち上がりの位相が一様に散るとして、
+// 12 us 間隔・tau 193 us（実測の中央値）なら、平均で真のピークの 12/(tau(1-exp(-12/tau)))^-1 = 0.970 倍を読む。
+// 補正値は 1/0.970 = 1.031（見積もり。1 本ずつの真値とは比べていない）。ベースラインは g-10..g-3 の平均を引き、
+// 起動時の校正で測った平均（calibMean）を足し戻すので、ADC の目盛りは今までと同じ。
+static constexpr float DMA_HEIGHT_K = 1.0312f;
+static constexpr int   DMA_CAL_STRIDE = 833;   // DMA の何点ごとに 1 点使うか（833 x 12 us = 10 ms。analogRead 版と同じ間隔）
+bool     dmaHeightCorr = false;   // 保存する
+float    calibMean     = 0.0f;    // 直近の校正で測ったベースライン平均（保存する）
+bool     bootCal       = true;    // 起動時に自動校正するか（保存する）
+bool     dmaCalActive  = false;   // DMA の流れから校正中（計数は続く）
+bool     dmaCalFinish  = false;
+int      dmaCalN = 0, dmaCalTarget = 0, dmaCalMargin = 0, dmaCalSkip = 0;
+bool     coinDbg      = false;   // SET_COIN_DBG:ON: 判定ごとに COINEV 行（保存しない）
+bool     dmaDbg       = false;   // SET_SAMPLE_DBG:ON で、イベントごとに DMAEV 行を出す（保存しない）
+bool     dmaArmed     = false;
+bool     dmaInEvent   = false;   // トリガーした点の後ろを待っている
+bool     dmaWaitRearm = false;   // 波高は確定済み、再アーム待ち
+uint64_t dmaTrigG     = 0;
+uint32_t dmaTrigUs    = 0;
+uint32_t dmaLastUs    = 0;       // 最後に処理したサンプルの時刻
+bool     dmaLastOk    = false;   // false: 次のサンプルまでの間をデッドタイムに数えない（オシロの滞在はそちらで数える）
+uint32_t dmaOvf = 0, dmaGaps = 0;
+uint64_t dmaGapUs = 0;
+uint32_t dmaStarts = 0;
+void dmaCountPause();
+void dmaCountService();
+void printDmaStat();
 
 // ==========================================
 //   BLE UART Service (Nordic UART Service)
@@ -589,6 +650,19 @@ void IRAM_ATTR coinIsr() {
   coinEdgeHead = coinEdgeHead + 1;  // 時刻を書いてから公開
 }
 
+// --- DMA 中のコインシデンス: 予約したパルスを出すタイマ（scopeSync* と同じ作り）---
+esp_timer_handle_t dmaCoinTimer = nullptr;
+static uint32_t dmaCoinQ[16];
+static uint8_t  dmaCoinH = 0, dmaCoinT = 0;
+portMUX_TYPE    dmaCoinMux = portMUX_INITIALIZER_UNLOCKED;
+static volatile uint32_t dmaCoinSynthT[8];   // 自分のパルスが相手のパルスと重なったとき、相手のエッジの代わりに記録する時刻
+static volatile uint32_t dmaCoinSynthH = 0;
+uint32_t dmaCoinSent = 0, dmaCoinLate = 0, dmaCoinBusy = 0, dmaCoinOverlap = 0;
+void dmaCoinKick();
+void dmaCoinTimerCb(void* arg);
+void dmaCoinSchedule(uint32_t tgUs);
+bool dmaCoinSynthInRange(uint32_t lo, uint32_t hi);
+
 // ==========================================
 //   プロトタイプ
 // ==========================================
@@ -600,6 +674,11 @@ void initBLE();
 void loadConfig();
 void saveConfig();
 void applyResetThreshold();
+void bootLogRecord();
+void bootLogClear();
+void printBootLog();
+bool dmaCalStart(int samples, int margin);
+void calibApply(const int* v, int n, int margin);
 void printThresholds();
 void printMode();
 void printBoard();
@@ -828,20 +907,28 @@ void executeCommand(const char* cmd) {
     printThresholds();
 
   } else if (strcmp(cmd, "AUTO_THRESH") == 0) {
-    dualPrintln("### Auto-calibrating thresholds...");
-    calibrateThreshold(100, autoMargin);
-    saveConfig();
-    printThresholds();
+    if (dmaCalStart(100, autoMargin)) {
+      dualPrintln("### Auto-calibrating thresholds from the DMA stream (counting continues, ~1 s)...");
+    } else {
+      dualPrintln("### Auto-calibrating thresholds...");
+      calibrateThreshold(100, autoMargin);
+      saveConfig();
+      printThresholds();
+    }
 
   } else if (strncmp(cmd, "AUTO_THRESH:", 12) == 0) {
     int m;
     if (sscanf(cmd + 12, "%d", &m) == 1) {
       autoMargin = constrain(m, 0, ADC_MAX);
     }
-    dualPrintln("### Auto-calibrating thresholds...");
-    calibrateThreshold(100, autoMargin);
-    saveConfig();
-    printThresholds();
+    if (dmaCalStart(100, autoMargin)) {
+      dualPrintln("### Auto-calibrating thresholds from the DMA stream (counting continues, ~1 s)...");
+    } else {
+      dualPrintln("### Auto-calibrating thresholds...");
+      calibrateThreshold(100, autoMargin);
+      saveConfig();
+      printThresholds();
+    }
     printAutoMargin();
 
   } else if (strcmp(cmd, "GET_AUTO_MARGIN") == 0) {
@@ -882,6 +969,7 @@ void executeCommand(const char* cmd) {
     coinEarlyFinalize = 0;
     coinSyntheticEdges = 0;
     coinPulseRestarts = 0;
+    dmaCoinSent = dmaCoinLate = dmaCoinBusy = dmaCoinOverlap = 0;
     dualPrintln("RESET:OK");
 
   } else if (strcmp(cmd, "I2CSCAN") == 0) {
@@ -960,12 +1048,51 @@ void executeCommand(const char* cmd) {
       sampleMode = SAMPLE_PEAK;
     } else if (strcmp(cmd + 11, "SINGLE") == 0) {
       sampleMode = SAMPLE_SINGLE;
+    } else if (strcmp(cmd + 11, "DMA") == 0) {
+      sampleMode = SAMPLE_DMA;
     }
     saveConfig();
     printSampleMode();
 
   } else if (strcmp(cmd, "GET_SAMPLE") == 0) {
     printSampleMode();
+
+  } else if (strncmp(cmd, "SET_SAMPLE_DBG:", 15) == 0) {
+    if (strcmp(cmd + 15, "ON") == 0) dmaDbg = true;
+    else if (strcmp(cmd + 15, "OFF") == 0) dmaDbg = false;
+    dualPrintln(dmaDbg ? "SAMPLE_DBG:ON" : "SAMPLE_DBG:OFF");
+
+  } else if (strcmp(cmd, "GET_DMASTAT") == 0) {
+    printDmaStat();
+
+  } else if (strncmp(cmd, "SET_DMA_HEIGHT:", 15) == 0) {
+    if (strcmp(cmd + 15, "CORR") == 0) dmaHeightCorr = true;
+    else if (strcmp(cmd + 15, "RAW") == 0) dmaHeightCorr = false;
+    saveConfig();
+    dualPrintln(dmaHeightCorr ? "DMA_HEIGHT:CORR" : "DMA_HEIGHT:RAW");
+
+  } else if (strcmp(cmd, "GET_DMA_HEIGHT") == 0) {
+    dualPrintln(dmaHeightCorr ? "DMA_HEIGHT:CORR" : "DMA_HEIGHT:RAW");
+
+  } else if (strncmp(cmd, "SET_BOOT_CAL:", 13) == 0) {
+    if (strcmp(cmd + 13, "ON") == 0) bootCal = true;
+    else if (strcmp(cmd + 13, "OFF") == 0) bootCal = false;
+    saveConfig();
+    dualPrintln(bootCal ? "BOOT_CAL:ON" : "BOOT_CAL:OFF");
+
+  } else if (strcmp(cmd, "GET_BOOT_CAL") == 0) {
+    dualPrintln(bootCal ? "BOOT_CAL:ON" : "BOOT_CAL:OFF");
+
+  } else if (strncmp(cmd, "SET_COIN_DBG:", 13) == 0) {
+    coinDbg = (strcmp(cmd + 13, "ON") == 0);
+    dualPrintln(coinDbg ? "COIN_DBG:ON" : "COIN_DBG:OFF");
+
+  } else if (strcmp(cmd, "GET_BOOTLOG") == 0) {
+    printBootLog();
+
+  } else if (strcmp(cmd, "CLEAR_BOOTLOG") == 0) {
+    bootLogClear();
+    printBootLog();
 
   } else if (strncmp(cmd, "SET_SCOPE:", 10) == 0) {
     // オシロは永続化しない。次回起動時は必ず OFF。
@@ -1087,6 +1214,9 @@ void loadConfig() {
   sampleMode  = (SampleMode)prefs.getUChar("smp_mode", (uint8_t)SAMPLE_PEAK);
   coincMode   = (CoincMode)prefs.getUChar("coinc", (uint8_t)COINC_SLAVE);
   COINCIDENCE_WINDOW_US = (unsigned int)prefs.getUInt("coin_win", COIN_WINDOW_DEFAULT);
+  dmaHeightCorr = prefs.getUChar("dma_hc", 0) != 0;
+  bootCal       = prefs.getUChar("boot_cal", 1) != 0;
+  calibMean     = prefs.getFloat("cal_mean", 0.0f);
   String storedName = prefs.getString("ble_name", "CosmicRay");
   prefs.end();
 
@@ -1097,7 +1227,7 @@ void loadConfig() {
   SIGNAL_THRESHOLD = constrain(SIGNAL_THRESHOLD, 0, ADC_MAX);
   resetGap   = constrain(resetGap, 0, ADC_MAX);
   autoMargin = constrain(autoMargin, 0, ADC_MAX);
-  if (sampleMode > SAMPLE_SINGLE) sampleMode = SAMPLE_PEAK;
+  if (sampleMode > SAMPLE_DMA) sampleMode = SAMPLE_PEAK;
   // 旧ファームへ書き戻したときは向こうの同種ガードが PAIR(2) を SLAVE に戻す
   if (coincMode > COINC_PAIR) coincMode = COINC_SLAVE;
   if (COINCIDENCE_WINDOW_US < COIN_WINDOW_MIN || COINCIDENCE_WINDOW_US > COIN_WINDOW_MAX) {
@@ -1122,12 +1252,68 @@ void saveConfig() {
   prefs.putUChar("coinc", (uint8_t)coincMode);
   prefs.putUInt("coin_win", COINCIDENCE_WINDOW_US);
   prefs.putString("ble_name", bleName);
+  prefs.putUChar("dma_hc", dmaHeightCorr ? 1 : 0);
+  prefs.putUChar("boot_cal", bootCal ? 1 : 0);
+  prefs.putFloat("cal_mean", calibMean);
   prefs.putInt("cfg_ver", 1);
   prefs.end();
 }
 
 void applyResetThreshold() {
   RESET_THRESHOLD = constrain(SIGNAL_THRESHOLD - resetGap, 0, ADC_MAX);
+}
+
+// ==========================================
+//   起動ログ（リセット理由の累積。NVS）
+// ==========================================
+// esp_reset_reason(): 1 電源投入 2 外部 3 ソフト 4 パニック 5 割り込みWDT 6 タスクWDT 7 その他WDT 9 ブラウンアウト 11 USB。
+// 計数中の予期しない再起動（4, 5, 6, 7, 9）が長時間運転で起きたかを、あとから見分けるためのもの。
+// ポートを閉じたときの 11 は正常。
+static uint32_t bootRr[16];
+static uint32_t bootCount = 0;
+static uint8_t  bootLast = 0;
+static void bootLogLoad() {
+  memset(bootRr, 0, sizeof(bootRr));
+  prefs.begin(NVS_NAMESPACE, false);
+  prefs.getBytes("rrlog", bootRr, sizeof(bootRr));
+  bootCount = prefs.getUInt("boots", 0);
+  bootLast  = prefs.getUChar("last_rr", 0);
+  prefs.end();
+}
+static void bootLogSave() {
+  prefs.begin(NVS_NAMESPACE, false);
+  prefs.putBytes("rrlog", bootRr, sizeof(bootRr));
+  prefs.putUInt("boots", bootCount);
+  prefs.putUChar("last_rr", bootLast);
+  prefs.end();
+}
+void bootLogRecord() {
+  bootLogLoad();
+  int rr = (int)esp_reset_reason();
+  if (rr < 0 || rr > 15) rr = 0;
+  bootRr[rr]++;
+  bootCount++;
+  bootLast = (uint8_t)rr;
+  bootLogSave();
+}
+void bootLogClear() {
+  memset(bootRr, 0, sizeof(bootRr));
+  bootCount = 0;
+  bootLast = 0;
+  bootLogSave();
+}
+// BOOTLOG:<boots>,<power-on>,<external>,<sw>,<panic>,<int-wdt>,<task-wdt>,<other-wdt>,<brownout>,<usb>,<other>,<last>
+void printBootLog() {
+  bootLogLoad();
+  uint32_t known = bootRr[1] + bootRr[2] + bootRr[3] + bootRr[4] + bootRr[5] + bootRr[6] + bootRr[7] + bootRr[9] + bootRr[11];
+  uint32_t total = 0;
+  for (int i = 0; i < 16; i++) total += bootRr[i];
+  char buf[120];
+  snprintf(buf, sizeof(buf), "BOOTLOG:%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%u",
+           (unsigned long)bootCount, (unsigned long)bootRr[1], (unsigned long)bootRr[2], (unsigned long)bootRr[3],
+           (unsigned long)bootRr[4], (unsigned long)bootRr[5], (unsigned long)bootRr[6], (unsigned long)bootRr[7],
+           (unsigned long)bootRr[9], (unsigned long)bootRr[11], (unsigned long)(total - known), (unsigned)bootLast);
+  dualPrintln(buf);
 }
 
 // ==========================================
@@ -1193,7 +1379,22 @@ void printCoincMode() {
 }
 
 void printSampleMode() {
-  dualPrintln(sampleMode == SAMPLE_PEAK ? "SAMPLE:PEAK" : "SAMPLE:SINGLE");
+  dualPrintln(sampleMode == SAMPLE_PEAK ? "SAMPLE:PEAK" : sampleMode == SAMPLE_DMA ? "SAMPLE:DMA" : "SAMPLE:SINGLE");
+  if (sampleMode == SAMPLE_DMA && coincMode == COINC_SLAVE) {
+    dualPrintln("### NOTE: SAMPLE:DMA uses the coincidence line only with COINC:PAIR; with COINC:SLAVE every trigger is counted (as COINC:OFF).");
+  } else if (sampleMode == SAMPLE_DMA && coincMode == COINC_PAIR) {
+    dualPrintln("### NOTE: SAMPLE:DMA + COINC:PAIR: each unit pulses 60 ms after its trigger and compares times; BOTH units must be SAMPLE:DMA.");
+  }
+}
+
+void printDmaStat() {
+  char buf[112];
+  // DMASTAT:<starts>,<overflows>,<gaps>,<gap_ms>,<reset_timeouts>,<period_us>,<free_heap>,<min_free_heap>,<uptime_s>,<reset_reason>
+  snprintf(buf, sizeof(buf), "DMASTAT:%lu,%lu,%lu,%lu,%lu,%.3f,%lu,%lu,%lu,%d",
+           (unsigned long)dmaStarts, (unsigned long)dmaOvf, (unsigned long)dmaGaps,
+           (unsigned long)(dmaGapUs / 1000ULL), (unsigned long)resetTimeouts, scopePeriodUs,
+           (unsigned long)ESP.getFreeHeap(), (unsigned long)ESP.getMinFreeHeap(), (unsigned long)(millis() / 1000), (int)esp_reset_reason());
+  dualPrintln(buf);
 }
 
 void printCoincWindow() {
@@ -1254,9 +1455,11 @@ void printScopeSyncStat() {
 //   singles が増えて accepted が 0 のまま → 相手が線を駆動していない。TESTLINE で確認。
 //   accepted も増える → リンクは生きている。あとは窓幅と測定時間の問題。
 void printCoincStat() {
-  char buf[80];
-  snprintf(buf, sizeof(buf), "COINCSTAT:%lu,%lu,%u,%lu",
-           singlesCount, count, COINCIDENCE_WINDOW_US, resetTimeouts);
+  char buf[112];
+  // 末尾の 3 つは SAMPLE:DMA + COINC:PAIR の診断: 合図を出した数 / 間に合わず出せなかった数 / 相手と重なった数
+  snprintf(buf, sizeof(buf), "COINCSTAT:%lu,%lu,%u,%lu,%lu,%lu,%lu",
+           singlesCount, count, COINCIDENCE_WINDOW_US, resetTimeouts,
+           (unsigned long)dmaCoinSent, (unsigned long)dmaCoinLate, (unsigned long)dmaCoinOverlap);
   dualPrintln(buf);
 }
 
@@ -1314,10 +1517,53 @@ void testLine() {
 // ベースライン変動も 4 倍のカウントで見えるため、最小値基準ではノイズで自走する。
 // v2 と同じく「最大値 + マージン」方式にした。
 // min/max/mean/sd を出力して、マージンが妥当か（sd の 5 倍程度あるか）目視できるようにする。
+// 外れ値（校正中に来たパルス）を捨ててからベースラインの最大値を取る。中央値 + max(8 sigma, 30) より上は捨てる
+// （sigma は MAD から。パルスは数百〜数千カウントなのでこれで確実に外れる）。これがないと、校正中の 1 秒に
+// パルスが 1 本来ただけでしきい値が 300 以上になり、その起動の間ずっと率が半分になる（2026-12-19 の試験で実際に起きた）。
+static int calibVals[256];
+static void sortInts(int* a, int n) {
+  for (int i = 1; i < n; i++) { int x = a[i], j = i - 1; while (j >= 0 && a[j] > x) { a[j + 1] = a[j]; j--; } a[j + 1] = x; }
+}
+void calibApply(const int* v, int n, int margin) {
+  static int srt[256], dev[256];
+  if (n > 256) n = 256;
+  if (n < 8) return;
+  for (int i = 0; i < n; i++) srt[i] = v[i];
+  sortInts(srt, n);
+  const int med = srt[n / 2];
+  for (int i = 0; i < n; i++) dev[i] = abs(v[i] - med);
+  sortInts(dev, n);
+  const float sig = fmaxf(1.4826f * (float)dev[n / 2], 1.0f);
+  const int cut = med + (int)fmaxf(8.0f * sig, 30.0f);
+  int minValue = ADC_MAX, maxValue = 0, kept = 0, dropped = 0;
+  double sum = 0.0, sumSq = 0.0;
+  for (int i = 0; i < n; i++) {
+    if (v[i] > cut) { dropped++; continue; }
+    kept++;
+    if (v[i] < minValue) minValue = v[i];
+    if (v[i] > maxValue) maxValue = v[i];
+    sum += v[i]; sumSq += (double)v[i] * v[i];
+  }
+  if (kept < 4) { dualPrintln("### Calib: too few samples left, thresholds unchanged."); return; }
+  const float mean = (float)(sum / kept);
+  const float var  = (float)(sumSq / kept) - mean * mean;
+  const float sd   = (var > 0.0f) ? sqrtf(var) : 0.0f;
+  calibMean = mean;
+  SIGNAL_THRESHOLD = constrain(maxValue + margin, 0, ADC_MAX);
+  applyResetThreshold();
+  char buf[144];
+  snprintf(buf, sizeof(buf),
+           "### Calib: min=%d max=%d mean=%.1f sd=%.1f margin=%d -> sig=%d rst=%d (n=%d, pulses dropped=%d, cut=%d)",
+           minValue, maxValue, mean, sd, margin, SIGNAL_THRESHOLD, RESET_THRESHOLD, n, dropped, cut);
+  dualPrintln(buf);
+  if (dropped * 4 > n) dualPrintln("### WARN: more than a quarter of the calibration samples were pulses; the baseline may be unstable. Run AUTO_THRESH again.");
+}
+
 void calibrateThreshold(int samples, int margin) {
   // オシロ中は ADC1 が DMA に取られていて analogRead が通らない。
   // 一時的に DMA を降ろして校正し、終わったら戻す（オシロ表示は一瞬止まるだけ）。
   const bool resumeScope = scopeOn;
+  if (!scopeOn && scopeAdc) dmaCountPause();   // DMA で計数中: 止めて analogRead を通す（次の loop で再開）
   if (resumeScope) {
     scopeAdcStop();
 #if ARDUINO_USB_CDC_ON_BOOT
@@ -1325,31 +1571,12 @@ void calibrateThreshold(int samples, int margin) {
 #endif
   }
 
-  int minValue = ADC_MAX;
-  int maxValue = 0;
-  double sum = 0.0, sumSq = 0.0;
-
+  if (samples > 256) samples = 256;
   for (int i = 0; i < samples; i++) {
-    int v = analogRead(SIG_IN_PIN);
-    if (v < minValue) minValue = v;
-    if (v > maxValue) maxValue = v;
-    sum   += v;
-    sumSq += (double)v * v;
+    calibVals[i] = analogRead(SIG_IN_PIN);
     delay(10);
   }
-
-  float mean = (float)(sum / samples);
-  float var  = (float)(sumSq / samples) - mean * mean;
-  float sd   = (var > 0.0f) ? sqrtf(var) : 0.0f;
-
-  SIGNAL_THRESHOLD = constrain(maxValue + margin, 0, ADC_MAX);
-  applyResetThreshold();
-
-  char buf[128];
-  snprintf(buf, sizeof(buf),
-           "### Calib: min=%d max=%d mean=%.1f sd=%.1f margin=%d -> sig=%d rst=%d",
-           minValue, maxValue, mean, sd, margin, SIGNAL_THRESHOLD, RESET_THRESHOLD);
-  dualPrintln(buf);
+  calibApply(calibVals, samples, margin);
 
   if (resumeScope) {
     if (scopeAdcStart()) {
@@ -1380,6 +1607,12 @@ void updateTemperature() {
   // オシロ中は ADC1 が DMA に取られていて analogRead 系が通らない。
   // 温度は数秒スケールでしか動かないので、その間は最終値を保持すれば足りる。
   if (scopeOn) return;
+  if (scopeAdc) {   // DMA で計数中
+    static unsigned long lastDmaTempMs = 0;
+    if (temperatureC == temperatureC && (millis() - lastDmaTempMs) < DMA_TEMP_INTERVAL_MS) return;
+    lastDmaTempMs = millis();
+    dmaCountPause();
+  }
   uint32_t mv = analogReadMilliVolts(TEMP_PIN);
   temperatureC = ((float)mv - 500.0f) / 10.0f;
 }
@@ -1500,9 +1733,10 @@ void printBootHeader() {
   dualPrintln("### SCOPE: SET_SCOPE:ON streams waveforms (WF,...) via DMA at 83.3kHz.");
   dualPrintln("###        Counting is PAUSED while the scope is on; the time spent there");
   dualPrintln("###        is added to deadtime, so the rate stays correct. Boots OFF.");
-  dualPrintln("###        Turns itself OFF after 60 s without any command (send GET_SCOPE as keepalive).");
+  dualPrintln("###        Stays ON until SET_SCOPE:OFF (no idle timeout; SCOPE_IDLE_TIMEOUT_MS = 0). Counting stays paused meanwhile.");
   dualPrintln("###        SET_SCOPE_REARM:<n> re-arms at THRESH-n (default 5); SET_SCOPE_TRIG:FREE captures without a trigger.");
 
+  dualPrintln("### SAMPLE:DMA (opt-in, 2026-12-19) reads A0 by DMA every 12 us; coincidence only as COINC:PAIR on both units (GET_COINCSTAT sent/late).");
   dualPrintln("### Event Time[ms] ADC[0-4095] Vadc[mV] Deadtime[ms] Temp[C] Mode[0:Master,1:Slave]");
   dualPrintln(bar);
 }
@@ -1889,6 +2123,271 @@ void scopeSyncMatchHold() {
   scopeHoldN = hk;
 }
 
+// 読み出した塊の最後のサンプルの時刻と通番を控える（scopeAnchorUs / scopeAnchorEndG）。オシロと DMA 計数で共通。
+// 時刻はフレームごとの完了時刻を順に消費する（loop が遅れて何フレームも溜まっていても正しい）。
+void scopeAnchorFromRead(uint32_t outLen) {
+  uint32_t frames = outLen / SCOPE_READ_BYTES;
+  if (frames == 0) frames = 1;
+  uint32_t stampUs = (uint32_t)micros();
+  if (scopeFrameTail + frames <= scopeFrameHead) {
+    stampUs = scopeFrameUs[(scopeFrameTail + frames - 1) & 63];
+  }
+  scopeFrameTail += frames;
+  const uint32_t nSamples = outLen / SOC_ADC_DIGI_RESULT_BYTES;
+  scopeAnchorUs   = stampUs;
+  scopeAnchorEndG = scopeWritten + nSamples - 1;
+  scopeAnchorOk   = true;
+  // 周期の実測（数秒の間隔でフレーム時刻を比べる）
+  const uint32_t k = scopeFrameTail;
+  if (!scopeEstOk) { scopeEstK0 = k; scopeEstT0 = stampUs; scopeEstOk = true; }
+  else if (k - scopeEstK0 >= 4000) {   // 約 6 秒
+    const float p = (float)(int32_t)(stampUs - scopeEstT0) / ((float)(k - scopeEstK0) * (float)SCOPE_FRAME_SAMPLES);
+    if (p > 11.8f && p < 12.2f) scopePeriodUs = p;
+    scopeEstK0 = k; scopeEstT0 = stampUs;
+  }
+}
+
+// ==========================================
+//   DMA での計数（SET_SAMPLE:DMA）の本体
+// ==========================================
+// DMA を一時的に止める（温度・AUTO_THRESH・モード切り替え）。プールに残った点を先に読み切る。
+// 止めていた時間は、再開後の最初の塊で「途切れ」として測ってデッドタイムに足す。
+static void dmaFinishEvent();
+void dmaCountPause() {
+  if (!scopeAdc || scopeOn) return;
+  dmaCountService();
+  scopeAdcStop();
+  // 確定待ちのイベント: 波高の点がそろっていれば出す（デバッグ行の後ろの点は欠けることがある）
+  if (dmaInEvent && scopeWritten >= dmaTrigG + (uint64_t)DMA_PEAK_N) dmaFinishEvent();
+  dmaInEvent = false;
+  // 再アーム待ち: ここまでをデッドタイムに足し、再開後は低い点を見てから再アームする
+  if (dmaWaitRearm) {
+    total_deadtime_us += (uint64_t)(uint32_t)(dmaLastUs - dmaTrigUs);
+    dmaWaitRearm = false;
+  }
+  dmaArmed = false;
+}
+
+// 32bit の micros 時刻を micros64 の値に直す（過去 71 分以内の時刻）
+static inline uint64_t us32To64(uint32_t t) {
+  return micros64() - (uint64_t)(uint32_t)((uint32_t)micros() - t);
+}
+
+static void dmaFinishEvent() {
+  uint16_t peak = 0;
+  for (int i = 0; i < DMA_PEAK_N; i++) {
+    const uint16_t v = scopeRing[(size_t)(dmaTrigG + (uint64_t)i) & SCOPE_RING_MASK];
+    if (v > peak) peak = v;
+  }
+  singlesCount++;
+  if (dmaHeightCorr && calibMean > 0.0f && dmaTrigG >= (uint64_t)DMA_DBG_PRE) {
+    uint32_t sum = 0;
+    for (int i = DMA_DBG_PRE; i >= 3; i--) sum += scopeRing[(size_t)(dmaTrigG - (uint64_t)i) & SCOPE_RING_MASK];
+    const float base = (float)sum / (float)(DMA_DBG_PRE - 2);
+    const float adj = calibMean + ((float)peak - base) * DMA_HEIGHT_K;
+    peak = (uint16_t)constrain((int)(adj + 0.5f), 0, ADC_MAX);
+  }
+  if (coincMode == COINC_PAIR) {
+    coinPendingPush(us32To64(dmaTrigUs), (int)peak, false);   // 判定は loop() の coinPendingService（相手のパルスを待つ）
+  } else {
+    acceptEvent(peak, us32To64(dmaTrigUs));
+  }
+  if (dmaDbg) {
+    // DMAEV,<count>,<base>,<v[g-1]>,<v[g]>,...,<v[g+5]>（base = g-10..g-3 の平均。直前の途切れの後は出ないことがある）
+    char buf[128];
+    int n = snprintf(buf, sizeof(buf), "DMAEV,%lu,", count);
+    float base = -1.0f;
+    if (dmaTrigG >= (uint64_t)DMA_DBG_PRE) {
+      uint32_t sum = 0;
+      for (int i = DMA_DBG_PRE; i >= 3; i--) sum += scopeRing[(size_t)(dmaTrigG - (uint64_t)i) & SCOPE_RING_MASK];
+      base = (float)sum / (float)(DMA_DBG_PRE - 2);
+    }
+    n += snprintf(buf + n, sizeof(buf) - n, "%.1f", base);
+    for (int i = -1; i <= DMA_DBG_POST && n < (int)sizeof(buf) - 8; i++) {
+      const uint16_t v = (dmaTrigG + (int64_t)i < scopeWritten) ? scopeRing[(size_t)(dmaTrigG + (int64_t)i) & SCOPE_RING_MASK] : 0;
+      n += snprintf(buf + n, sizeof(buf) - n, ",%u", (unsigned)v);
+    }
+    dualPrintln(buf);
+  }
+}
+
+void dmaCountService() {
+  if (scopeOn) return;
+  if (!scopeAdc) {
+    if (!scopeAdcStart()) {
+      static unsigned long lastFailMs = 0;
+      if (millis() - lastFailMs > 10000) { lastFailMs = millis(); dualPrintln("### ERROR: SAMPLE:DMA could not start the ADC DMA."); }
+      return;
+    }
+    dmaStarts++;
+    dmaInEvent = false;
+  }
+  if (scopeOvfFlag) { scopeOvfFlag = false; dmaOvf++; }
+
+  for (int iter = 0; iter < 8; iter++) {
+    const uint32_t headBefore = scopeFrameHead;
+    uint32_t outLen = 0;
+    esp_err_t err = adc_continuous_read(scopeAdc, scopeReadBuf, SCOPE_READ_BYTES, &outLen, 0);
+    if (err != ESP_OK || outLen == 0) {
+      if (scopeFrameHead == headBefore) scopeFrameTail = headBefore;   // 落ちたフレームの数え方を揃え直す
+      break;
+    }
+    scopeAnchorFromRead(outLen);
+    const uint32_t nSamples = outLen / SOC_ADC_DIGI_RESULT_BYTES;
+    const float per = scopePeriodUs;
+    const uint32_t firstUs = scopeAnchorUs - (uint32_t)((float)(nSamples - 1) * per + 0.5f);
+    if (dmaLastOk) {
+      const int32_t gap = (int32_t)(firstUs - dmaLastUs) - (int32_t)(per + 0.5f);
+      if (gap > (int32_t)(1.5f * per)) {   // サンプルが途切れた
+        dmaGaps++;
+        dmaGapUs += (uint64_t)gap;
+        total_deadtime_us += (uint64_t)gap;
+        dmaInEvent = false;
+      }
+    }
+    for (uint32_t i = 0; i < nSamples; i++) {
+      const adc_digi_output_data_t* p = (const adc_digi_output_data_t*)&scopeReadBuf[i * SOC_ADC_DIGI_RESULT_BYTES];
+      if (p->type2.channel != (uint32_t)SCOPE_ADC_CHANNEL) continue;
+      const uint16_t v = (uint16_t)p->type2.data;
+      const uint64_t g = scopeWritten;
+      scopeRing[g & SCOPE_RING_MASK] = v;
+      scopeWritten = g + 1;
+      const uint32_t tUs = firstUs + (uint32_t)((float)i * per + 0.5f);
+
+      if (dmaCalActive && ++dmaCalSkip >= DMA_CAL_STRIDE) {   // AUTO_THRESH: 流れの 10 ms ごとの 1 点を集める
+        dmaCalSkip = 0;
+        calibVals[dmaCalN++] = (int)v;
+        if (dmaCalN >= dmaCalTarget) { dmaCalActive = false; dmaCalFinish = true; }
+      }
+      if (dmaInEvent && g >= dmaTrigG + (uint64_t)(dmaDbg ? DMA_DBG_POST : DMA_PEAK_N - 1)) {
+        dmaInEvent = false;
+        dmaFinishEvent();
+      }
+      if (dmaWaitRearm) {
+        const bool low = (int)v <= RESET_THRESHOLD;
+        const bool tmo = (uint32_t)(tUs - dmaTrigUs) > RESET_WAIT_TIMEOUT_US;
+        if (low || tmo) {
+          dmaWaitRearm = false;
+          dmaArmed = true;
+          total_deadtime_us += (uint64_t)(uint32_t)(tUs - dmaTrigUs);
+          if (tmo && !low) {
+            resetTimeouts++;
+            const unsigned long now = millis();
+            if (now - lastResetWarnMs >= RESET_WARN_INTERVAL_MS) {
+              lastResetWarnMs = now;
+              char wbuf[96];
+              snprintf(wbuf, sizeof(wbuf), "### WARN: reset-wait timeout x%lu (input saturated?)", resetTimeouts);
+              dualPrintln(wbuf);
+            }
+          }
+        }
+        continue;
+      }
+      if (!dmaArmed) { if ((int)v <= RESET_THRESHOLD) dmaArmed = true; continue; }
+      if ((int)v <= SIGNAL_THRESHOLD) continue;
+      if (dmaInEvent) { dmaInEvent = false; dmaFinishEvent(); }   // 前のイベントのデバッグ行の後ろを待っていた
+      dmaArmed = false;
+      dmaWaitRearm = true;
+      dmaInEvent = true;
+      dmaTrigG = g;
+      dmaTrigUs = tUs;
+      if (coincMode == COINC_PAIR) dmaCoinSchedule(tUs);
+    }
+    dmaLastUs = firstUs + (uint32_t)((float)(nSamples - 1) * per + 0.5f);
+    dmaLastOk = true;
+  }
+  if (dmaCalFinish) {
+    dmaCalFinish = false;
+    calibApply(calibVals, dmaCalN, dmaCalMargin);
+    saveConfig();
+    printThresholds();
+  }
+}
+
+// DMA で計数中なら、止めずに流れから校正を始める。始められなければ false（呼び出し側が従来の校正をする）。
+bool dmaCalStart(int samples, int margin) {
+  if (sampleMode != SAMPLE_DMA || !scopeAdc || scopeOn || dmaCalActive) return false;
+  if (samples > 256) samples = 256;
+  dmaCalN = 0; dmaCalSkip = 0; dmaCalTarget = samples; dmaCalMargin = margin;
+  dmaCalActive = true;
+  return true;
+}
+
+// --- DMA 中のコインシデンス（PAIR）---
+// 予約 tp = 自分のトリガー時刻 + DMA_COIN_DELAY_US にパルスを出す。scopeSyncTimerCb と同じ作り。
+void dmaCoinTimerCb(void* arg) {
+  (void)arg;
+  uint32_t tp;
+  portENTER_CRITICAL(&dmaCoinMux);
+  const bool have = (dmaCoinH != dmaCoinT);
+  tp = dmaCoinQ[dmaCoinH & 15];
+  portEXIT_CRITICAL(&dmaCoinMux);
+  if (have) {
+    if (coincMode == COINC_PAIR && !scopeOn) {
+      while ((int32_t)(tp - (uint32_t)micros()) > 0) {
+      }
+      coinSelfDriving = true;
+      coinDriveHigh();
+      delayMicroseconds(COIN_PAIR_PULSE_US);
+      coinRelease();
+      delayMicroseconds(5);
+      if (REG_READ(GPIO_IN_REG) & coinPinMask) {   // 離したあとも HIGH: 相手のパルスと重なった。相手のエッジの代わりに記録する
+        dmaCoinSynthT[dmaCoinSynthH & 7] = tp;
+        dmaCoinSynthH = dmaCoinSynthH + 1;
+        dmaCoinOverlap++;
+      }
+      coinSelfDriving = false;
+    }
+    portENTER_CRITICAL(&dmaCoinMux);
+    dmaCoinH++;
+    portEXIT_CRITICAL(&dmaCoinMux);
+  }
+  dmaCoinKick();
+}
+
+void dmaCoinKick() {
+  if (!dmaCoinTimer || esp_timer_is_active(dmaCoinTimer)) return;
+  for (;;) {
+    uint32_t tp;
+    portENTER_CRITICAL(&dmaCoinMux);
+    const bool have = (dmaCoinH != dmaCoinT);
+    tp = dmaCoinQ[dmaCoinH & 15];
+    portEXIT_CRITICAL(&dmaCoinMux);
+    if (!have) return;
+    const int32_t delta = (int32_t)(tp - (uint32_t)micros());
+    if (delta >= (int32_t)(DMA_COIN_EARLY_US + 50)) {
+      esp_timer_start_once(dmaCoinTimer, (uint64_t)(delta - (int32_t)DMA_COIN_EARLY_US));
+      return;
+    }
+    portENTER_CRITICAL(&dmaCoinMux);   // もう間に合わない（検出が遅れた）。遅れて出すと相手が別の時刻と比べるので捨てる
+    dmaCoinH++;
+    portEXIT_CRITICAL(&dmaCoinMux);
+    dmaCoinLate++;
+  }
+}
+
+void dmaCoinSchedule(uint32_t tgUs) {
+  if (!dmaCoinTimer) return;
+  bool ok = true;
+  portENTER_CRITICAL(&dmaCoinMux);
+  if ((uint8_t)(dmaCoinT - dmaCoinH) >= 16) ok = false;
+  else { dmaCoinQ[dmaCoinT & 15] = tgUs + DMA_COIN_DELAY_US; dmaCoinT++; }
+  portEXIT_CRITICAL(&dmaCoinMux);
+  if (!ok) { dmaCoinBusy++; return; }
+  dmaCoinSent++;
+  dmaCoinKick();
+}
+
+bool dmaCoinSynthInRange(uint32_t lo, uint32_t hi) {
+  uint32_t head = dmaCoinSynthH;
+  uint32_t n = head > 8 ? 8 : head;
+  for (uint32_t i = 0; i < n; i++) {
+    const uint32_t t = dmaCoinSynthT[(head - 1 - i) & 7];
+    if ((int32_t)(t - lo) >= 0 && (int32_t)(hi - t) >= 0) return true;
+  }
+  return false;
+}
+
 // ドライバから吸い出してリングへ積み、同時にトリガを探す。
 // 計数はしない（オシロ中は測定を止めているので count には触らない）。
 void scopeService() {
@@ -1922,28 +2421,7 @@ void scopeService() {
       break;
     }
 
-    // この塊の完了時刻。フレームごとの時刻を順に消費する（loop が遅れて何フレームも溜まっていても正しい）。
-    uint32_t frames = outLen / SCOPE_READ_BYTES;
-    if (frames == 0) frames = 1;
-    uint32_t stampUs = (uint32_t)micros();
-    if (scopeFrameTail + frames <= scopeFrameHead) {
-      stampUs = scopeFrameUs[(scopeFrameTail + frames - 1) & 63];
-    }
-    scopeFrameTail += frames;
-    const uint32_t nSamples = outLen / SOC_ADC_DIGI_RESULT_BYTES;
-    scopeAnchorUs   = stampUs;
-    scopeAnchorEndG = scopeWritten + nSamples - 1;
-    scopeAnchorOk   = true;
-    // 周期の実測（数秒の間隔でフレーム時刻を比べる）
-    {
-      const uint32_t k = scopeFrameTail;
-      if (!scopeEstOk) { scopeEstK0 = k; scopeEstT0 = stampUs; scopeEstOk = true; }
-      else if (k - scopeEstK0 >= 4000) {   // 約 6 秒
-        const float p = (float)(int32_t)(stampUs - scopeEstT0) / ((float)(k - scopeEstK0) * (float)SCOPE_FRAME_SAMPLES);
-        if (p > 11.8f && p < 12.2f) scopePeriodUs = p;
-        scopeEstK0 = k; scopeEstT0 = stampUs;
-      }
-    }
+    scopeAnchorFromRead(outLen);
 
     for (uint32_t off = 0; off + SOC_ADC_DIGI_RESULT_BYTES <= outLen;
          off += SOC_ADC_DIGI_RESULT_BYTES) {
@@ -2025,6 +2503,10 @@ bool scopeSetOn(bool on) {
   if (on == scopeOn) return true;
 
   if (on) {
+    if (scopeAdc) {   // DMA で計数中: 読み切って止める。オシロの滞在時間はオシロ側で数えるので、途切れには数えない
+      dmaCountPause();
+      dmaLastOk = false;
+    }
     if (!scopeAdcStart()) {
       dualPrintln("### SCOPE: failed to start DMA, staying in counting mode.");
       return false;
@@ -2260,9 +2742,13 @@ void coinPendingService(bool forceHead) {
     uint32_t lo, hi, levelLo;
     if (coincMode == COINC_PAIR) {
       // 対称窓: エッジ ∈ 自トリガ ±W。+10us は ISR レイテンシの余裕
-      lo = e.trigUs - COINCIDENCE_WINDOW_US;
-      hi = e.trigUs + COINCIDENCE_WINDOW_US + 10;
-      levelLo = e.trigUs;
+      // DMA 中は相手のパルスが「相手のトリガー + DMA_COIN_DELAY_US」に出る
+      const uint32_t off = (sampleMode == SAMPLE_DMA) ? DMA_COIN_DELAY_US : 0u;
+      lo = e.trigUs + off - COINCIDENCE_WINDOW_US;
+      hi = e.trigUs + off + COINCIDENCE_WINDOW_US + 10;
+      // DMA 中は自分のパルスが tp = trig + off から COIN_PAIR_PULSE_US 続く。その間とすぐ後を避けて線のレベルを見る
+      // （始まりの数 us に、別のコアのタイマが線を上げたのを「相手のパルス」と読む競合があった: 2026-12-19 の試験で 23-29 % の偽の一致）
+      levelLo = e.trigUs + off + (off ? (COIN_PAIR_PULSE_US + 20) : 0u);
     } else {
       // COINC_SLAVE: 旧ポーリング実装と数学的に等価な受理条件。
       // MASTER の HIGH 区間 [t_e, t_e+W] と旧 SLAVE のポーリング区間
@@ -2272,17 +2758,33 @@ void coinPendingService(bool forceHead) {
       levelLo = e.trigUs + COIN_START_OFFSET_US;
     }
 
-    bool accept = (e.forcedAccept != 0) || coinEdgeInRange(lo, hi);
+    const bool viaEdge = coinEdgeInRange(lo, hi);
+    bool accept = (e.forcedAccept != 0) || viaEdge ||
+                  (sampleMode == SAMPLE_DMA && coincMode == COINC_PAIR && dmaCoinSynthInRange(lo, hi));
+    bool viaLevel = false;
 
     // セーフティネット: エッジを取りこぼしていても（ISR アタッチ前・NVS 書込中）、
     // 旧実装のポーリング区間に相当する時間帯に線が HIGH なら成立とする。
     if (!accept && !coinSelfDriving) {
       uint32_t now = micros();
       if ((int32_t)(now - levelLo) >= 0 && (int32_t)(hi - now) >= 0 &&
-          digitalRead(COIN_PIN) == HIGH) {
+          digitalRead(COIN_PIN) == HIGH && !coinSelfDriving) {
+        if (coinDbg) { char q[80]; snprintf(q, sizeof(q), "COINLVL,%ld,%ld,%lu", (long)(now - levelLo), (long)(micros() - now), (unsigned long)dmaCoinSent); dualPrintln(q); }
         accept = true;
+        viaLevel = true;
         coinSyntheticEdges++;
       }
+    }
+    if (coinDbg && (accept || forceHead || (int32_t)(micros() - hi) > 0)) {
+      // COINEV,<accepted 0/1>,<via E=edge S=synthetic L=level F=forced>,<edge times - (trig+offset) within +-3 ms, us>
+      char b[120]; int n = snprintf(b, sizeof(b), "COINEV,%d,%c", accept ? 1 : 0, e.forcedAccept ? 'F' : viaEdge ? 'E' : viaLevel ? 'L' : accept ? 'S' : '-');
+      const uint32_t head = coinEdgeHead; uint32_t tail = coinEdgeTail;
+      if (head - tail > COIN_EDGE_SLOTS) tail = head - COIN_EDGE_SLOTS;
+      for (uint32_t i = tail; i != head && n < (int)sizeof(b) - 12; i++) {
+        const int32_t d = (int32_t)(coinEdgeTime[i & (COIN_EDGE_SLOTS - 1)] - (lo + COINCIDENCE_WINDOW_US));
+        if (d > -3000 && d < 3000) n += snprintf(b + n, sizeof(b) - n, ",%ld", (long)d);
+      }
+      dualPrintln(b);
     }
 
     if (accept) {
@@ -2457,7 +2959,7 @@ void updateDisplay() {
     display.print(temperatureC, 1);
     display.print(F("C  "));
   }
-  display.println(sampleMode == SAMPLE_PEAK ? F("PEAK") : F("SNGL"));
+  display.println(sampleMode == SAMPLE_PEAK ? F("PEAK") : sampleMode == SAMPLE_DMA ? F("DMA") : F("SNGL"));
 
   // ゲートする側（SLAVE または PAIR の両機）はゲート通過数/検出数を出す。
   // PC を繋がなくても、右だけ増えて左が 0 なら「相手機から信号が来ていない」と分かる。
@@ -2470,7 +2972,10 @@ void updateDisplay() {
 
   display.display();
 
-  total_deadtime_us += micros() - OLED_t1;
+  // 書き換えの間 analogRead のポーリングは止まるので、その時間はデッドタイム。ただし DMA で計数中は
+  // その間もサンプルが DMA に溜まり（16 KB = 49 ms ぶん）、途切れたら dmaCountService が測って足す。
+  // オシロ中は滞在時間ごとデッドタイムに足すので、ここで足すと二重になる。
+  if (!scopeOn && !(sampleMode == SAMPLE_DMA && scopeAdc)) total_deadtime_us += micros() - OLED_t1;
 }
 
 void OpeningScreen() {
@@ -2514,11 +3019,19 @@ void setup() {
   while (!Serial && (millis() - t0 < 1500)) { delay(10); }
   delay(200);
   Serial.println(F("\nBooting v1-S3..."));
+  { char rb[96]; snprintf(rb, sizeof(rb), "### Reset reason: %d (1 power-on, 3 sw, 4 panic, 5-7 watchdog, 9 brownout, 11 USB)", (int)esp_reset_reason()); Serial.println(rb); }
 
   pinMode(LED_PIN, OUTPUT);
   digitalWrite(LED_PIN, LOW);
 
   loadConfig();
+  bootLogRecord();
+  {
+    char lb[96];
+    snprintf(lb, sizeof(lb), "### Boot log: %lu boots, unexpected resets (panic/wdt/brownout) = %lu  (GET_BOOTLOG)",
+             (unsigned long)bootCount, (unsigned long)(bootRr[4] + bootRr[5] + bootRr[6] + bootRr[7] + bootRr[9]));
+    Serial.println(lb);
+  }
 
   // --- コインシデンス・エンジンの初期化 ---
   // MASTER パルス立ち下げ用ワンショットタイマ。生成に失敗した場合は
@@ -2531,6 +3044,13 @@ void setup() {
     if (esp_timer_create(&targs, &coinPulseTimer) != ESP_OK) {
       coinPulseTimer = nullptr;
     }
+  }
+  {
+    esp_timer_create_args_t targs = {};
+    targs.callback = dmaCoinTimerCb;
+    targs.dispatch_method = ESP_TIMER_TASK;
+    targs.name = "dmacoin";
+    if (esp_timer_create(&targs, &dmaCoinTimer) != ESP_OK) dmaCoinTimer = nullptr;
   }
   // オシロの同時トリガーの合図用タイマ（scopeSyncTimerCb）。失敗しても通常動作には影響しない。
   {
@@ -2603,9 +3123,13 @@ void setup() {
 
   // 起動時に必ず自動校正する。
   // V1 は if(OLED==1) の中でしか校正しておらず、OLED を切ると校正されなかった。
-  Serial.println(F("### Auto-calibrating threshold on boot..."));
-  calibrateThreshold(100, autoMargin);
-  saveConfig();
+  if (bootCal) {
+    Serial.println(F("### Auto-calibrating threshold on boot..."));
+    calibrateThreshold(100, autoMargin);
+    saveConfig();
+  } else {
+    Serial.println(F("### BOOT_CAL:OFF - keeping the saved thresholds (SET_BOOT_CAL:ON to calibrate on every boot)."));
+  }
 
   updateTemperature();
   printBootHeader();
@@ -2660,7 +3184,7 @@ void loop() {
   }
 
   // オシロの安全装置: 無操作が続いたら OFF に戻して計数を再開する。
-  if (scopeOn && (millis() - lastCommandMs) >= SCOPE_IDLE_TIMEOUT_MS) {
+  if (SCOPE_IDLE_TIMEOUT_MS > 0 && scopeOn && (millis() - lastCommandMs) >= SCOPE_IDLE_TIMEOUT_MS) {
     dualPrintln("### SCOPE: no command for 60 s, turning the scope OFF to resume counting.");
     scopeSetOn(false);
   }
@@ -2668,7 +3192,11 @@ void loop() {
   // 検出 / オシロは排他。ADC1 は oneshot と DMA のどちらか一方しか持てない。
   if (scopeOn) {
     scopeService();
+  } else if (sampleMode == SAMPLE_DMA) {
+    dmaCountService();
+    if (coincMode == COINC_PAIR) coinPendingService(false);
   } else {
+    if (scopeAdc) { dmaCountPause(); dmaLastOk = false; }   // DMA から PEAK / SINGLE に戻した直後
     pollDetector();
     // 保留中のコインシデンス判定を確定する（受理→計数・出力 / 期限超過→棄却）
     coinPendingService(false);

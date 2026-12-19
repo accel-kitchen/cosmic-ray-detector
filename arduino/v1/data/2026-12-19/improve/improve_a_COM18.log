@@ -1,0 +1,63 @@
+
+Booting v1-S3...
+### Reset reason: 11 (1 power-on, 3 sw, 4 panic, 5-7 watchdog, 9 brownout, 11 USB)
+### Boot log: 18 boots, unexpected resets (panic/wdt/brownout) = 0  (GET_BOOTLOG)
+E (226) gpio: gpio_isr_handler_remove(579): GPIO isr service is not installed, call gpio_install_isr_service() first
+### I2C scan: found 0x3C
+BLE: Advertising as 'CosmicRay'
+### Auto-calibrating threshold on boot...
+### Calib: min=59 max=84 mean=72.0 sd=4.1 margin=60 -> sig=144 rst=124 (n=100, pulses dropped=0, cut=102)
+##########################################################################################
+### Accel Kitchen
+### https://accel-kitchen.com/
+### info@accel-kitchen.com
+### Board: ESP32-S3 (Nano) ADC:12bit V1-detector
+### Build: board=ESP32S3_DEV cdc_on_boot=1
+### Pins[GPIONumber]: SIG=1 TEMP=4 LED=6 COIN=9 SDA=11 SCL=12
+### I2C scan: found 0x3C
+### OLED: init OK (0x3C)
+### Signal threshold: 144
+### Reset threshold: 124
+MODE:0
+COINC:SLAVE
+SAMPLE:DMA
+### NOTE: SAMPLE:DMA uses the coincidence line only with COINC:PAIR; with COINC:SLAVE every trigger is counted (as COINC:OFF).
+OLED:ON
+LED:ON
+### NOTE: Master counts every self-trigger (V1 behaviour).
+
+WINDOW:500
+### WARN: D6 is 3.3V only. Do NOT wire directly to a 5V AVR V1 unit.
+###       ESP32 as Master drives only ~2.8V at a 5V AVR input
+###       (VIH 3.0V) - the AVR Slave will never see the pulse.
+
+
+###        is added to deadtime, so the rate stays correct. Boots OFF.
+###        Stays ON until SET_SCOPE:OFF (no idle timeout; SCOPE_IDLE_TIMEOUT_MS = 0). Counting stays paused meanwhile.
+###        SET_SCOPE_REARM:<n> re-arms at THRESH-n (default 5); SET_SCOPE_TRIG:FREE captures without a trigger.
+
+### Event Time[ms] ADC[0-4095] Vadc[mV] Deadtime[ms] Temp[C] Mode[0:Master,1:Slave]
+##########################################################################################
+SAMPLE_DBG:OFF
+SAMPLE:DMA
+### NOTE: SAMPLE:DMA uses the coincidence line only with COINC:PAIR; with COINC:SLAVE every trigger is counted (as COINC:OFF).
+DMASTAT:0,0,0,0,0,12.000,213792,213720,4,11
+THRESH:144,124
+1 197 179 135.51 26 34.8 0
+2 264 440 333.09 26 34.8 0
+3 358 376 284.64 26 34.8 0
+### Auto-calibrating thresholds from the DMA stream (counting continues, ~1 s)...
+4 896 571 432.26 27 34.8 0
+### Calib: min=59 max=79 mean=70.8 sd=4.6 margin=60 -> sig=139 rst=119 (n=100, pulses dropped=0, cut=101)
+THRESH:139,119
+5 1533 166 125.67 27 34.8 0
+6 2683 379 286.91 27 34.8 0
+7 2788 174 131.72 28 34.8 0
+8 2946 2331 1764.62 28 34.8 0
+9 3526 175 132.48 28 34.8 0
+10 3887 425 321.73 29 34.8 0
+DMASTAT:1,0,0,0,0,12.000,193648,193512,8,11
+11 4459 253 191.53 29 34.8 0
+THRESH:139,119
+12 5352 1083 819.85 29 34.8 0
+13 5391 359 271.77 30 34.8 0
