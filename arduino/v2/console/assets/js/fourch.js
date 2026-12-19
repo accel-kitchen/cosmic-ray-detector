@@ -22,7 +22,15 @@ const TEXT = {
     persist: '残像', yAxis: '縦軸', yAuto: '自動', yFull: '0〜4095', showVth: 'VTH の線', freeze: '止める', resume: '再開', clear: 'クリア', save: '波形を保存',
     frames: '波形', period: '1 点', bad: '壊れた行',
     srcAny: '表示中のどれか（ADC）', srcAdc: 'CH{n} の ADC', srcCmp: 'CH{n} の比較器（TRIG）',
-    scopeNote: '縦軸は ESP32 の ADC の生の値（0〜4095、右は較正した mV）。波形は整形後（ANA_OUT）。破線はソフトトリガーの水準で、つまんで上下に動かせます。点線の VTH はアンプ出力（整形前）と比べる値なので、パルスの高さは波形と同じではありません（ベースラインとの位置関係だけ見てください）。比較器をトリガー元にしたときの位置は ±0.4 ms ほどずれます。',
+    srcLblAdc: 'ADC', srcLblCmp: '比較器', logicOr: 'OR（どれか）', logicAnd: 'AND（すべて）', win: '同時とみなす幅',
+    srcHintAny: 'トリガー元を選んでいないので、表示中の CH の ADC のどれかが超えたら撮ります。ADC / 比較器は何個でも選べます（OR は 1 つでも反応したら、AND は選んだ全部が揃ったら撮ります）。',
+    srcHintOr: '{list} のどれか 1 つでも反応したら撮ります。',
+    srcHintAnd: '{list} のすべてが {w} µs 以内に揃ったら撮ります（波形は最初に反応したところが 0 µs）。',
+    srcHintWide: ' ただし画面に出るのは最初の反応から {s} µs 先までなので、それより遅れて揃った分は画面の外になります。',
+    srcHintAnd1: 'AND は 2 つ以上選んだときだけ働きます（1 つだけなら OR と同じ）。',
+    srcHintOld: 'この基板のファームはトリガー元を 1 つしか選べません（複数選択・AND/OR は firmware/fourch の 2026-12-19j 以降）。',
+    srcName: { adc: 'CH{n} の ADC', cmp: 'CH{n} の比較器' }, srcJoinOr: ' / ', srcJoinAnd: ' と ',
+    scopeNote: '縦軸は ESP32 の ADC の生の値（0〜4095、右は較正した mV）。波形は整形後（ANA_OUT）。破線はソフトトリガーの水準で、つまんで上下に動かせます。点線の VTH はアンプ出力（整形前）と比べる値なので、パルスの高さは波形と同じではありません（ベースラインとの位置関係だけ見てください）。比較器をトリガー元にしたときの位置は ±0.4 ms ほどずれます。表示する CH を減らすと 1 点の間隔が縮みます（12 µs × CH 数。ADC 全体の限界が 12 µs / 点なので、1 CH のときが最速）。比較器と ADC を AND にするときは、ADC のほうが整形で遅れて超える（見積もり: 数十 µs）ので幅を広めに。',
     baseline: 'ベースライン', cmpRate: '比較器（TRIG）', swRate: 'ソフトトリガー', duty: 'TRIG が High の割合', cmpInWf: '波形で比較器が反応',
     notSampled: '—（オシロに出していない）', perS: '/s', show: 'オシロに出す',
     vthHint: 'VTH はアンプ出力（整形前）と比べる。比較器が切り替わる点は ADC のベースライン（{b} mV）とずれるので、VTH スキャンで確かめてから決めてください。',
@@ -39,6 +47,18 @@ const TEXT = {
     dead: 'デッドタイム', deadSet: '設定', rawShort: '生',
     deadLead: 'あるチャンネルが 1 回トリガーしたら、この時間のあいだそのチャンネルの次のトリガーは数えません（1 個のパルスのバタつきを 1 回にまとめる）。0 で無効。比較器の立ち上がり（「調整」のカードの数・比較器トリガー・掃引）に効き、計測ファームでは ADC トリガーにも効きます。カードのかっこ内の「生」はまとめる前の回数です。',
     deadMoved: 'デッドタイムの設定は「設定」タブに移りました。',
+    avBanner: 'VTH が 2000 mV のままです（比較器はまだ働いていません）。ノイズの上に自動で合わせられます。',
+    avGo: '自動調整する', avLater: 'あとで', avBtn: 'VTH を自動調整（4 CH）',
+    avNote: 'CH ごとに VTH を掃引し、ノイズで反応する範囲の上端 + 20 mV に設定します（各 CH の「VTH を掃引」の「静かな点 + 20」と同じ規則）。結果は HV・温度・待ち時間で動くので、条件が変わったらやり直してください。基板には書き込みません — 気に入ったら「設定を基板に保存」を押してください（保存しないと次の起動は 2000 mV）。',
+    avNeedScope: 'オシロを動かしているときだけ自動調整できます（計測を止めて掃引するため）。',
+    avRunning: 'CH{c} を掃引中…（{n} / 4）', avStopped: '中止しました。', avDone: '終わりました: {list}。',
+    avOne: 'CH{c} {v} mV', avFail: 'CH{c} 決まらず（2000 のまま）',
+    avSaveHint: ' 基板に保存するには「設定を基板に保存」を押してください。',
+    ledTitle: 'LED の明るさ・光らせ方', ledLevel: '明るさ', ledMs: '点灯時間', ledMode: '光り方', ledFlat: '一定', ledHeight: '波高で変える', ledMin: '光る条件',
+    ledMin1: 'すべてのイベント', ledMin2: '2 CH 以上', ledMin3: '3 CH 以上', ledMin4: '4 CH 全部', ledTest: '試しに光らせる',
+    ledCur: '基板: 明るさ {l} / 64、{ms} ms、{m}、{n} CH 以上', ledModeFlat: '一定', ledModeHeight: '波高で明るさが変わる（暗 1/4 〜 全開）',
+    ledOld: 'このファームには LED の設定がありません（firmware/fourch の 2026-12-19k 以降）。',
+    ledNote: '明るさは 64 までに制限しています。それでも 4 個を同時に長く点けると、計画の目標（4 個で 20 mA 以内）を超えるかもしれません（1 色あたりの電流が未確認のため）。光るのは一瞬なので平均は小さいはずですが、電流計で確かめるまでは上げすぎないでください。',
     dacRead: 'DAC を読み返す', saveCfg: '設定を基板に保存', resetCfg: '初期値に戻す', safeVth: 'VTH を全部 2000 mV に',
     resetConfirm: '基板に保存した設定を消し、全チャンネルを VTH 2000 mV・OFS 1591 mV・しきい値 400 に戻します。よいですか？',
     logTitle: 'シリアルの記録', logAll: 'ST4・WF4・RUN4・イベント・SD の行も出す', send: '送る',
@@ -124,7 +144,15 @@ const TEXT = {
     persist: 'Persistence', yAxis: 'Y axis', yAuto: 'Auto', yFull: '0-4095', showVth: 'VTH lines', freeze: 'Freeze', resume: 'Resume', clear: 'Clear', save: 'Save waveforms',
     frames: 'Waveforms', period: 'Point', bad: 'Broken lines',
     srcAny: 'Any shown channel (ADC)', srcAdc: 'CH{n} ADC', srcCmp: 'CH{n} comparator (TRIG)',
-    scopeNote: 'Y = raw ESP32 ADC counts (0-4095; right axis: calibrated mV), after the shaper (ANA_OUT). Dashed lines: software trigger levels, drag them up or down. Dotted VTH lines compare with the amplifier output (before the shaper), so pulse heights differ from the trace; only their position relative to the baseline is meaningful. With a comparator as the source, the trigger position is off by up to about 0.4 ms.',
+    srcLblAdc: 'ADC', srcLblCmp: 'Comparator', logicOr: 'OR (any)', logicAnd: 'AND (all)', win: 'coincidence window',
+    srcHintAny: 'No source selected: the scope fires when the ADC of any shown channel goes above its level. Pick any number of ADC / comparator sources (OR: the first one to react fires, AND: all selected ones must have reacted).',
+    srcHintOr: 'Fires when any of {list} reacts.',
+    srcHintAnd: 'Fires when all of {list} have reacted within {w} µs (0 µs = the first one to react).',
+    srcHintWide: ' The picture only shows {s} µs after the first one, so a later one can fall off the screen.',
+    srcHintAnd1: 'AND works with two or more sources (with one it is the same as OR).',
+    srcHintOld: 'This board firmware takes one trigger source only (several sources and AND/OR need firmware/fourch 2026-12-19j or later).',
+    srcName: { adc: 'CH{n} ADC', cmp: 'CH{n} comparator' }, srcJoinOr: ' / ', srcJoinAnd: ' + ',
+    scopeNote: 'Y = raw ESP32 ADC counts (0-4095; right axis: calibrated mV), after the shaper (ANA_OUT). Dashed lines: software trigger levels, drag them up or down. Dotted VTH lines compare with the amplifier output (before the shaper), so pulse heights differ from the trace; only their position relative to the baseline is meaningful. With a comparator as the source, the trigger position is off by up to about 0.4 ms. Showing fewer channels shortens the sampling interval (12 µs x number of channels; the ADC allows 12 µs per sample in total, so one channel is the fastest). When ANDing a comparator with an ADC, the ADC crosses later because of the shaper (estimate: tens of µs), so use a wider window.',
     baseline: 'Baseline', cmpRate: 'Comparator (TRIG)', swRate: 'Software trigger', duty: 'TRIG high fraction', cmpInWf: 'Comparator fired in waveforms',
     notSampled: '— (not shown in the scope)', perS: '/s', show: 'Show in scope',
     vthHint: 'VTH compares with the amplifier output (before the shaper). Where the comparator switches differs from the ADC baseline ({b} mV): check it with a VTH scan first.',
@@ -141,6 +169,18 @@ const TEXT = {
     dead: 'Dead time', deadSet: 'Set', rawShort: 'raw',
     deadLead: 'After a channel triggers, its further triggers within this time are not counted (the chatter of one pulse counts once). 0 = off. Applies to comparator edges (the Tune cards\' count, the comparator trigger, the VTH scan) and, with the measuring firmware, to the ADC trigger too. "raw" in the cards is the count before.',
     deadMoved: 'The dead time setting has moved to the Settings tab.',
+    avBanner: 'VTH is still 2000 mV (the comparators do not work yet). It can be set just above the noise automatically.',
+    avGo: 'Auto-adjust', avLater: 'Later', avBtn: 'Auto-adjust VTH (4 CH)',
+    avNote: 'Scans VTH of every channel and sets it to the top of the range where the comparator reacts to noise + 20 mV (the same rule as "quiet + 20" of each channel\'s VTH scan). The result moves with HV, temperature and dwell time, so repeat it when conditions change. Nothing is written to the board\'s flash: press "Save settings to board" to keep it (otherwise the next boot starts at 2000 mV).',
+    avNeedScope: 'Auto-adjust works only while the scope is running (counting is paused during the scan).',
+    avRunning: 'Scanning CH{c}... ({n} / 4)', avStopped: 'Stopped.', avDone: 'Done: {list}.',
+    avOne: 'CH{c} {v} mV', avFail: 'CH{c} not found (stays at 2000)',
+    avSaveHint: ' Press "Save settings to board" to keep it.',
+    ledTitle: 'LED brightness and behaviour', ledLevel: 'Brightness', ledMs: 'On time', ledMode: 'Style', ledFlat: 'Flat', ledHeight: 'By pulse height', ledMin: 'Light when',
+    ledMin1: 'every event', ledMin2: '2 or more CH', ledMin3: '3 or more CH', ledMin4: 'all 4 CH', ledTest: 'Test flash',
+    ledCur: 'board: level {l} / 64, {ms} ms, {m}, {n}+ CH', ledModeFlat: 'flat', ledModeHeight: 'brightness follows height (1/4 to full)',
+    ledOld: 'This firmware has no LED settings (firmware/fourch 2026-12-19k or later).',
+    ledNote: 'The level is capped at 64. Four LEDs lit for long could still exceed the target of the plan (20 mA for all four) because the current per colour is unchecked. Flashes are short, so the average should be small, but do not raise it much before measuring the current.',
     dacRead: 'Read back DACs', saveCfg: 'Save to board', resetCfg: 'Defaults', safeVth: 'All VTH to 2000 mV',
     resetConfirm: 'Clear the saved settings and set every channel to VTH 2000 mV, OFS 1591 mV, trigger level 400?',
     logTitle: 'Serial log', logAll: 'Also show ST4 / WF4 / RUN4 / event / SD lines', send: 'Send',
@@ -244,6 +284,7 @@ function applyText() {
 }
 
 // ---------------------------------------------------------------- state
+let autoVthRun = null;          // { stop } while the automatic VTH adjustment runs
 const S = {
   mode: null,              // null | 'usb' | 'demo'
   port: null, reader: null, writer: null, readLoop: null,
@@ -252,8 +293,8 @@ const S = {
   fw: null, dacOk: [null, null], hv: null,
   cal: null,               // 17 points: mV at raw 0, 256, ..., 4095
   cfg: [0, 1, 2, 3].map(() => ({ vth: 2000, ofs: 1591, thr: 400 })),
-  scope: { on: false, free: false, src: 'ANY', mask: 15, rate: 10, rearm: 8, periodNs: 48000, npre: 12, ntot: 56 },
-  want: { on: true, mask: 15, free: false, src: 'ANY', rate: 10 },
+  scope: { on: false, free: false, src: 'ANY', srcMask: 0, logic: 'OR', win: 200, hasLogic: null, mask: 15, rate: 10, rearm: 8, periodNs: 48000, npre: 12, ntot: 56 },
+  want: { on: true, mask: 15, free: false, srcMask: 0, logic: 'OR', win: 200, rate: 10 },   // srcMask: bit 0-3 = ADC of CH1-4, bit 4-7 = comparator of CH1-4, 0 = any shown ADC
   st: { hist: [], base: [-1, -1, -1, -1], sd: [-1, -1, -1, -1], duty: [0, 0, 0, 0], lvl: 0, rateCmp: [null, null, null, null], rateSw: [null, null, null, null] },
   traces: [], raw: [], nWf: 0, nBad: 0, stamps: [], frozen: false, fired: [[], [], [], []],
   vscan: [0, 1, 2, 3].map(() => ({ open: false, running: false, pts: [] })),
@@ -264,7 +305,8 @@ const S = {
   tab: 'meas',             // 'meas' | 'tune' | 'set'
   fwKind: null,            // null (not known yet) | 'meas' (MEAS4 seen) | 'console' (fourch_console: no MEAS4)
   meas: { src: null, coin: null, mask: null },          // MEAS4
-  dev: null, test: null, time: null, beep: null, vibms: null,
+  dev: null, test: null, time: null, beep: null, vibms: null, ledcfg: null,
+  cfgGot: 0, avDismissed: false,
   sw: { SD: null, OLED: null, LED: null, BUZZER: null, VIB: null, FIT: null },
   run: null,               // statistics of this run (newRun)
   lcShow: [true, true, true, true, true, true],         // light curve: CH1-4, total, >=2ch
@@ -328,6 +370,19 @@ function scheduleLog() {
   });
 }
 
+// ---------------------------------------------------------------- scope trigger sources
+function srcToMask(s) {
+  let m = 0;
+  if (!s || s === 'ANY') return 0;
+  for (const x of String(s).split(/[+,]/)) { const mm = x.trim().match(/^(C?)([1-4])$/i); if (mm) m |= 1 << ((mm[1] ? 4 : 0) + (+mm[2] - 1)); }
+  return m;
+}
+function maskToList(m) {
+  const l = [];
+  for (let i = 0; i < 8; i++) if (m & (1 << i)) l.push((i >= 4 ? 'C' : '') + ((i & 3) + 1));
+  return l;
+}
+
 // ---------------------------------------------------------------- sending
 let sendChain = Promise.resolve();
 const enc = new TextEncoder();
@@ -357,13 +412,15 @@ function onLine(line) {
   if (line.startsWith('CFG4,')) {
     log(line);
     const p = line.split(','); const c = +p[1] - 1;
-    if (c >= 0 && c < 4) { S.cfg[c] = { vth: +p[2], ofs: +p[3], thr: +p[4] }; renderCh(c); drawSoon(); }
+    if (c >= 0 && c < 4) { S.cfg[c] = { vth: +p[2], ofs: +p[3], thr: +p[4] }; S.cfgGot |= 1 << c; renderCh(c); drawSoon(); renderAutoBanner(); }
     return;
   }
   if (line.startsWith('SCOPE4,')) {
     log(line);
     const p = line.split(',');
-    Object.assign(S.scope, { on: p[1] === '1', free: p[2] === 'FREE', src: p[3], mask: +p[4], rate: +p[5], rearm: +p[6], periodNs: +p[7], npre: +p[8], ntot: +p[9] });
+    // firmware 2026-12-19i and later: src = ANY or ADC / comparator sources joined by '+' (1+C2), and two more fields: OR|AND, window us
+    Object.assign(S.scope, { on: p[1] === '1', free: p[2] === 'FREE', src: p[3], srcMask: srcToMask(p[3]), mask: +p[4], rate: +p[5], rearm: +p[6], periodNs: +p[7], npre: +p[8], ntot: +p[9],
+      hasLogic: p.length >= 12, logic: p[10] === 'AND' ? 'AND' : 'OR', win: p.length >= 12 && +p[11] > 0 ? +p[11] : 200 });
     renderScopeCtl();
     return;
   }
@@ -388,7 +445,7 @@ function onLine(line) {
   if (line.startsWith('VSCAN4_END,')) {
     log(line);
     const c = +line.split(',')[1] - 1;
-    if (c >= 0 && c < 4) { S.vscan[c].running = false; renderVscan(c); }
+    if (c >= 0 && c < 4) { S.vscan[c].running = false; renderVscan(c); const w = S.vscan[c].done; if (w) { S.vscan[c].done = null; w(); } }
     return;
   }
   if (line.startsWith('DACREAD')) { log(line); onDacRead(line); return; }
@@ -526,6 +583,7 @@ async function readLoop(port) {
   if (S.mode === 'usb') disconnect();
 }
 async function disconnect() {
+  autoVthStop();
   const mode = S.mode;
   S.mode = null;
   clearInterval(S.pingTimer); S.pingTimer = null;
@@ -555,7 +613,7 @@ async function onConnected() {
   S.gotVer = false; S.fw = null; S.st.hist = []; S.traces = []; S.raw = []; S.nWf = 0; S.nBad = 0;
   S.fired = [[], [], [], []]; S.dac = []; S.dacSwap = null; S.dacSwapSrc = null; renderDac();
   S.vscan.forEach((v, c) => { v.pts = []; v.running = false; v.cross = v.quiet = null; renderVscan(c); });
-  S.fwKind = null; S.meas = { src: null, coin: null, mask: null }; S.dev = S.test = S.time = S.beep = S.vibms = null;
+  S.fwKind = null; S.meas = { src: null, coin: null, mask: null }; S.dev = S.test = S.time = S.beep = S.vibms = S.ledcfg = null; S.cfgGot = 0; S.avDismissed = false;
   S.sw = { SD: null, OLED: null, LED: null, BUZZER: null, VIB: null };
   S.sd.files = null; S.sd.tmp = []; S.sd.current = null; S.sd.msg = ''; sdAbort();
   S.run = newRun(); S.lastBoardT = 0;
@@ -566,6 +624,8 @@ async function onConnected() {
   await new Promise(r => setTimeout(r, 400));
   await send('GET_VER');
   await send('GET_CFG');
+  S.scope.hasLogic = null;
+  await new Promise(r => setTimeout(r, 300));      // the SCOPE4 answer tells whether the firmware takes several sources
   await applyScopeWant();
   S.pingTimer = setInterval(() => send('PING'), 15000);
   setTimeout(() => { if (S.mode && !S.gotVer) notice(t('wrongFw'), true, 'wrongfw'); }, 3500);
@@ -578,7 +638,8 @@ async function applyScopeWant() {
   const list = [0, 1, 2, 3].filter(c => w.mask & (1 << c)).map(c => c + 1);
   await send('SET_SCOPE_CH:' + list.join(','));
   await send('SET_SCOPE_TRIG:' + (w.free ? 'FREE' : 'NORMAL'));
-  await send('SET_SCOPE_SRC:' + w.src);
+  await send('SET_SCOPE_SRC:' + (maskToList(multiSrc() ? w.srcMask : w.srcMask & -w.srcMask).join(',') || 'ANY'));
+  if (S.scope.hasLogic) { await send('SET_SCOPE_LOGIC:' + w.logic); await send('SET_SCOPE_WIN:' + w.win); }
   await send('SET_SCOPE_RATE:' + w.rate);
   await send('SET_SCOPE:' + (scopeWanted() ? 'ON' : 'OFF'));
 }
@@ -734,28 +795,66 @@ function buildChips() {
     b.onclick = () => {
       let m = S.want.mask ^ (1 << c);
       if (!m) return;
-      S.want.mask = m; S.traces = []; drawSoon();
+      S.want.mask = m; S.want.srcMask &= (m | (m << 4)); S.traces = []; drawSoon();
       send('SET_SCOPE_CH:' + [0, 1, 2, 3].filter(k => m & (1 << k)).map(k => k + 1).join(','));
       renderScopeCtl();
     };
     el.appendChild(b);
   }
 }
+const multiSrc = () => S.scope.hasLogic !== false;       // false = the old firmware (one source, no AND)
 function buildSrc() {
-  const s = $('src'); const cur = S.want.src; s.innerHTML = '';
-  const add = (v, txt) => { const o = document.createElement('option'); o.value = v; o.textContent = txt; s.appendChild(o); };
-  add('ANY', t('srcAny'));
-  for (let c = 1; c <= 4; c++) add(String(c), t('srcAdc', { n: c }));
-  for (let c = 1; c <= 4; c++) add('C' + c, t('srcCmp', { n: c }));
-  s.value = cur;
+  for (const [id, base, key] of [['srcAdc', 0, 'srcAdc'], ['srcCmp', 4, 'srcCmp']]) {
+    const el = $(id); el.innerHTML = '';
+    for (let c = 0; c < 4; c++) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'f4-chip sm' + (base ? ' cmp' : ''); b.style.setProperty('--c', CH_COLORS[c]);
+      b.textContent = String(c + 1); b.title = t(key, { n: c + 1 });
+      b.dataset.bit = String(base + c);
+      b.onclick = () => toggleSrc(base + c);
+      el.appendChild(b);
+    }
+  }
+  renderScopeCtl();
+}
+function sendSrc() { send('SET_SCOPE_SRC:' + (maskToList(S.want.srcMask).join(',') || 'ANY')); }
+function toggleSrc(i) {
+  let m = S.want.srcMask ^ (1 << i);
+  if (!multiSrc() && m) m = 1 << i;                       // old firmware: one source only
+  S.want.srcMask = m; sendSrc();
+  if (!S.mode) renderScopeCtl();
+}
+function srcHintText(sc, free) {
+  const m = sc.srcMask;
+  if (S.mode && sc.hasLogic === false) return t('srcHintOld');
+  if (!m) return t('srcHintAny');
+  const names = maskToList(m).map(x => t('srcName')[x[0] === 'C' ? 'cmp' : 'adc'].replace('{n}', x.replace('C', '')));
+  const n = names.length;
+  if (sc.logic === 'AND') {
+    if (n < 2) return t('srcHintAnd1');
+    const span = (S.scope.ntot - S.scope.npre) * S.scope.periodNs / 1000;      // what the picture shows after the earliest source
+    return t('srcHintAnd', { list: names.join(t('srcJoinAnd')), w: sc.win }) + (sc.win > span ? t('srcHintWide', { s: Math.round(span) }) : '');
+  }
+  return t('srcHintOr', { list: names.join(t('srcJoinOr')) });
 }
 function renderScopeCtl() {
+  if (S.mode) { Object.assign(S.want, { srcMask: S.scope.srcMask, mask: S.scope.mask, free: S.scope.free }); if (S.scope.hasLogic) { S.want.logic = S.scope.logic; S.want.win = S.scope.win; } }
+  const src = S.want;
   const m = S.mode ? S.scope.mask : S.want.mask;
   [...$('chips').children].forEach((b, c) => b.setAttribute('aria-pressed', String(!!(m & (1 << c)))));
-  const free = S.mode ? S.scope.free : S.want.free;
+  const free = S.want.free;
   [...$('trigMode').children].forEach(b => b.setAttribute('aria-pressed', String((b.dataset.v === 'FREE') === free)));
-  if (S.mode) { $('src').value = S.scope.src; S.want.src = S.scope.src; S.want.mask = S.scope.mask; S.want.free = S.scope.free; }
-  $('src').disabled = free;
+  const multi = multiSrc();
+  document.querySelectorAll('#srcAdc button, #srcCmp button').forEach(b => {
+    const i = +b.dataset.bit;
+    b.setAttribute('aria-pressed', String(!!(src.srcMask & (1 << i))));
+    b.disabled = free || !(m & (1 << (i & 3)));            // a channel that is not shown cannot trigger
+  });
+  [...$('logic').children].forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.v === src.logic)); b.disabled = free || !multi; });
+  $('winLbl').hidden = src.logic !== 'AND' || !multi;
+  $('win').disabled = free;
+  if (document.activeElement !== $('win')) $('win').value = src.win;
+  $('srcHint').textContent = free ? '' : srcHintText({ srcMask: src.srcMask, logic: src.logic, win: src.win, hasLogic: S.scope.hasLogic }, free);
   drawSoon();
 }
 
@@ -772,6 +871,10 @@ function renderStatus() {
   document.querySelectorAll('[data-need-conn]').forEach(b => { b.disabled = !S.mode; });
   const meas = !!S.mode && S.fwKind === 'meas';
   document.querySelectorAll('[data-need-meas]').forEach(b => { b.disabled = !meas; });
+  document.querySelectorAll('[data-need-led]').forEach(b => { b.disabled = !(meas && S.ledcfg); });
+  $('btnAutoVth').disabled = !S.mode || !!autoVthRun || S.tab !== 'tune';
+  $('btnAutoStop').hidden = !autoVthRun;
+  renderAutoBanner();
   const old = !!S.mode && S.fwKind === 'console';
   $('mOldFw').hidden = !old; $('sOldFw').hidden = !old;
   renderPaused();
@@ -856,6 +959,58 @@ function presetVscan(c) {
   const E = chEls[c], b = S.st.base[c];
   const bm = b >= 0 ? rawToMv(b) : 100;
   E.vsFrom.value = Math.max(0, Math.round(bm - 60)); E.vsTo.value = Math.round(bm + 240);
+}
+
+// ---- automatic VTH (the buttons' name follows plan 11 AUTO_VTH / CALIBRATE; done here with VSCAN, the board has no such command)
+// Per channel: VSCAN from baseline - 60 mV to + 300 mV (5 mV steps, 30 ms), if the comparator still reacts to noise at the
+// top, once more 0..1000 mV in 10 mV steps; VTH = top of the noisy range + 20 mV, the rule of each channel's "quiet+20".
+function setVthFor(c, v) {
+  v = clamp(+v, 0, 2047.5); if (!isFinite(v)) return;
+  S.cfg[c].vth = v; renderCh(c, true); drawSoon(); send(`SET_VTH:${c + 1},${v}`);
+}
+function runVscan(c, a, z, step, dw) {
+  return new Promise(res => {
+    const vs = S.vscan[c];
+    vs.pts = []; vs.quiet = null; vs.cross = null; vs.running = true; vs.dwell = dw; vs.open = true; renderVscan(c);
+    const guard = setTimeout(() => { vs.done = null; send('VSCAN_STOP'); res(); }, Math.max(20000, Math.abs(z - a) / step * (dw + 40) * 3));
+    vs.done = () => { clearTimeout(guard); res(); };
+    send(`VSCAN:${c + 1},${a},${z},${step},${dw}`);
+  });
+}
+function autoVthStop() {       // the Tune tab is left or the board is gone: stop at once (the scope goes off, the board counts again)
+  if (!autoVthRun) return;
+  autoVthRun.stop = true;
+  if (S.mode) send('VSCAN_STOP');
+  S.vscan.forEach(v => { v.running = false; if (v.done) { const w = v.done; v.done = null; w(); } });
+}
+async function autoVth() {
+  if (!S.mode || autoVthRun || S.tab !== 'tune') return;
+  if (!S.want.on) { notice(t('avNeedScope'), true, 'avscope'); return; }
+  const run = autoVthRun = { stop: false };
+  S.avDismissed = true; renderAutoBanner(); renderStatus();
+  const res = [];
+  for (let c = 0; c < 4 && !run.stop; c++) {
+    $('autoVthSt').textContent = t('avRunning', { c: c + 1, n: c + 1 });
+    const vs = S.vscan[c];
+    for (let pass = 0; pass < 2 && !run.stop; pass++) {
+      const b = S.st.base[c], bm = b >= 0 ? rawToMv(b) : 100;
+      if (pass === 0) await runVscan(c, Math.max(0, Math.round(bm - 60)), Math.round(bm + 300), 5, 30);
+      else await runVscan(c, 0, 1000, 10, 30);
+      renderVscan(c);
+      if (vs.quiet != null) break;
+    }
+    if (run.stop) break;
+    if (vs.quiet != null) { const v = Math.round(vs.quiet + 20); setVthFor(c, v); res.push(t('avOne', { c: c + 1, v })); }
+    else res.push(t('avFail', { c: c + 1 }));
+  }
+  autoVthRun = null;
+  $('autoVthSt').textContent = run.stop ? t('avStopped') : t('avDone', { list: res.join(' / ') }) + t('avSaveHint');
+  renderStatus();
+}
+function renderAutoBanner() {
+  const el = $('aVthBanner'); if (!el) return;
+  const stuck = S.mode && S.cfgGot === 15 && S.cfg.every(x => x.vth >= 1999.9);
+  el.hidden = !(stuck && S.tab === 'tune' && !S.avDismissed && !autoVthRun);
 }
 
 function renderCh(c, all) {
@@ -958,7 +1113,7 @@ function saveWaveforms() {
   const head = [
     '# CosmicRay Recorder 4ch console - waveforms (raw ADC counts after the shaper, ANA_OUT)',
     `# saved ${d.toISOString()}  firmware ${S.fw || '?'}  ${S.mode === 'demo' ? 'DEMO (simulated, NOT a measurement)' : ''}`,
-    '# WF4,<n>,<ms>,<npre>,<ntot>,<period ns>,<mask bit0=CH1>,<trig 0-3 ADC CH1-4, 10-13 comparator CH1-4, 99 free>,<comparator-fired mask>,<values: shown channels in order, ntot each>',
+    '# WF4,<n>,<ms>,<npre>,<ntot>,<period ns>,<mask bit0=CH1>,<trig 0-3 ADC CH1-4, 10-13 comparator CH1-4, 99 free, 1000+set = AND of sources (bit 0-3 ADC, bit 4-7 comparator)>,<comparator-fired mask>,<values: shown channels in order, ntot each>',
     ...S.cfg.map((c, i) => `# CH${i + 1} VTH ${c.vth} mV  OFS ${c.ofs} mV  THR ${c.thr} counts`),
     S.cal ? '# CAL4 (mV at raw 0,256,...,4095): ' + S.cal.join(',') : '# CAL4 unknown',
   ];
@@ -1018,6 +1173,7 @@ function onMeasLine(line) {
   if (line.startsWith('TEST4,')) { log(line); const p = line.split(','); S.test = { left: +p[1], ms: +p[2], at: Date.now() }; renderSet(); return true; }
   if (line.startsWith('FIT4,')) { log(line); onFitLine(line); return true; }
   if ((m = line.match(/^(SD|OLED|LED|BUZZER|VIB|FIT):(ON|OFF)$/))) { log(line); S.sw[m[1]] = m[2] === 'ON'; renderSet(); return true; }
+  if ((m = line.match(/^LEDCFG:(\d+),(\d+),(FLAT|HEIGHT),(\d)$/))) { log(line); S.ledcfg = { level: +m[1], ms: +m[2], mode: m[3], min: +m[4] }; renderSet('led'); renderStatus(); return true; }
   if ((m = line.match(/^BEEP:(\d+),(\d+),(\d+)$/))) { log(line); S.beep = { min: +m[1], max: +m[2], ms: +m[3] }; renderSet('beep'); return true; }
   if ((m = line.match(/^VIBMS:(\d+),(\d+)$/))) { log(line); S.vibms = { min: +m[1], max: +m[2] }; renderSet('vib'); return true; }
   if ((m = line.match(/^TIME:(\d+)(?:\s+SRC:(\w+))?/))) { log(line); S.time = { s: +m[1], src: m[2] || '', at: Date.now() }; renderSet(); return true; }
@@ -1766,6 +1922,13 @@ function renderSet(what) {
     const v = S.sw[d.dataset.k];
     d.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(v != null && v === (b.dataset.v === 'ON'))));
   });
+  const Lc = S.ledcfg;
+  if (Lc && (what === 'led' || what === 'all')) {
+    setIdle($('sLedLevel'), Lc.level); setIdle($('sLedMs'), Lc.ms); setIdle($('sLedMin'), Lc.min);
+    [...$('sLedMode').children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === Lc.mode)));
+  }
+  $('sLedLevelV').textContent = Lc ? `${$('sLedLevel').value} / 64` : '';
+  $('sLedCur').textContent = Lc ? t('ledCur', { l: Lc.level, ms: Lc.ms, m: Lc.mode === 'HEIGHT' ? t('ledModeHeight') : t('ledModeFlat'), n: Lc.min }) + ' · ' + t('ledNote') : (S.fwKind === 'meas' && S.gotVer ? t('ledOld') : t('ledNote'));
   const B = S.beep, V = S.vibms;
   if (B && (what === 'beep' || what === 'all')) { setIdle($('sBeepMin'), B.min); setIdle($('sBeepMax'), B.max); setIdle($('sBeepMs'), B.ms); }
   $('sBeepCur').textContent = B ? t('beepCur', { a: B.min, b: B.max, c: B.ms }) : '';
@@ -1844,6 +2007,8 @@ function onSdErr(why) {
 // ---------------------------------------------------------------- tabs
 function setTab(tab) {
   const prev = S.tab; S.tab = tab;
+  if (prev === 'tune' && tab !== 'tune') autoVthStop();
+  renderAutoBanner();
   document.querySelectorAll('#tabs [data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
   document.querySelectorAll('.f4-view').forEach(v => { v.hidden = v.dataset.view !== tab; });
   const slot = tab === 'set' ? $('logSlotSet') : $('logSlotTune');
@@ -1873,7 +2038,7 @@ class DemoBoard {
     // ---- measuring firmware part
     this.meas = { cmp: false, coin: 100, mask: 15 };
     this.sw = { SD: true, OLED: true, LED: true, BUZZER: false, VIB: true, FIT: false };
-    this.beep = [500, 4000, 25]; this.vib = [20, 120];
+    this.beep = [500, 4000, 25]; this.vib = [20, 120]; this.led = [24, 80, 'FLAT', 1];
     this.test = { left: 0, ms: 100, next: 0 };
     this.evRate = [0, 0, 1.5, 3]; this.coinRate = 0.12;   // events/s per channel (CH3 / CH4 have SiPMs); CH3+CH4 together /s
     this.gain = [1, 1, 1, 0.85];
@@ -1882,7 +2047,7 @@ class DemoBoard {
     this.pc = null;
     this.sdFiles = { 'LOG0002.TXT': this.fakeLog(), 'LOG0003.TXT': '' }; this.sdCur = 'LOG0003.TXT';
     this.cfg = [0, 1, 2, 3].map(() => ({ vth: 2000, ofs: 1591, thr: 400 }));
-    this.sc = { on: false, free: false, src: 'ANY', mask: 15, rate: 5, rearm: 8 };
+    this.sc = { on: false, free: false, src: 'ANY', mask: 15, rate: 5, rearm: 8, logic: 'OR', win: 200 };
     this.base0 = [122, 108, 145, 54];            // ADC counts at OFS 1591 (from the real board, 2026-12-18)
     this.sd = [2, 2, 40, 22];                    // CH3 / CH4 have a SiPM (dark pulses)
     this.rate = [0, 0, 9, 4];                    // pulses per second over the software threshold
@@ -1927,6 +2092,7 @@ class DemoBoard {
   swLine(k) { this.out(`${k}:${this.sw[k] ? 'ON' : 'OFF'}`); }
   beepLine() { this.out(`BEEP:${this.beep.join(',')}`); }
   vibLine() { this.out(`VIBMS:${this.vib.join(',')}`); }
+  ledLine() { this.out(`LEDCFG:${this.led.join(',')}`); }
   timeLine() { this.out(this.pc ? `TIME:${Math.floor((this.pc.ms + performance.now() - this.pc.at) / 1000)} SRC:PC` : 'TIME:0 SRC:NONE'); }
   timeLog() {                                  // "### TIME <t_us> <utc_s> src=PC" at the next whole second
     if (!this.pc) return;
@@ -1936,7 +2102,7 @@ class DemoBoard {
   cfgMeas() {
     this.measLine(); this.devLine(); this.testLine();
     for (const k of SW_KEYS) this.swLine(k);
-    this.beepLine(); this.vibLine(); this.timeLine();
+    this.beepLine(); this.vibLine(); this.ledLine(); this.timeLine();
   }
   setSd(on) {
     if (on && !this.sw.SD) {
@@ -1991,6 +2157,15 @@ class DemoBoard {
       this.beepLine();
     }
     else if (u === 'GET_BEEP' || u === 'BEEP_TEST') this.beepLine();
+    else if ((m = u.match(/^SET_LED_(LEVEL|MS|MIN|MODE):(\w+)$/))) {
+      const v = m[1] === 'MODE' ? m[2] : Math.trunc(+m[2]);
+      if (m[1] === 'LEVEL' && v >= 1 && v <= 64) this.led[0] = v;
+      else if (m[1] === 'MS' && v >= 20 && v <= 2000) this.led[1] = v;
+      else if (m[1] === 'MODE' && (v === 'FLAT' || v === 'HEIGHT')) this.led[2] = v;
+      else if (m[1] === 'MIN' && v >= 1 && v <= 4) this.led[3] = v;
+      this.ledLine();
+    }
+    else if (u === 'GET_LEDCFG' || u === 'LED_TEST') this.ledLine();
     else if (u.startsWith('SET_VIB_MS:')) {
       const v = u.slice(11).split(',').map(x => Math.trunc(+x));
       if (v.length === 2 && v[0] >= 1 && v[1] >= v[0] && v[1] <= 2000) this.vib = v;
@@ -2062,7 +2237,11 @@ class DemoBoard {
   mvOf(raw) { return raw * 0.84 + 0; }
   cfgLine(c) { const x = this.cfg[c]; this.out(`CFG4,${c + 1},${x.vth.toFixed(1)},${x.ofs.toFixed(1)},${x.thr}`); }
   geom() { const nch = [0, 1, 2, 3].filter(c => this.sc.mask & (1 << c)).length; const PRE = [0, 32, 20, 14, 12], TOT = [0, 161, 100, 70, 56]; return { nch, npre: PRE[nch], ntot: TOT[nch], periodNs: 12000 * nch }; }
-  scopeLine() { const g = this.geom(); const s = this.sc; this.out(`SCOPE4,${s.on ? 1 : 0},${s.free ? 'FREE' : 'NORMAL'},${s.src},${s.mask},${s.rate},${s.rearm},${g.periodNs},${g.npre},${g.ntot}`); }
+  scopeLine() { const g = this.geom(); const s = this.sc; this.out(`SCOPE4,${s.on ? 1 : 0},${s.free ? 'FREE' : 'NORMAL'},${s.src},${s.mask},${s.rate},${s.rearm},${g.periodNs},${g.npre},${g.ntot}` + (this.legacy ? '' : `,${s.logic},${s.win}`)); }
+  pruneSrc() {                                   // sources of channels that are not shown can never fire; empty = ANY
+    const keep = (this.sc.mask & 15) | ((this.sc.mask & 15) << 4);
+    this.sc.src = maskToList(srcToMask(this.sc.src) & keep).join('+') || 'ANY';
+  }
   cmd(c) {
     const u = c.trim().toUpperCase(); let m;
     if (!this.legacy && this.cmdMeas(c, u)) return;
@@ -2086,9 +2265,16 @@ class DemoBoard {
       this.out('### SCOPE: ' + (this.legacy ? (this.sc.on ? 'ON' : 'OFF') : this.sc.on ? 'ON (counting paused; the scope time is dead time)' : 'OFF (counting again)'));
       this.scopeLine();
     }
-    else if (u.startsWith('SET_SCOPE_CH:')) { let mk = 0; for (const x of u.slice(13).split(',')) if (+x >= 1 && +x <= 4) mk |= 1 << (+x - 1); if (mk) this.sc.mask = mk; this.scopeLine(); }
+    else if (u.startsWith('SET_SCOPE_CH:')) { let mk = 0; for (const x of u.slice(13).split(',')) if (+x >= 1 && +x <= 4) mk |= 1 << (+x - 1); if (mk) { this.sc.mask = mk; this.pruneSrc(); } this.scopeLine(); }
     else if (u.startsWith('SET_SCOPE_TRIG:')) { this.sc.free = u.endsWith('FREE'); this.scopeLine(); }
-    else if (u.startsWith('SET_SCOPE_SRC:')) { this.sc.src = u.slice(14); this.scopeLine(); }
+    else if (u.startsWith('SET_SCOPE_SRC:')) {
+      const a = u.slice(14); let mk = srcToMask(a);
+      if (this.legacy) mk &= -mk;                // the old firmware knows one source only
+      if (/ANY/.test(a) || mk) { this.sc.src = mk && !/ANY/.test(a) ? maskToList(mk).join('+') : 'ANY'; this.pruneSrc(); }
+      this.scopeLine();
+    }
+    else if (!this.legacy && u.startsWith('SET_SCOPE_LOGIC:')) { const a = u.slice(16); if (a === 'OR' || a === 'AND') this.sc.logic = a; this.scopeLine(); }
+    else if (!this.legacy && u.startsWith('SET_SCOPE_WIN:')) { const w = Math.round(+u.slice(14)); if (w >= 10 && w <= 20000) this.sc.win = w; this.scopeLine(); }
     else if (u.startsWith('SET_SCOPE_RATE:')) { const r = +u.slice(15); if (r >= 1 && r <= 20) this.sc.rate = r; this.scopeLine(); }
     else if ((m = u.match(/^VSCAN:([1-4]),([-\d.]+),([-\d.]+),([\d.]+)(?:,(\d+))?$/))) {
       const k = +m[1] - 1, a = +m[2], b = +m[3], st = (b >= a ? 1 : -1) * Math.abs(+m[4]);
@@ -2107,7 +2293,7 @@ class DemoBoard {
       this.dead = 300; this.out('DEAD4,300');
       if (!this.legacy) {
         this.meas = { cmp: false, coin: 100, mask: 15 }; this.sw.OLED = this.sw.LED = this.sw.VIB = true; this.sw.BUZZER = false;
-        this.beep = [500, 4000, 25]; this.vib = [20, 120]; this.measLine();
+        this.beep = [500, 4000, 25]; this.vib = [20, 120]; this.led = [24, 80, 'FLAT', 1]; this.measLine(); this.ledLine();
       }
       this.out('### RESET_CFG: flash cleared, VTH 2000 / OFS 1591 / THR 400 on all channels.');
     }
@@ -2124,6 +2310,15 @@ class DemoBoard {
     this.measTick();
     const dt = 0.05;
     let trig = null;
+    let fs = 0; const hitsNow = {};                 // sources that fired in this tick (bit 0-3 ADC, 4-7 comparator) and the pulses behind them
+    const arm = this.sc.on && !this.sc.free;
+    const reg = (c, h, raw) => {
+      if (!(this.sc.mask & (1 << c))) return;
+      const a = this.base(c) + raw > this.cfg[c].thr, k = this.cmpFires(c, h);
+      if (!a && !k) return;
+      fs |= (a ? 1 << c : 0) | (k ? 1 << (4 + c) : 0);
+      if (!hitsNow[c] || raw > hitsNow[c].raw) hitsNow[c] = { raw, cmp: k };
+    };
     for (let c = 0; c < 4; c++) {
       const bm = this.mvOf(this.base(c));
       if (this.cfg[c].vth < bm) continue;           // comparator stuck high: no edges
@@ -2133,11 +2328,17 @@ class DemoBoard {
         if (this.cmpFires(c, h)) this.edges[c]++;
         const sampled = !this.sc.on || (this.sc.mask & (1 << c));
         if (sampled && this.base(c) + raw > this.cfg[c].thr && this.base(c) < this.cfg[c].thr) this.swc[c]++;
-        if (this.sc.on && !this.sc.free && !trig && sampled && this.base(c) + raw > this.cfg[c].thr) {
-          const src = this.sc.src;
-          const okSrc = src === 'ANY' || src === String(c + 1) || (src === 'C' + (c + 1) && this.cmpFires(c, h));
-          if (okSrc) trig = { c, raw, cmp: this.cmpFires(c, h), code: src.startsWith('C') ? 10 + c : c };
-        }
+        if (arm) reg(c, h, raw);
+      }
+    }
+    // now and then a particle crosses every channel at once (so that AND has something to find)
+    if (arm && Math.random() < 0.1) for (let c = 0; c < 4; c++) { const h = this.heightMv(); reg(c, h, h / 0.84); }
+    if (arm && fs) {
+      const m = srcToMask(this.sc.src), sel = m || (this.sc.mask & 15);
+      const and = !!m && !this.legacy && this.sc.logic === 'AND' && maskToList(sel).length >= 2;
+      if (and ? (fs & sel) === sel : (fs & sel) !== 0) {
+        const c0 = Object.keys(hitsNow).map(Number).find(c => sel & ((1 << c) | (1 << (c + 4))));
+        if (c0 != null) trig = { c: c0, raw: hitsNow[c0].raw, cmp: hitsNow[c0].cmp, hits: hitsNow, code: and ? 1000 + sel : (sel & (1 << c0) ? c0 : 10 + c0) };
       }
     }
     if (this.vs && performance.now() >= this.vs.next) {
@@ -2163,7 +2364,8 @@ class DemoBoard {
     for (const c of chs) {
       const b = this.base(c), sd = Math.min(this.sd[c], 6);
       let amp = 0, t0 = 0;
-      if (trig && trig.c === c) { amp = trig.raw; t0 = -dtUs * 0.5; if (trig.cmp) cmpMask |= 1 << c; }
+      const hit = trig && (trig.hits ? trig.hits[c] : trig.c === c ? { raw: trig.raw, cmp: trig.cmp } : null);
+      if (hit) { amp = hit.raw; t0 = -dtUs * 0.5; if (hit.cmp) cmpMask |= 1 << c; }
       else if (Math.random() < 0.08 * (this.rate[c] > 0)) { amp = this.heightMv() / 0.84 * 0.5; t0 = (Math.random() - 0.3) * g.ntot * dtUs; }
       for (let i = 0; i < g.ntot; i++) {
         const tt = (i - g.npre) * dtUs - t0 + 1;
@@ -2216,7 +2418,8 @@ function init() {
   $('btnLang').onclick = () => { lang = lang === 'ja' ? 'en' : 'ja'; try { localStorage.setItem('uiLang', lang); } catch (_) {} applyText(); };
   $('scopeOn').onchange = () => { S.want.on = $('scopeOn').checked; if (S.tab === 'tune') send('SET_SCOPE:' + (S.want.on ? 'ON' : 'OFF')); };
   [...$('trigMode').children].forEach(b => b.onclick = () => { S.want.free = b.dataset.v === 'FREE'; send('SET_SCOPE_TRIG:' + b.dataset.v); if (!S.mode) renderScopeCtl(); });
-  $('src').onchange = () => { S.want.src = $('src').value; send('SET_SCOPE_SRC:' + S.want.src); };
+  [...$('logic').children].forEach(b => b.onclick = () => { S.want.logic = b.dataset.v; send('SET_SCOPE_LOGIC:' + b.dataset.v); if (!S.mode) renderScopeCtl(); });
+  $('win').onchange = () => { const w = clamp(Math.round(+$('win').value / 10) * 10 || 200, 10, 20000); $('win').value = w; S.want.win = w; send('SET_SCOPE_WIN:' + w); if (!S.mode) renderScopeCtl(); };
   $('rate').onchange = () => { const r = clamp(parseInt($('rate').value) || 5, 1, 20); $('rate').value = r; S.want.rate = r; send('SET_SCOPE_RATE:' + r); };
   $('persist').onchange = () => { const k = Math.max(1, (parseInt($('persist').value) || 0) + 1); while (S.traces.length > k) S.traces.shift(); drawSoon(); };
   $('yMode').onchange = drawSoon; $('showVth').onchange = drawSoon;
@@ -2227,6 +2430,20 @@ function init() {
   $('btnSaveCfg').onclick = () => send('SAVE_CFG');
   // RESET_CFG of the measuring firmware also resets the switches but reports only MEAS4: ask for the rest
   $('btnResetCfg').onclick = () => { if (confirm(t('resetConfirm'))) { send('RESET_CFG'); if (S.fwKind === 'meas') send('GET_CFG'); } };
+  $('btnAutoVth').onclick = autoVth;
+  $('btnAutoStop').onclick = autoVthStop;
+  $('aVthGo').onclick = autoVth;
+  $('aVthLater').onclick = () => { S.avDismissed = true; renderAutoBanner(); };
+  $('sLedLevel').oninput = () => { $('sLedLevelV').textContent = `${$('sLedLevel').value} / 64`; };
+  $('sLedSet').onclick = () => {
+    const l = Math.round(+$('sLedLevel').value), ms = Math.round(+$('sLedMs').value), n = Math.round(+$('sLedMin').value);
+    if (l >= 1 && l <= 64) send('SET_LED_LEVEL:' + l);
+    if (ms >= 20 && ms <= 2000) send('SET_LED_MS:' + ms);
+    if (n >= 1 && n <= 4) send('SET_LED_MIN:' + n);
+  };
+  $('sLedLevel').onchange = () => { const l = Math.round(+$('sLedLevel').value); if (l >= 1 && l <= 64) { send('SET_LED_LEVEL:' + l); send('LED_TEST'); } };   // the slider shows the result at once
+  [...$('sLedMode').children].forEach(b => { b.onclick = () => send('SET_LED_MODE:' + b.dataset.v); });
+  $('sLedTest').onclick = () => send('LED_TEST');
   $('btnSafe').onclick = () => { for (let c = 1; c <= 4; c++) send(`SET_VTH:${c},2000`); };
   $('btnProbe').onclick = () => { document.querySelectorAll('.f4-msg[data-key^="dac"]').forEach(x => x.remove()); send('DAC_PROBE'); };
   $('deadSet').onclick = () => { const v = Math.round(+$('deadN').value); if (isFinite(v) && v >= 0 && v <= 100000) send(`SET_DEAD:${v}`); };
