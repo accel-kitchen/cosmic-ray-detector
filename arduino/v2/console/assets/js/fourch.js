@@ -54,6 +54,7 @@ const TEXT = {
     avRunning: 'CH{c} を掃引中…（{n} / 4）', avStopped: '中止しました。', avDone: '終わりました: {list}。',
     avOne: 'CH{c} {v} mV', avFail: 'CH{c} 決まらず（2000 のまま）',
     avSaveHint: ' 基板に保存するには「設定を基板に保存」を押してください。',
+    avResets: '自動調整のあと、基板は計数を最初からやり直します（RESET と同じ）。続けますか？',
     avFwRunning: '基板が全 CH の VTH を合わせています（約 15 秒。この間、計数は止まります）…',
     ledTitle: 'LED の明るさ・光らせ方', ledLevel: '明るさ', ledMs: '点灯時間', ledMode: '光り方', ledFlat: '一定', ledHeight: '波高で変える', ledMin: '光る条件',
     ledMin1: 'すべてのイベント', ledMin2: '2 CH 以上', ledMin3: '3 CH 以上', ledMin4: '4 CH 全部', ledTest: '試しに光らせる',
@@ -177,6 +178,7 @@ const TEXT = {
     avRunning: 'Scanning CH{c}... ({n} / 4)', avStopped: 'Stopped.', avDone: 'Done: {list}.',
     avOne: 'CH{c} {v} mV', avFail: 'CH{c} not found (stays at 2000)',
     avSaveHint: ' Press "Save settings to board" to keep it.',
+    avResets: 'After the adjustment the board counts from zero again (as RESET). Continue?',
     avFwRunning: 'The board is setting VTH of every channel (about 15 s; counting is paused)...',
     ledTitle: 'LED brightness and behaviour', ledLevel: 'Brightness', ledMs: 'On time', ledMode: 'Style', ledFlat: 'Flat', ledHeight: 'By pulse height', ledMin: 'Light when',
     ledMin1: 'every event', ledMin2: '2 or more CH', ledMin3: '3 or more CH', ledMin4: 'all 4 CH', ledTest: 'Test flash',
@@ -1015,7 +1017,11 @@ async function autoVthFw() {
 }
 async function autoVth() {
   if (!S.mode || autoVthRun) return;
-  if (hasFwAutoVth()) return autoVthFw();
+  if (hasFwAutoVth()) {
+    const n = S.run ? S.run.nEv[0] + S.run.nEv[1] : 0;          // the board resets its counters after the run (live time stays honest)
+    if (S.fwKind === 'meas' && n > 0 && !confirm(t('avResets'))) return;
+    return autoVthFw();
+  }
   if (S.tab !== 'tune') return;
   if (!S.want.on) { notice(t('avNeedScope'), true, 'avscope'); return; }
   const run = autoVthRun = { stop: false };
