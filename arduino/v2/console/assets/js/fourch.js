@@ -54,6 +54,7 @@ const TEXT = {
     avRunning: 'CH{c} を掃引中…（{n} / 4）', avStopped: '中止しました。', avDone: '終わりました: {list}。',
     avOne: 'CH{c} {v} mV', avFail: 'CH{c} 決まらず（2000 のまま）',
     avSaveHint: ' 基板に保存するには「設定を基板に保存」を押してください。',
+    avFwRunning: '基板が全 CH の VTH を合わせています（約 15 秒。この間、計数は止まります）…',
     ledTitle: 'LED の明るさ・光らせ方', ledLevel: '明るさ', ledMs: '点灯時間', ledMode: '光り方', ledFlat: '一定', ledHeight: '波高で変える', ledMin: '光る条件',
     ledMin1: 'すべてのイベント', ledMin2: '2 CH 以上', ledMin3: '3 CH 以上', ledMin4: '4 CH 全部', ledTest: '試しに光らせる',
     ledCur: '基板: 明るさ {l} / 64、{ms} ms、{m}、{n} CH 以上', ledModeFlat: '一定', ledModeHeight: '波高で明るさが変わる（暗 1/4 〜 全開）',
@@ -118,7 +119,7 @@ const TEXT = {
     trigSrcNote: 'ADC = 標本化した波形がしきい値 THR を超えたとき（ソフトトリガー）。CMP = 比較器の出力 TRIG が立ち上がったとき。CMP にする前に「調整」で VTH をノイズより上に決めてください。',
     coinWin: '同時とみなす幅', coinNote: '最初のトリガーからこの時間内にトリガーしたチャンネルを 1 つのイベント（1 行）にまとめます（10〜20000 µs）。',
     chMask: 'トリガーに使う CH',
-    setOutTitle: '表示・音・振動・SD', swSD: 'SD に記録', swOLED: 'OLED 表示', swLED: 'LED', swBUZZER: 'ブザー', swVIB: '振動', swFIT: '波高の当てはめ（FIT4、h 版から）',
+    setOutTitle: '表示・音・振動・SD', swSD: 'SD に記録', swOLED: 'OLED 表示', swLED: 'LED', swBUZZER: 'ブザー', swVIB: '振動', swFIT: '波高の当てはめ（FIT4、h 版から）', swAUTOVTH: '起動時に VTH を自動で合わせる（m 版から。PC なしでも）',
     hSrc: '波高', hSrcMax: '最大値法', hSrcFit: '当てはめ（FIT4）', hSrcNoFit: '当てはめの値がありません。設定タブの「波高の当てはめ」を ON にしてください（ファーム h 版から）。',
     beepTitle: 'ブザーの音の高さ', low: '低い', high: '高い', length: '長さ', beepTest: '試しに鳴らす', beepCur: '基板: {a}〜{b} Hz、{c} ms',
     vibTitle: '振動の長さ', short: '短い', long: '長い', vibTest: '試しに振動', vibCur: '基板: {a}〜{b} ms',
@@ -176,6 +177,7 @@ const TEXT = {
     avRunning: 'Scanning CH{c}... ({n} / 4)', avStopped: 'Stopped.', avDone: 'Done: {list}.',
     avOne: 'CH{c} {v} mV', avFail: 'CH{c} not found (stays at 2000)',
     avSaveHint: ' Press "Save settings to board" to keep it.',
+    avFwRunning: 'The board is setting VTH of every channel (about 15 s; counting is paused)...',
     ledTitle: 'LED brightness and behaviour', ledLevel: 'Brightness', ledMs: 'On time', ledMode: 'Style', ledFlat: 'Flat', ledHeight: 'By pulse height', ledMin: 'Light when',
     ledMin1: 'every event', ledMin2: '2 or more CH', ledMin3: '3 or more CH', ledMin4: 'all 4 CH', ledTest: 'Test flash',
     ledCur: 'board: level {l} / 64, {ms} ms, {m}, {n}+ CH', ledModeFlat: 'flat', ledModeHeight: 'brightness follows height (1/4 to full)',
@@ -240,7 +242,7 @@ const TEXT = {
     trigSrcNote: 'ADC = the sampled waveform goes above THR (software trigger). CMP = a rising edge of the comparator output TRIG. Before choosing CMP set VTH above the noise in Tune.',
     coinWin: 'Coincidence window', coinNote: 'Channels that trigger within this time of the first trigger form one event (one line); 10-20000 µs.',
     chMask: 'Channels that trigger',
-    setOutTitle: 'Display, sound, vibration, SD', swSD: 'SD logging', swOLED: 'OLED display', swLED: 'LEDs', swBUZZER: 'Buzzer', swVIB: 'Vibration', swFIT: 'Pulse-height template fit (FIT4, build h on)',
+    setOutTitle: 'Display, sound, vibration, SD', swSD: 'SD logging', swOLED: 'OLED display', swLED: 'LEDs', swBUZZER: 'Buzzer', swVIB: 'Vibration', swFIT: 'Pulse-height template fit (FIT4, build h on)', swAUTOVTH: 'Set VTH automatically at every boot (build m on; works without a PC)',
     hSrc: 'Height', hSrcMax: 'Max method', hSrcFit: 'Template fit (FIT4)', hSrcNoFit: 'No fitted heights yet. Turn on "Pulse-height template fit" in the Settings tab (firmware build h or later).',
     beepTitle: 'Buzzer pitch', low: 'Low', high: 'High', length: 'Length', beepTest: 'Test beep', beepCur: 'board: {a}-{b} Hz, {c} ms',
     vibTitle: 'Vibration length', short: 'Short', long: 'Long', vibTest: 'Test vibration', vibCur: 'board: {a}-{b} ms',
@@ -307,7 +309,7 @@ const S = {
   meas: { src: null, coin: null, mask: null },          // MEAS4
   dev: null, test: null, time: null, beep: null, vibms: null, ledcfg: null,
   cfgGot: 0, avDismissed: false,
-  sw: { SD: null, OLED: null, LED: null, BUZZER: null, VIB: null, FIT: null },
+  sw: { SD: null, OLED: null, LED: null, BUZZER: null, VIB: null, FIT: null, AUTOVTH: null },
   run: null,               // statistics of this run (newRun)
   lcShow: [true, true, true, true, true, true],         // light curve: CH1-4, total, >=2ch
   save: { lines: [], dropped: 0, setup: [], hasHeader: false, demo: false, pending: [], fh: null, fname: '', written: 0, busy: false, timer: null },
@@ -440,6 +442,13 @@ function onLine(line) {
     log(line);
     const p = line.split(','); const c = +p[1] - 1;
     if (c >= 0 && c < 4) { const vs = S.vscan[c]; vs.running = true; vs.pts.push({ v: +p[2], d: +p[3], e: +p[4], st: p[5] === '1' }); renderVscan(c); }
+    return;
+  }
+  if (line.startsWith('AUTOVTH4')) {
+    log(line);
+    const p = line.split(',');
+    if (p[0] === 'AUTOVTH4' && p.length >= 5) { const c = +p[1]; const r = autoVthRun; if (r && r.fw) r.list.push(p[4] === 'OK' ? t('avOne', { c, v: Math.round(+p[3]) }) : t('avFail', { c })); }
+    else if (p[0] === 'AUTOVTH4_END') { const r = autoVthRun; if (r && r.fw) { r.stop = p[3] === '1'; r.end(); } }
     return;
   }
   if (line.startsWith('VSCAN4_END,')) {
@@ -584,6 +593,7 @@ async function readLoop(port) {
 }
 async function disconnect() {
   autoVthStop();
+  if (autoVthRun && autoVthRun.fw && autoVthRun.end) autoVthRun.end();
   const mode = S.mode;
   S.mode = null;
   clearInterval(S.pingTimer); S.pingTimer = null;
@@ -614,7 +624,7 @@ async function onConnected() {
   S.fired = [[], [], [], []]; S.dac = []; S.dacSwap = null; S.dacSwapSrc = null; renderDac();
   S.vscan.forEach((v, c) => { v.pts = []; v.running = false; v.cross = v.quiet = null; renderVscan(c); });
   S.fwKind = null; S.meas = { src: null, coin: null, mask: null }; S.dev = S.test = S.time = S.beep = S.vibms = S.ledcfg = null; S.cfgGot = 0; S.avDismissed = false;
-  S.sw = { SD: null, OLED: null, LED: null, BUZZER: null, VIB: null };
+  S.sw = { SD: null, OLED: null, LED: null, BUZZER: null, VIB: null, FIT: null, AUTOVTH: null };
   S.sd.files = null; S.sd.tmp = []; S.sd.current = null; S.sd.msg = ''; sdAbort();
   S.run = newRun(); S.lastBoardT = 0;
   // the log is per connection: a demo session never mixes into a real one
@@ -872,7 +882,7 @@ function renderStatus() {
   const meas = !!S.mode && S.fwKind === 'meas';
   document.querySelectorAll('[data-need-meas]').forEach(b => { b.disabled = !meas; });
   document.querySelectorAll('[data-need-led]').forEach(b => { b.disabled = !(meas && S.ledcfg); });
-  $('btnAutoVth').disabled = !S.mode || !!autoVthRun || S.tab !== 'tune';
+  $('btnAutoVth').disabled = !S.mode || !!autoVthRun || (S.tab !== 'tune' && !hasFwAutoVth());
   $('btnAutoStop').hidden = !autoVthRun;
   renderAutoBanner();
   const old = !!S.mode && S.fwKind === 'console';
@@ -977,14 +987,36 @@ function runVscan(c, a, z, step, dw) {
     send(`VSCAN:${c + 1},${a},${z},${step},${dw}`);
   });
 }
-function autoVthStop() {       // the Tune tab is left or the board is gone: stop at once (the scope goes off, the board counts again)
+function autoVthStop(user) {       // the Tune tab is left or the board is gone: stop at once (the scope goes off, the board counts again)
   if (!autoVthRun) return;
+  if (autoVthRun.fw) {              // the board runs it by itself: leaving the tab does not matter; only the Stop button stops it
+    if (user && S.mode) send('AUTO_VTH_STOP');
+    return;
+  }
   autoVthRun.stop = true;
   if (S.mode) send('VSCAN_STOP');
   S.vscan.forEach(v => { v.running = false; if (v.done) { const w = v.done; v.done = null; w(); } });
 }
+const hasFwAutoVth = () => S.fwKind === 'meas' && S.sw.AUTOVTH != null;   // build m on: the board does it by itself (AUTO_VTH)
+async function autoVthFw() {
+  const run = autoVthRun = { stop: false, fw: true, list: [] };
+  S.avDismissed = true; renderAutoBanner(); renderStatus();
+  $('autoVthSt').textContent = t('avFwRunning');
+  const done = new Promise(res => {
+    const guard = setTimeout(res, 90000);
+    run.end = () => { clearTimeout(guard); res(); };
+  });
+  send('AUTO_VTH');
+  await done;
+  autoVthRun = null;
+  $('autoVthSt').textContent = run.stop ? t('avStopped') : t('avDone', { list: run.list.join(' / ') }) + t('avSaveHint');
+  renderStatus();
+  if (S.mode && scopeWanted()) send('SET_SCOPE:ON');           // the board switched the scope off for the run
+}
 async function autoVth() {
-  if (!S.mode || autoVthRun || S.tab !== 'tune') return;
+  if (!S.mode || autoVthRun) return;
+  if (hasFwAutoVth()) return autoVthFw();
+  if (S.tab !== 'tune') return;
   if (!S.want.on) { notice(t('avNeedScope'), true, 'avscope'); return; }
   const run = autoVthRun = { stop: false };
   S.avDismissed = true; renderAutoBanner(); renderStatus();
@@ -1150,7 +1182,7 @@ function canvasCtx(cvs) {
 const EV_RE = /^\d+ -?\d+ /;
 const isEventLine = s => EV_RE.test(s);
 const EV_HEADER = '### Event Time[us] ADC Deadtime[us] Temp[C] Hum[%] Press[hPa] Dig1 Dig2 Dig3 Ana1 Ana2 Ana3 Mask H1 H2 H3 H4 F1 F2 F3 F4 Dt1[us] Dt2[us] Dt3[us] Dt4[us]';
-const SW_KEYS = ['SD', 'OLED', 'LED', 'BUZZER', 'VIB', 'FIT'];
+const SW_KEYS = ['SD', 'OLED', 'LED', 'BUZZER', 'VIB', 'FIT', 'AUTOVTH'];
 
 function onMeasLine(line) {
   let m;
@@ -1172,7 +1204,7 @@ function onMeasLine(line) {
   }
   if (line.startsWith('TEST4,')) { log(line); const p = line.split(','); S.test = { left: +p[1], ms: +p[2], at: Date.now() }; renderSet(); return true; }
   if (line.startsWith('FIT4,')) { log(line); onFitLine(line); return true; }
-  if ((m = line.match(/^(SD|OLED|LED|BUZZER|VIB|FIT):(ON|OFF)$/))) { log(line); S.sw[m[1]] = m[2] === 'ON'; renderSet(); return true; }
+  if ((m = line.match(/^(SD|OLED|LED|BUZZER|VIB|FIT|AUTOVTH):(ON|OFF)$/))) { log(line); S.sw[m[1]] = m[2] === 'ON'; renderSet(); return true; }
   if ((m = line.match(/^LEDCFG:(\d+),(\d+),(FLAT|HEIGHT),(\d)$/))) { log(line); S.ledcfg = { level: +m[1], ms: +m[2], mode: m[3], min: +m[4] }; renderSet('led'); renderStatus(); return true; }
   if ((m = line.match(/^BEEP:(\d+),(\d+),(\d+)$/))) { log(line); S.beep = { min: +m[1], max: +m[2], ms: +m[3] }; renderSet('beep'); return true; }
   if ((m = line.match(/^VIBMS:(\d+),(\d+)$/))) { log(line); S.vibms = { min: +m[1], max: +m[2] }; renderSet('vib'); return true; }
@@ -2037,7 +2069,7 @@ class DemoBoard {
     this.fwName = legacy ? '4ch-console-demo' : '4ch-demo';
     // ---- measuring firmware part
     this.meas = { cmp: false, coin: 100, mask: 15 };
-    this.sw = { SD: true, OLED: true, LED: true, BUZZER: false, VIB: true, FIT: false };
+    this.sw = { SD: true, OLED: true, LED: true, BUZZER: false, VIB: true, FIT: false, AUTOVTH: true };
     this.beep = [500, 4000, 25]; this.vib = [20, 120]; this.led = [24, 80, 'FLAT', 1];
     this.test = { left: 0, ms: 100, next: 0 };
     this.evRate = [0, 0, 1.5, 3]; this.coinRate = 0.12;   // events/s per channel (CH3 / CH4 have SiPMs); CH3+CH4 together /s
@@ -2147,7 +2179,14 @@ class DemoBoard {
       this.testLine();
     }
     else if (u === 'TEST_STOP') { this.test.left = 0; this.testLine(); }
-    else if ((m = u.match(/^(SET|GET)_(SD|OLED|LED|BUZZER|VIB|FIT)(?::(ON|OFF))?$/))) {
+    else if (u === 'AUTO_VTH') {
+      this.out('AUTOVTH4_BEGIN');
+      const res = [171, 159, 90, 100];
+      res.forEach((v, k) => setTimeout(() => { this.cfg[k].vth = v; this.out(`AUTOVTH4,${k + 1},${v - 20},${v},OK,1`); this.out(`CFG4,${k + 1},${v}.0,${this.cfg[k].ofs}.0,${this.cfg[k].thr}`); }, 1200 * (k + 1)));
+      setTimeout(() => this.out('AUTOVTH4_END,15,5000,0'), 1200 * 5);
+    }
+    else if (u === 'AUTO_VTH_STOP') { this.out('AUTOVTH4_END,0,0,1'); }
+    else if ((m = u.match(/^(SET|GET)_(SD|OLED|LED|BUZZER|VIB|FIT|AUTOVTH)(?::(ON|OFF))?$/))) {
       if (m[1] === 'SET' && m[3]) { if (m[2] === 'SD') this.setSd(m[3] === 'ON'); else this.sw[m[2]] = m[3] === 'ON'; }
       this.swLine(m[2]);
     }
@@ -2431,7 +2470,7 @@ function init() {
   // RESET_CFG of the measuring firmware also resets the switches but reports only MEAS4: ask for the rest
   $('btnResetCfg').onclick = () => { if (confirm(t('resetConfirm'))) { send('RESET_CFG'); if (S.fwKind === 'meas') send('GET_CFG'); } };
   $('btnAutoVth').onclick = autoVth;
-  $('btnAutoStop').onclick = autoVthStop;
+  $('btnAutoStop').onclick = () => autoVthStop(true);
   $('aVthGo').onclick = autoVth;
   $('aVthLater').onclick = () => { S.avDismissed = true; renderAutoBanner(); };
   $('sLedLevel').oninput = () => { $('sLedLevelV').textContent = `${$('sLedLevel').value} / 64`; };
