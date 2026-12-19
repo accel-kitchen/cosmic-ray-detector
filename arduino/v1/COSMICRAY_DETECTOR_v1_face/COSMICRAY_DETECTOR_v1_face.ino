@@ -104,7 +104,7 @@ bool          scopeFree = false;
 // コンソールが SET_SCOPE:OFF を送れずに閉じても（タブを閉じた、PC が寝た、ケーブルを抜いた）
 // 夜通し計数が止まったままにならないための安全装置。
 // コンソールはオシロタブを開いている間 15 秒ごとに GET_SCOPE を送る（これが keepalive）。
-const unsigned long SCOPE_IDLE_TIMEOUT_MS = 60000UL;
+const unsigned long SCOPE_IDLE_TIMEOUT_MS = 0UL;   // 0 = 自動で OFF に戻らない（2026-12-19: 利用者の依頼。OFF にするのは SET_SCOPE:OFF だけ）。60000 にすると 60 秒で戻る
 unsigned long       lastCommandMs = 0;
 
 // ============================================================================
@@ -355,7 +355,7 @@ void loop() {
   processSerialCommand();  // index.html等からのシリアルコマンドを処理（非ブロッキング）
 
   // オシロの安全装置: 無操作が続いたら OFF に戻して計数を再開する（そのまま下の検出に進む）。
-  if (scopeOn && (millis() - lastCommandMs) >= SCOPE_IDLE_TIMEOUT_MS) {
+  if (SCOPE_IDLE_TIMEOUT_MS > 0 && scopeOn && (millis() - lastCommandMs) >= SCOPE_IDLE_TIMEOUT_MS) {
     Serial.println(F("### SCOPE: no command for 60 s, turning the scope OFF to resume counting."));
     scopeSetOn(false);
     printScope();   // コンソールは SCOPE: の行で状態を追う
@@ -573,7 +573,7 @@ void processSerialCommand() {
 //   GET_SCOPE_REARM      -> SCOPE_REARM:<n>
 //   SET_SCOPE_TRIG:NORMAL|FREE -> SCOPE_TRIG:NORMAL|FREE  FREE = トリガーなしで撮り続ける
 //   GET_SCOPE_TRIG       -> SCOPE_TRIG:NORMAL|FREE
-//   どのコマンドも来ないまま SCOPE_IDLE_TIMEOUT_MS（60 秒）が過ぎたら、自分で OFF に戻る。
+//   SCOPE_IDLE_TIMEOUT_MS が 0 の間は（2026-12-19 以降の既定）自分では OFF に戻らない。60000 にするとコマンドが 60 秒来ないと OFF に戻る。
 //
 // 波形は 1 イベント 1 行（ESP32-S3 版と同じ書式）。v[npre] がトリガ点で t=0、値は 10bit の生値:
 //   WF,<n>,<t_ms>,U,<npre>,<ntot>,<period_ns>,<v0>,<v1>,...,<v(ntot-1)>

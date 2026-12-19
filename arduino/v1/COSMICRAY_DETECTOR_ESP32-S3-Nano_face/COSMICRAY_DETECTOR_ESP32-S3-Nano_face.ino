@@ -350,7 +350,7 @@ static constexpr uint32_t SCOPE_RATE_MAX     = 20;
 // コンソールが SET_SCOPE:OFF を送れずに閉じても（タブを閉じた、PC が寝た、ケーブルを抜いた）
 // 夜通し計数が止まったままにならないための安全装置。
 // コンソールはオシロタブを開いている間 15 秒ごとに GET_SCOPE を送る（これが keepalive）。
-static constexpr unsigned long SCOPE_IDLE_TIMEOUT_MS = 60000;
+static constexpr unsigned long SCOPE_IDLE_TIMEOUT_MS = 0;   // 0 = 自動で OFF に戻らない（2026-12-19: 利用者の依頼。OFF にするのは SET_SCOPE:OFF だけ）。60000 にすると 60 秒で戻る
 unsigned long lastCommandMs = 0;
 
 // 出力する窓。12us 間隔なので -0.38ms 〜 +1.54ms。1 行あたり約 800 バイト。
@@ -1379,7 +1379,7 @@ void printBootHeader() {
   dualPrintln("### SCOPE: SET_SCOPE:ON streams waveforms (WF,...) via DMA at 83.3kHz.");
   dualPrintln("###        Counting is PAUSED while the scope is on; the time spent there");
   dualPrintln("###        is added to deadtime, so the rate stays correct. Boots OFF.");
-  dualPrintln("###        Turns itself OFF after 60 s without any command (send GET_SCOPE as keepalive).");
+  dualPrintln("###        Stays ON until SET_SCOPE:OFF (no idle timeout; SCOPE_IDLE_TIMEOUT_MS = 0). Counting stays paused meanwhile.");
   dualPrintln("###        SET_SCOPE_REARM:<n> re-arms at THRESH-n (default 5); SET_SCOPE_TRIG:FREE captures without a trigger.");
 
   dualPrintln("### Event Time[ms] ADC[0-4095] Vadc[mV] Deadtime[ms] Temp[C] Mode[0:Master,1:Slave]");
@@ -2409,7 +2409,7 @@ void loop() {
   }
 
   // オシロの安全装置: 無操作が続いたら OFF に戻して計数を再開する。
-  if (scopeOn && (millis() - lastCommandMs) >= SCOPE_IDLE_TIMEOUT_MS) {
+  if (SCOPE_IDLE_TIMEOUT_MS > 0 && scopeOn && (millis() - lastCommandMs) >= SCOPE_IDLE_TIMEOUT_MS) {
     dualPrintln("### SCOPE: no command for 60 s, turning the scope OFF to resume counting.");
     scopeSetOn(false);
   }

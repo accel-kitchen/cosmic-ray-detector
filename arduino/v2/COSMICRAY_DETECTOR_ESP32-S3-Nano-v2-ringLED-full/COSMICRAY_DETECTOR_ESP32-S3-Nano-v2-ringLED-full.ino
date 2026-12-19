@@ -328,7 +328,7 @@ int      scopeExtThr[3] = { 120, 120, 120 };
 // ダッシュボードが SET_SCOPE:OFF を送れずに閉じても（タブを閉じた、PC が寝た、
 // ケーブルを抜いた）夜通し計数が止まったままにならないための安全装置。
 // ダッシュボードはオシロタブを開いている間 15 秒ごとに GET_SCOPE を送る。
-static constexpr unsigned long SCOPE_IDLE_TIMEOUT_MS = 60000;
+static constexpr unsigned long SCOPE_IDLE_TIMEOUT_MS = 0;   // 0 = 自動で OFF に戻らない（2026-12-19: 利用者の依頼。OFF にするのは SET_SCOPE:OFF だけ）。60000 にすると 60 秒で戻る
 unsigned long lastCommandMs = 0;
 
 static constexpr int SCOPE_PRE  = 32;
@@ -2413,7 +2413,7 @@ void loop() {
   processBleCommands();
 
   // オシロの安全装置: 無操作が続いたら OFF に戻して計数を再開する。
-  if (scopeOn && (millis() - lastCommandMs) >= SCOPE_IDLE_TIMEOUT_MS) {
+  if (SCOPE_IDLE_TIMEOUT_MS > 0 && scopeOn && (millis() - lastCommandMs) >= SCOPE_IDLE_TIMEOUT_MS) {
     dualPrintln("### SCOPE: no command for 60 s, turning the scope OFF to resume counting.");
     scopeSetOn(false);
   }

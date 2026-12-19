@@ -55,7 +55,7 @@
 // コンソールはこの 2 つを比べて、基板のファームが古ければ知らせる。
 static constexpr const char* FW_VERSION = "2.0.0";
 static constexpr const char* FW_BOARD   = "v2";
-static constexpr const char* FW_BUILD   = "2026-12-14b";
+static constexpr const char* FW_BUILD   = "2026-12-19b";
 
 // ==========================================
 //   設定
@@ -295,7 +295,7 @@ int      scopeExtThr[3] = { 120, 120, 120 };
 // ダッシュボードが SET_SCOPE:OFF を送れずに閉じても（タブを閉じた、PC が寝た、
 // ケーブルを抜いた）夜通し計数が止まったままにならないための安全装置。
 // ダッシュボードはオシロタブを開いている間 15 秒ごとに GET_SCOPE を送る。
-static constexpr unsigned long SCOPE_IDLE_TIMEOUT_MS = 60000;
+static constexpr unsigned long SCOPE_IDLE_TIMEOUT_MS = 0;   // 0 = 自動で OFF に戻らない（2026-12-19: 利用者の依頼。OFF にするのは SET_SCOPE:OFF だけ）。60000 にすると 60 秒で戻る
 unsigned long lastCommandMs = 0;
 
 static constexpr int SCOPE_PRE  = 32;
@@ -2010,7 +2010,7 @@ void loop() {
   processBleCommands();
 
   // オシロの安全装置: 無操作が続いたら OFF に戻して計数を再開する。
-  if (scopeOn && (millis() - lastCommandMs) >= SCOPE_IDLE_TIMEOUT_MS) {
+  if (SCOPE_IDLE_TIMEOUT_MS > 0 && scopeOn && (millis() - lastCommandMs) >= SCOPE_IDLE_TIMEOUT_MS) {
     dualPrintln("### SCOPE: no command for 60 s, turning the scope OFF to resume counting.");
     scopeSetOn(false);
   }
@@ -2263,6 +2263,18 @@ void scopeEmit(uint64_t gTrig, int trigSlot) {
   scopeEmitted++;
 }
 
+// この点がどのスロット（チャンネル）か（-1: 撮っていないチャンネル）。ADC1 と ADC2 を混ぜているときは、
+// チャンネル番号が重なる（A2 = ADC1_CH2 と A6 = ADC2_CH2）ので、ユニットのビットも見る。
+static int scopeSlotOf(const adc_digi_output_data_t* p) {
+  for (int s = 0; s < scopeSlots; s++) {
+    const int ch = scopeSlotCh[s];
+    if (p->type2.channel != (uint32_t)SCOPE_CH_ADC_CHANNEL[ch]) continue;
+    if (scopeMixed && p->type2.unit != (SCOPE_CH_ADC_UNIT[ch] == ADC_UNIT_1 ? 0U : 1U)) continue;
+    return s;
+  }
+  return -1;
+}
+
 void scopeService() {
   if (!scopeAdc) return;
 
@@ -2287,19 +2299,26 @@ void scopeService() {
          off += SOC_ADC_DIGI_RESULT_BYTES) {
       adc_digi_output_data_t* p = (adc_digi_output_data_t*)&scopeReadBuf[off];
 
-      // この点がどのスロット（チャンネル）か。ADC1 と ADC2 を混ぜているときは、チャンネル番号が重なる
-      // （A2 = ADC1_CH2 と A6 = ADC2_CH2）ので、ユニットのビットも見る。
-      int slot = -1;
-      for (int s = 0; s < scopeSlots; s++) {
-        const int ch = scopeSlotCh[s];
-        if (p->type2.channel != (uint32_t)SCOPE_CH_ADC_CHANNEL[ch]) continue;
-        if (scopeMixed && p->type2.unit != (SCOPE_CH_ADC_UNIT[ch] == ADC_UNIT_1 ? 0U : 1U)) continue;
-        slot = s;
-        break;
-      }
+      const int slot = scopeSlotOf(p);
       if (slot < 0) continue;
       if (!scopeSync) {
-        if (slot != 0) continue;       // 先頭のスロットから数え始める（組がそろう）
+        // 先頭のスロットから数え始める（組がそろう）。ただし、すぐ後ろに 2 番目のスロットの点が来る
+        // 先頭スロットの点だけを組の始まりとみなす。4ch 基板（同じ ESP32-S3、同じ adc_continuous）では、
+        // 開始のたびに DMA の先頭に先頭スロットの点が 1 つ余分に入り（"0 0 1 2 3 0 1 ..."）、最初の
+        // 先頭スロットの点で数え始めると、先頭スロットだけが 1 周ぶん遅れて並んだ（2026-12-19 に TEST
+        // パルスで確認）。v2 の実機で同じことが起きるかは未確認。余分な点がなければ、この規則でも結果は同じ。
+        // ADC1 と ADC2 を混ぜるとき（scopeMixed）は DMA の並び順を確かめていないので、この規則を使わず
+        // 従来どおり最初の先頭スロットの点で数え始める（並びが違うと、いつまでも同期しなくなるため）。
+        if (slot != 0) continue;
+        if (scopeSlots > 1 && !scopeMixed) {
+          int nextSlot = -1;
+          for (uint32_t o2 = off + SOC_ADC_DIGI_RESULT_BYTES; o2 + SOC_ADC_DIGI_RESULT_BYTES <= outLen;
+               o2 += SOC_ADC_DIGI_RESULT_BYTES) {
+            nextSlot = scopeSlotOf((adc_digi_output_data_t*)&scopeReadBuf[o2]);
+            if (nextSlot >= 0) break;
+          }
+          if (nextSlot != 1) continue;   // バッファの最後の点なら次の読み出しで判断する
+        }
         scopeSync = true;
         scopeSyncUs = micros64();
       }
