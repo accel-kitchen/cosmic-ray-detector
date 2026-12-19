@@ -1,0 +1,66 @@
+# Web Console（arduino/v2/console）だけを console-deploy ブランチに出す。
+# サーバー（https://accel-kitchen.com/app/cosmicray-monitor/）は、このブランチを clone したフォルダで
+# `git pull --ff-only` するだけで更新できる。手順は arduino/console-deploy.md。
+#
+# - master に push され、Console かこの仕組みのファイルが変わったときに動く（Actions タブから手でも動かせる）。
+# - ブランチの根に Console の中身をそのまま置く（index.html が根に来る）。CAD・ファームのソースなどは入らない。
+# - 前回の console-deploy の上に 1 コミット積むだけで、履歴を書き換えない（force push しない）。
+#   だからサーバーの git pull は、いつも早送りで済む。
+# - 中身が前回と同じなら、コミットしない。
+name: console-deploy
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+    paths:
+      - 'arduino/v2/console/**'
+      - '.github/console-deploy/**'
+      - '.github/workflows/console-deploy.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: console-deploy
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: src
+
+      - name: Open console-deploy (start it if it does not exist yet)
+        working-directory: src
+        run: |
+          if git fetch --depth=1 origin console-deploy; then
+            git worktree add -B console-deploy ../out FETCH_HEAD
+          else
+            echo "console-deploy does not exist yet; starting it"
+            git worktree add --orphan -b console-deploy ../out
+          fi
+
+      - name: Copy the console
+        run: bash src/.github/console-deploy/build.sh src/arduino/v2/console out
+
+      - name: Commit and push
+        working-directory: out
+        env:
+          SUBJECT: ${{ github.event.head_commit.message }}
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No change in the console. Nothing to publish."
+            exit 0
+          fi
+          first_line=$(printf '%s\n' "$SUBJECT" | head -n 1)
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -q -m "console ${GITHUB_SHA::7}${first_line:+: $first_line}" \
+                        -m "From ${GITHUB_REPOSITORY}@${GITHUB_SHA} (arduino/v2/console)."
+          git push origin console-deploy
+          git log --oneline -1
