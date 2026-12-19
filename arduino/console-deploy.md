@@ -21,9 +21,8 @@ master に push（arduino/v2/console/ が変わったとき）
 
 ## 0. 先にすること（手元）
 
-1. Console の変更をコミットして master を push する。
-   2026-12-19 時点では、本番に置かれている `index.html`、`fourch.html`、`assets/js/ui.js` などは
-   **作業ツリーの未コミットの版**と同じ（手でコピーしたもの）。コミットせずに git 運用へ切り替えると、本番が古い版に戻る。
+1. Console の変更をコミットして master を push する。手で本番に写した変更がコミットされていないと、
+   git 運用へ切り替えたときに本番が古い版に戻る。（2026-12-19 に、そのとき本番にあった版を c18a273 でコミットして push 済み。）
 2. GitHub の Actions タブで「console-deploy」が成功し、`console-deploy` ブランチができていることを確かめる。
    （仕組みのファイルを push すると、その push で 1 回動く。Actions タブの Run workflow でも動かせる。）
 
@@ -72,8 +71,12 @@ git clone --branch console-deploy --single-branch \
   --separate-git-dir="$GITDIR" \
   https://github.com/accel-kitchen/cosmic-ray-detector.git ~/cosmicray-monitor.new
 
-diff -rq "$DIR" ~/cosmicray-monitor.new -x .git
+diff -rq --strip-trailing-cr "$DIR" ~/cosmicray-monitor.new -x .git
 ```
+
+`--strip-trailing-cr` は改行コードの違いを無視する。今の本番は Windows の作業ツリーから手で写したので、
+`flash.html`、`plotter.html`、`review.html`、`assets/js/plotter.js` など 9 ファイルが CRLF、
+git の版は LF になっている（2026-12-19 に確かめた。改行を除けば中身は同じ）。入れ替えると LF になるが、表示も動きも変わらない。
 
 - リポジトリは公開なので、認証は要らない。`--single-branch` なので、取ってくるのは Console の履歴だけ。
 - `--separate-git-dir` で、管理情報は `$GITDIR` に置かれる。配信フォルダに残るのは、
@@ -83,7 +86,7 @@ diff -rq "$DIR" ~/cosmicray-monitor.new -x .git
   `CHECKLIST.md` は出なくてよい。
 - **「Files ... differ」が 1 つでも出たら、ここで止める。** 入れ替えると本番の中身が変わる（多くは古い版に戻る）。
   手順 0 のコミットと push が抜けていないか確かめ、リポジトリ側で直してから、`cd ~/cosmicray-monitor.new && git pull --ff-only` で取り直して比べ直す。
-  （2026-12-19 に確かめたときは、本番の 54 ファイルすべてが手元の作業ツリーと同じだった。作業ツリーをコミットすれば差は出ない。）
+  （2026-12-19 に、console-deploy の最初の版 695b2e2 と本番の 54 ファイルを比べ、改行コードを除いてすべて同じだった。）
 
 ### 1-3. 入れ替える
 
