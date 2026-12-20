@@ -53,6 +53,9 @@ function chooseModel(model) {
   if (new URLSearchParams(location.search).has('choose')) history.replaceState(null, '', location.pathname + location.hash);
   renderView();
   window.scrollTo(0, 0);
+  // キーボードで選んだとき、フォーカスが消えたカードに残らないよう、接続画面の見出しへ移す
+  const h = $('connectTitle');
+  if (h && document.body.dataset.view === 'connect') { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
 }
 
 // 機種を切り替えたあとの画面の合わせ込み。出し分けは body[data-model]（CSS）、文言は t() の「キー@okome」。
@@ -67,6 +70,7 @@ function loadBleNameForModel() {
 
 function applyModel(skipRender) {
   document.body.dataset.model = modelProfile.id;
+  syncDrawerNav();
   $('brandVer').textContent = { okome: 'OKOME · MUON FOB', v21: 'v2.1', otama: 'OTAMA · LED RING', v1: 'OWAN · v1' }[modelProfile.id] || 'OHASHI · v2';
   renderV1Board();
   // 書き込みのページは機種ごとのタブ（#v2 / #v21 / #okome）で開く
@@ -76,10 +80,14 @@ function applyModel(skipRender) {
 }
 
 function showModelChooser() {
+  closeDrawer();
   modelChosen = false;
   renderModelChooser();
   renderView();
   window.scrollTo(0, 0);
+  // 「機種を変更」で戻ったら、前回のカード（なければ先頭）にフォーカスを置く
+  const card = document.querySelector('.model-main.is-last') || document.querySelector('.model-main');
+  if (card) card.focus({ preventScroll: true });
 }
 
 function renderModelChooser() {
@@ -87,7 +95,48 @@ function renderModelChooser() {
   qsa('.model[data-model]').forEach(card => {
     const tag = card.querySelector('.model-last');
     if (tag) tag.hidden = card.dataset.model !== last;
+    card.classList.toggle('is-last', card.dataset.model === last);
   });
+}
+
+// 機種名（接続画面の見出し・拡大の名前）。文言は model.full.<id>
+const modelFullName = id => t('model.full.' + id);
+
+// 写真の拡大ボタンの名前は「○○の写真を拡大」。言語を切り替えたら引き直す
+function renderModelZoomLabels() {
+  qsa('.model-zoom[data-zoom]').forEach(b => {
+    const id = b.dataset.zoom;
+    const name = id === 'fourch' ? '4ch' : modelFullName(id);
+    const s = t('model.zoomOf', { name });
+    b.title = s;
+    b.setAttribute('aria-label', s);
+  });
+}
+
+// 写真を大きく見る。見るだけで、機種は選ばない（カードのボタンとは別の要素）
+function openPhoto(id) {
+  const card = document.querySelector(`.model[data-model="${id}"]`);
+  if (!card) return;
+  const dlg = $('dlgPhoto');
+  $('photoTitle').textContent = id === 'fourch' ? '4ch' : modelFullName(id);
+  const img = $('photoImg');
+  img.src = card.querySelector('.model-photo').src;
+  img.alt = $('photoTitle').textContent;
+  const st = card.querySelector('.model-sticker');
+  $('photoSticker').hidden = !st;
+  if (st) $('photoSticker').src = st.src;
+  $('photoFeat').textContent = card.querySelector('.model-feat').textContent;
+  if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+}
+
+// 接続画面の見出し: 選んでいる機種を大きく出す（共有のパソコンで前の班の機種が残っていても気づけるように）
+function renderConnectHero() {
+  const id = modelProfile.id;
+  $('connectTitle').textContent = t('connect.titleModel', { name: modelFullName(id) });
+  const card = document.querySelector(`.model[data-model="${id}"] .model-photo`);
+  const ph = $('connectPhoto');
+  ph.hidden = !card;
+  if (card) ph.src = card.src;
 }
 
 // ========== Views ==========
@@ -107,8 +156,12 @@ function renderView() {
   $('viewMeasure').hidden = v !== 'measure';
   $('viewScope').hidden = v !== 'scope';
   if (v !== lastView) {
+    const prevView = lastView;
     lastView = v;
-    if (v !== 'measure') document.body.classList.remove('rail-open');
+    if (v !== 'measure') closeRail(false);
+    // 接続画面（や機種選択）から新しく測定画面に入ったときは、右欄を先頭（保存）に戻す。
+    // 波形から戻るときは、実験中の位置をそのままにする
+    if (v === 'measure' && prevView !== 'scope') $('rail').scrollTop = 0;
     requestAnimationFrame(() => {
       syncHeights();
       redrawCharts();
@@ -150,7 +203,7 @@ function renderStatus() {
   const label = state.connectionType === 'demo' ? t('demo.connected')
               : state.connectionType === 'ble'  ? t('conn.connectedBle')
               : t('conn.connectedUsb');
-  text.textContent = state.paused ? label + t('conn.pausedSuffix') : label;
+  text.textContent = label + t(state.paused ? 'conn.pausedSuffix' : 'conn.recordingSuffix');
   dot.className = 'live ' + (state.paused ? 'paused' : 'on');
   dev.textContent = state.connectionType === 'demo' ? demo.dev.bleName
                   : (state.bleNameKnown && state.bleName) ? state.bleName
@@ -167,10 +220,40 @@ function renderTopActions() {
   $('quickConnect').hidden = !(v === 'measure' && !conn && !retry);
   $('btnOpenScope').hidden = v === 'connect' || v === 'model';
   $('btnOpenScope').disabled = !conn;
+  // 機種を選ぶ前は、機種に依存する書き込みや設定を出さない
+  $('linkFlash').hidden = v === 'model';
+  $('btnOpenAdvanced').hidden = v === 'model';
   const paused = state.paused;
   $('btnPauseLog').querySelector('use').setAttribute('href', paused ? '#i-play' : '#i-pause');
   $('pauseLabel').textContent = t(paused ? 'conn.resumeLogging' : 'conn.stopLogging');
-  $('logPausedInfo').hidden = !paused;
+  // デモは「切断」ではなく「デモを終了」（実機と間違えないように）
+  $('disconnectLabel').textContent = t(conn && state.connectionType === 'demo' ? 'conn.endDemo' : 'conn.disconnect');
+  renderMeasureNote();
+}
+
+// 測定画面の「いまの状態と、次にできること」。数値は毎秒変わるのでここには出さず、状態が変わったときだけ書き換える。
+function demoDataOnScreen() {
+  const n = state.events.length;
+  return (state.connectionType === 'demo' && state.isConnected) || (n > 0 && !!state.events[n - 1].demo);
+}
+function renderMeasureNote() {
+  const el = $('measNote');
+  if (!el) return;
+  let key = null, params, icon = 'info';
+  $('btnOpenEndCond').hidden = !state.isConnected;
+  if (document.body.dataset.view === 'measure' && !state.reconnecting) {
+    if (state.isConnected && state.paused) {
+      icon = 'pause';
+      if (measTimer.done) { key = 'meas.pausedDone'; params = { what: timerTargetText(measTimer.done.mode, measTimer.done.target) }; }
+      else key = 'meas.paused';
+    } else if (state.isConnected && state.stats.n === 0) key = 'meas.waiting';
+    else if (!state.isConnected) key = demoDataOnScreen() ? 'meas.disconnectedDemo' : 'meas.disconnected';
+  }
+  el.hidden = !key;
+  if (!key) return;
+  $('measNoteText').textContent = t(key, params);
+  $('measNoteIcon').querySelector('use').setAttribute('href', '#i-' + icon);
+  el.dataset.kind = icon === 'pause' ? 'paused' : 'info';
 }
 
 // Pulse the live dot when events arrive (at most a few times a second).
@@ -212,6 +295,7 @@ function renderMessages() {
   };
   if (connErrorMsg) add('error', 'alert', t(connErrorMsg.key, connErrorMsg.params), clearConnError);
   if (uiAlert) add('error', 'alert', t(uiAlert.key, uiAlert.params), () => { uiAlert = null; renderMessages(); });
+  if (state.autoSave.enabled && state.autoSave.lastError) add('error', 'alert', t('autosave.errorBar', { msg: state.autoSave.lastError }));
   if (state.reconnecting) add('notice', 'info', t('conn.reconnectInfo'));
   if (pageNoticeMsg) add('notice', 'info', t(pageNoticeMsg.key, pageNoticeMsg.params), clearNotice);
   syncHeights();
@@ -226,9 +310,9 @@ function renderConnectAvailability() {
   $('btnConnectBLE').disabled = noBle;
   $('btnQuickBLE').disabled = noBle;
   $('usbNA').hidden = !noSerial;
-  $('usbNA').textContent = t('warn.noSerial') + ' ' + t('warn.useChrome');
+  $('usbNA').textContent = t('warn.noSerial') + ' ' + t('warn.useChrome') + ' ' + t('warn.usbAlt');
   $('bleNA').hidden = !noBle;
-  $('bleNA').textContent = t('warn.noBle') + ' ' + t('warn.useChrome');
+  $('bleNA').textContent = t('warn.noBle') + ' ' + t('warn.useChrome') + ' ' + t('warn.bleAlt');
   $('btnQuickUSB').title = noSerial ? $('usbNA').textContent : '';
   $('btnQuickBLE').title = noBle ? $('bleNA').textContent : '';
 }
@@ -535,6 +619,7 @@ function renderModeButtons() {
 function renderV1Board() {
   const v1 = modelProfile.fmtV1;
   if (v1 && state.v1.board) document.body.dataset.v1board = state.v1.board; else delete document.body.dataset.v1board;
+  syncDrawerNav();
   if (!v1) return;
   ['threshSignal', 'threshReset', 'autoMargin'].forEach(id => { $(id).max = String(ADC_MAX); });
   renderV1Mode();
@@ -867,6 +952,7 @@ function updateStatsBatch() {
   statsDirty = false;
   updateStats();
   if (measTimer.active) renderTimer();
+  renderMeasureNote();
 }
 
 // ========== Graphs ==========
@@ -932,6 +1018,7 @@ function saveChartPng(canvasId, baseName) {
 }
 
 // ========== Save rail ==========
+let lastAutoSaveErr = '';
 function updateAutoSaveUI() {
   const as = state.autoSave;
   const enabled = !!(as.enabled && as.dirHandle);
@@ -942,6 +1029,15 @@ function updateAutoSaveUI() {
   $('btnPreFolder').hidden = enabled;
   $('preFolderInfo').hidden = !enabled;
   $('fabDot').classList.toggle('on', enabled && !as.lastError);
+  // 保存状態は「自動保存オフ／オン／書き込みエラー」の 3 つ。オフは手動保存の有無と関係ない
+  const chip = $('autoSaveChip');
+  const chipKind = enabled ? (as.lastError ? 'err' : 'on') : 'off';
+  const chipText = t({ off: 'autosave.chipOff', on: 'autosave.chipOn', err: 'autosave.chipErr' }[chipKind]);
+  if (chip.textContent !== chipText) chip.textContent = chipText;   // role=status: 変わったときだけ書き換える
+  const chipCls = 'save-chip ' + chipKind;
+  if (chip.className !== chipCls) chip.className = chipCls;
+  const errNow = enabled ? (as.lastError || '') : '';
+  if (errNow !== lastAutoSaveErr) { lastAutoSaveErr = errNow; renderMessages(); }
   if (!enabled) { st.hidden = true; return; }
 
   const format = settings.autoSaveFormat;
@@ -956,6 +1052,7 @@ function updateAutoSaveUI() {
     `<div class="as-head">${esc(t('autosave.saving'))}</div>`,
     `<div class="as-file">${esc(stem + ext)}</div>`,
     `<div class="as-count">${esc(t('autosave.written', { n: as.written[main].toLocaleString(uiLocale()) }))}</div>`,
+    `<div class="as-note">${esc(t('autosave.since'))}</div>`,
   ];
   if (as.intervalMs >= 2 * AUTOSAVE_MIN_INTERVAL_MS) {
     parts.push(`<div class="as-note">${esc(t('autosave.slow', { sec: Math.round(as.intervalMs / 1000) }))}</div>`);
@@ -981,7 +1078,9 @@ function renderDemoBand() {
 
 function renderDemoUI() {
   $('demoSection').hidden = !demo.on;
+  $('btnOpenDemoSet').hidden = !demo.on;
   renderDemoBand();
+  renderMeasureNote();
   $('demoRateLabel').textContent = t('demo.rate', { r: demoFmtRate(demo.rate) });
   $('demoScenarioInfo').textContent = t('demo.sc.' + demo.scenario);
   $('demoScenario').querySelectorAll('button').forEach(b => {
@@ -1203,11 +1302,48 @@ function closeScope() {
 }
 Hooks.closeScope = closeScope;
 
+// ========== Save rail (on narrow screens a sheet opened from the 保存 button) ==========
+const railMQ = window.matchMedia('(max-width: 820px)');
+let railReturnFocus = null;
+// detailsId: 開きたい項目（終了条件・デモの設定）。無ければ先頭（保存）を見せる。
+function openRail(detailsId) {
+  const rail = $('rail');
+  if (railMQ.matches && !document.body.classList.contains('rail-open')) {
+    railReturnFocus = document.activeElement;
+    document.body.classList.add('rail-open');
+    $('btnSaveFab').setAttribute('aria-expanded', 'true');
+  }
+  const det = detailsId ? $(detailsId) : null;
+  if (det) det.open = true;
+  // 以前にいちばん下までスクロールしていても、開いた直後は目的の場所から見せる
+  // 狭い画面では上の帯（閉じるボタン）の下に項目の見出しが来るように、帯の高さ分だけ余白を足す
+  rail.scrollTop = det ? Math.max(0, det.offsetTop - 8 - $('btnCloseRail').parentElement.offsetHeight) : 0;
+  const target = det ? det.querySelector('summary') : $('railTitle');
+  target.focus({ preventScroll: true });
+}
+function closeRail(restoreFocus) {
+  if (!document.body.classList.contains('rail-open')) return;
+  document.body.classList.remove('rail-open');
+  $('btnSaveFab').setAttribute('aria-expanded', 'false');
+  const back = railReturnFocus && railReturnFocus !== document.body && document.contains(railReturnFocus) ? railReturnFocus : $('btnSaveFab');
+  railReturnFocus = null;
+  if (restoreFocus !== false && back) back.focus({ preventScroll: true });
+}
+
 // ========== Advanced drawer ==========
 let drawerReturnFocus = null;
+// 目次は、移動先の項目が表示されているときだけ出す（機種や V1 の基板で項目が隠れるので、表示状態を見て決める）
+function syncDrawerNav() {
+  qsa('#drawerNav a').forEach(a => {
+    const sec = document.querySelector(a.getAttribute('href'));
+    a.hidden = !sec || getComputedStyle(sec).display === 'none';
+  });
+}
+
 function openDrawer() {
   const d = $('drawer');
   if (d.classList.contains('open')) return;
+  syncDrawerNav();
   drawerReturnFocus = document.activeElement;
   d.classList.add('open');
   d.setAttribute('aria-hidden', 'false');
@@ -1335,9 +1471,10 @@ function renderTimer() {
   if (st) {
     const what = timerTargetText(st.mode, st.target);
     el.hidden = false;
+    const left = st.mode === 'counts' ? t('timer.nEvents', { n: Math.ceil(st.remaining).toLocaleString() }) : fmtLeft(st.remaining);
     if (measTimer.base == null) el.textContent = t('timer.waiting', { what });
-    else el.textContent = t('timer.left', { what, left: st.mode === 'counts'
-      ? t('timer.nEvents', { n: Math.ceil(st.remaining).toLocaleString() }) : fmtLeft(st.remaining) });
+    else el.textContent = t('timer.left', { what, left });
+    $('endCondLabel').textContent = t(measTimer.base == null ? 'timer.openLinkWait' : 'timer.openLinkOn', { left });
   } else if (measTimer.done) {
     el.hidden = false;
     el.textContent = t('timer.finished', { time: formatLocalTimestamp(measTimer.done.atMs).slice(11, 19),
@@ -1345,6 +1482,8 @@ function renderTimer() {
   } else {
     el.hidden = true;
   }
+  if (!st) $('endCondLabel').textContent = t('timer.openLink');
+  renderMeasureNote();
 }
 
 // ========== SD logs over USB (C-4) ==========
@@ -1409,6 +1548,8 @@ function renderEverything() {
   renderStatus();
   renderMessages();
   renderConnectAvailability();
+  renderConnectHero();
+  renderModelZoomLabels();
   renderDeviceAll();
   renderConnDetail();
   renderScopeBadge();
@@ -1421,6 +1562,7 @@ function renderEverything() {
   renderTimer();
   renderPcSound();
   renderSd();
+  syncDrawerNav();
   updateEnvCards();
   updateExtGrid();
   updateRawDisplay();
@@ -1452,6 +1594,8 @@ Bus.on('conn', connected => {
     // v2.1: 途中で切れた較正・掃引・NOISE の「実行中」を戻す
     Object.assign(state.v21, { vthCal: false, vthSweep: null, cal: null, noiseBusy: false });
   }
+  // 予約が終わったあとの「記録を再開してください」は、切断すると押せるボタンが無くなるので消す
+  if (!connected && pageNoticeMsg && pageNoticeMsg.key === 'notice.timerDone') clearNotice();
   renderView();
   renderStatus();
   renderMessages();
@@ -1600,9 +1744,10 @@ Bus.on('export', d => {
   }
   el.className = 'hint';
   if (d.finished) {
-    el.textContent = t('export.saved', { n: d.total.toLocaleString(uiLocale()) });
+    // ダウンロードは「始めた」だけ。保存できたかどうかはブラウザ側のことなので、書き出した、とは言わない
+    el.textContent = t(d.via === 'download' ? 'export.downloaded' : 'export.saved', { n: d.total.toLocaleString(uiLocale()) });
     clearTimeout(exportHideTimer);
-    exportHideTimer = setTimeout(() => { if (!exporting) el.hidden = true; }, 4000);
+    exportHideTimer = setTimeout(() => { if (!exporting) el.hidden = true; }, 8000);
   } else {
     el.textContent = t('export.progress', { done: d.done.toLocaleString(uiLocale()), total: d.total.toLocaleString(uiLocale()) });
   }
@@ -1617,6 +1762,7 @@ Bus.on('demo', renderDemoUI);
 Bus.on('demoInfo', renderDemoInfo);
 
 Bus.on('cleared', () => {
+  renderTimer();
   $('dataTableBody').innerHTML = '';
   $('noDataMsg').hidden = false;
   $('exportStatus').hidden = true;
@@ -1640,6 +1786,10 @@ function bindControls() {
 
   // --- detector model
   qsa('.model[data-model]').forEach(card => card.addEventListener('click', () => chooseModel(card.dataset.model)));
+  qsa('.model-zoom[data-zoom]').forEach(b => b.addEventListener('click', () => openPhoto(b.dataset.zoom)));
+  $('btnClosePhoto').addEventListener('click', () => $('dlgPhoto').close());
+  // 外側（暗い背景）を押しても閉じる
+  $('dlgPhoto').addEventListener('click', e => { if (e.target === $('dlgPhoto')) $('dlgPhoto').close(); });
   $('btnChangeModel').addEventListener('click', showModelChooser);
 
   // --- connect (user activation: call straight through)
@@ -1650,7 +1800,13 @@ function bindControls() {
   $('btnQuickBLE').addEventListener('click', connectBLE);
   $('btnQuickDemo').addEventListener('click', connectDemo);
   $('btnDisconnect').addEventListener('click', disconnect);
-  $('btnPauseLog').addEventListener('click', toggleLogging);
+  // 「記録を再開」を押したら、前の「終わりました」は古い情報になる（切断・再接続では消さない）
+  $('btnPauseLog').addEventListener('click', () => {
+    if (state.paused && measTimer.done) measTimer.done = null;
+    if (state.paused && pageNoticeMsg && pageNoticeMsg.key === 'notice.timerDone') clearNotice();   // 再開したら「再開してください」は用済み
+    toggleLogging();
+    renderTimer();
+  });
   $('btnPreFolder').addEventListener('click', selectSaveFolder);
 
   // Both name boxes are the same setting (the Bluetooth name filter).
@@ -1715,17 +1871,24 @@ function bindControls() {
   $('btnExportCsv').addEventListener('click', exportCsv);
   // Clears the page AND resets the board's counter (RESET). Ask whenever it
   // would do something irreversible: data on the page, or a board to reset.
+  // 確認の文は、何が消えるかで変える: 実機につないでいる（画面と基板）／切断済み（画面だけ）／デモ（合成データ）
   $('btnClearData').addEventListener('click', async () => {
     if (state.events.length > 0 || state.isConnected) {
+      const demoData = demoDataOnScreen();
+      const real = state.isConnected && state.connectionType !== 'demo';
       const ok = await askConfirm({
-        title: t('confirm.clearTitle'), body: t('confirm.clear'), ok: t('confirm.clearOk'), danger: true,
+        title: t(demoData ? 'confirm.clearDemoTitle' : 'confirm.clearTitle'),
+        body: t(demoData ? 'confirm.clearDemo' : real ? 'confirm.clear' : 'confirm.clearOff'),
+        ok: t('confirm.clearOk'), danger: true,
       });
       if (!ok) return;
     }
     clearAllData();
   });
-  $('btnSaveFab').addEventListener('click', () => document.body.classList.toggle('rail-open'));
-  $('btnCloseRail').addEventListener('click', () => document.body.classList.remove('rail-open'));
+  $('btnSaveFab').addEventListener('click', () => { if (document.body.classList.contains('rail-open')) closeRail(); else openRail(); });
+  $('btnCloseRail').addEventListener('click', () => closeRail());
+  $('btnOpenEndCond').addEventListener('click', () => openRail('railEndCond'));
+  $('btnOpenDemoSet').addEventListener('click', () => openRail('demoSection'));
 
   // --- demo
   $('demoScenario').querySelectorAll('button').forEach(btn => {
@@ -1753,6 +1916,8 @@ function bindControls() {
     const v = parseFloat($('timerAmount').value);
     if (!(v > 0)) return;
     timerStart(mode, mode === 'counts' ? Math.max(1, Math.round(v)) : v * 60);
+    // 新しい条件が成立して記録が再開したら、前の「終了条件に届きました」だけを消す（保存エラーなど他の通知は残す）
+    if (measTimer.active && pageNoticeMsg && pageNoticeMsg.key === 'notice.timerDone') clearNotice();
   });
   $('btnTimerCancel').addEventListener('click', timerCancel);
 
@@ -2253,15 +2418,18 @@ function bindControls() {
       return;
     }
     if (!e.target.closest('#pop')) closePop();
+    // 「その他」: 外を押すか、リンクを開いたら閉じる
+    if (!e.target.closest('#moreMenu') || e.target.closest('.more-link')) $('moreMenu').open = false;
   });
   window.addEventListener('scroll', closePop, { passive: true, capture: true });
 
   // --- keyboard: Esc closes the innermost thing that is open
   document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || $('dlg').open) return;
+    if (e.key !== 'Escape' || $('dlg').open || $('dlgPhoto').open) return;
     if (!$('pop').hidden) { closePop(); return; }
+    if ($('moreMenu').open) { $('moreMenu').open = false; $('btnMore').focus({ preventScroll: true }); return; }
     if ($('drawer').classList.contains('open')) { closeDrawer(); return; }
-    if (document.body.classList.contains('rail-open')) { document.body.classList.remove('rail-open'); return; }
+    if (document.body.classList.contains('rail-open')) { closeRail(); return; }
     if (scope.active) closeScope();
   });
 }

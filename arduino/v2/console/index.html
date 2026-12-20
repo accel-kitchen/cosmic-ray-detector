@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@600;700&display=swap">
-  <link rel="stylesheet" href="assets/css/console.css?v=20261224">
+  <link rel="stylesheet" href="assets/css/console.css?v=20261230">
 </head>
 <body data-view="model">
 
@@ -44,6 +44,8 @@
   <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 17.5a8.5 8.5 0 1 1 16 0"/><path d="M12 17.5l4-5.5"/><circle cx="12" cy="17.5" r="1.2"/><path d="M5.5 11.5l1.2.7M12 7.5v1.4M18.5 11.5l-1.2.7"/></symbol>
   <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/><path d="M9.5 3v3M14.5 3v3M9.5 18v3M14.5 18v3M3 9.5h3M3 14.5h3M18 9.5h3M18 14.5h3"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 16.5v3h15v-3"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></symbol>
 </svg>
 
 <!-- ===== Top bar: the one place that shows the connection ===== -->
@@ -65,7 +67,7 @@
         <svg class="i"><use href="#i-pause"/></svg><span id="pauseLabel"></span>
       </button>
       <button type="button" class="btn btn-quiet btn-sm" id="btnDisconnect">
-        <svg class="i"><use href="#i-unplug"/></svg><span data-i18n="conn.disconnect">切断</span>
+        <svg class="i"><use href="#i-unplug"/></svg><span id="disconnectLabel" data-i18n="conn.disconnect">切断</span>
       </button>
       <span class="quick-connect" id="quickConnect">
         <span class="quick-label" data-i18n="conn.reconnectLabel">もう一度つなぐ:</span>
@@ -79,35 +81,41 @@
 
     <div class="scope-state" id="scopeState"></div>
 
-    <nav class="top-right">
+    <nav class="top-right" data-i18n-aria="nav.label" aria-label="Menu">
       <button type="button" class="btn btn-quiet btn-sm" id="btnOpenScope" data-i18n-title="scope.openTitle">
-        <svg class="i"><use href="#i-wave"/></svg><span class="lbl" data-i18n="scope.open">オシロスコープ</span>
+        <svg class="i"><use href="#i-wave"/></svg><span class="lbl" data-i18n="scope.open">波形を見る</span>
       </button>
-      <!-- 計測を止めないよう、別のタブで開く -->
-      <a class="btn btn-quiet btn-sm" id="linkPlotter" href="plotter.html" target="_blank" rel="noopener" data-i18n-title="nav.plotterTitle">
-        <svg class="i"><use href="#i-chart"/></svg><span class="lbl" data-i18n="nav.plotter">解析</span>
-      </a>
-      <a class="btn btn-quiet btn-sm" id="linkManual" href="manual.html" target="_blank" rel="noopener" data-i18n-title="nav.manualTitle">
-        <svg class="i"><use href="#i-book"/></svg><span class="lbl" data-i18n="nav.manual">マニュアル</span>
-      </a>
-      <a class="btn btn-quiet btn-sm" id="linkFlash" href="flash.html" target="_blank" rel="noopener" data-i18n-title="nav.flashTitle">
-        <svg class="i"><use href="#i-chip"/></svg><span class="lbl" data-i18n="nav.flash">書き込み</span>
-      </a>
-      <a class="btn btn-quiet btn-sm" id="linkDesktop" href="desktop.html" target="_blank" rel="noopener" data-i18n-title="nav.desktopTitle">
-        <svg class="i"><use href="#i-download"/></svg><span class="lbl" data-i18n="nav.desktop">アプリ</span>
-      </a>
-      <a class="btn btn-quiet btn-sm" id="linkServer" href="https://cosmicray.accel-kitchen.com" target="_blank" rel="noopener" data-i18n-title="nav.serverTitle">
-        <svg class="i"><use href="#i-globe"/></svg><span class="lbl" data-i18n="nav.server">観測サーバー</span>
-      </a>
       <button type="button" class="btn btn-quiet btn-sm" id="btnOpenAdvanced" aria-controls="drawer" aria-expanded="false" aria-labelledby="lblOpenAdvanced">
         <svg class="i"><use href="#i-sliders"/></svg><span class="lbl" id="lblOpenAdvanced" data-i18n="advanced.title">詳細設定</span>
       </button>
+      <!-- 計測を止めないよう、別のタブで開く -->
+      <a class="btn btn-quiet btn-sm" id="linkManual" href="manual.html" target="_blank" rel="noopener" data-i18n-title="nav.manualTitle">
+        <svg class="i"><use href="#i-book"/></svg><span class="lbl" data-i18n="nav.manual">使い方</span>
+      </a>
+      <!-- 「その他」: 普段の観察に要らないリンクと言語の切り替え。summary なのでキーボードでも開閉できる -->
+      <details class="more" id="moreMenu">
+        <summary class="btn btn-quiet btn-sm" id="btnMore"><svg class="i"><use href="#i-more"/></svg><span class="lbl" data-i18n="nav.more">その他</span></summary>
+        <div class="more-pop">
+          <a class="more-link" id="linkPlotter" href="plotter.html" target="_blank" rel="noopener" data-i18n-title="nav.plotterTitle">
+            <svg class="i"><use href="#i-chart"/></svg><span data-i18n="nav.plotter">解析</span>
+          </a>
+          <a class="more-link" id="linkDesktop" href="desktop.html" target="_blank" rel="noopener" data-i18n-title="nav.desktopTitle">
+            <svg class="i"><use href="#i-download"/></svg><span data-i18n="nav.desktop">アプリ</span>
+          </a>
+          <a class="more-link" id="linkServer" href="https://cosmicray.accel-kitchen.com" target="_blank" rel="noopener" data-i18n-title="nav.serverTitle">
+            <svg class="i"><use href="#i-globe"/></svg><span data-i18n="nav.server">観測サーバー</span>
+          </a>
+          <a class="more-link" id="linkFlash" href="flash.html" target="_blank" rel="noopener" data-i18n-title="nav.flashTitle">
+            <svg class="i"><use href="#i-chip"/></svg><span data-i18n="nav.flash">ファームウェア書き込み</span>
+          </a>
+          <div class="lang" role="group" data-i18n-aria="lang.label" aria-label="Language">
+            <button type="button" data-lang="ja" lang="ja">日本語</button><span aria-hidden="true">/</span><button type="button" data-lang="en" lang="en">English</button>
+          </div>
+        </div>
+      </details>
       <button type="button" class="btn btn-signal btn-sm" id="btnCloseScope">
-        <svg class="i"><use href="#i-back"/></svg><span data-i18n="scope.close">閉じて計数に戻る</span>
+        <svg class="i"><use href="#i-back"/></svg><span id="scopeCloseLabel" data-i18n="scope.close">閉じて計数に戻る</span>
       </button>
-      <div class="lang" role="group" data-i18n-aria="lang.label" aria-label="Language">
-        <button type="button" data-lang="ja" lang="ja">日本語</button><span aria-hidden="true">/</span><button type="button" data-lang="en" lang="en">English</button>
-      </div>
     </nav>
   </div>
   <div class="demo-band" id="demoBanner" hidden>
@@ -128,96 +136,99 @@
         <p class="hero-lead" data-i18n="model.lead"></p>
       </div>
 
-      <div class="models">
-        <button type="button" class="model model-main model-owan" data-model="v1">
-          <span class="model-fig">
-            <img class="model-photo" src="assets/img/owan-kit.webp" width="800" height="600" alt="" decoding="async">
+      <!-- 機種の選び方: 名前と見分ける特徴を写真のとなりに置く。カード全体が 1 つのボタン、写真の拡大は別のボタン（拡大しても機種は決まらない）。
+           共通の 5 機種を 3 列 × 2 段の前半に、6 枠目は別画面の 4ch（試験用）。機種ごとの仕様はここでは持たず、core.js の MODEL_PROFILES を使う -->
+      <div class="models" role="list">
+        <div class="model-item" role="listitem">
+          <button type="button" class="model model-main model-owan" data-model="v1">
+            <span class="model-fig">
+              <img class="model-photo" src="assets/img/owan-kit.webp" width="800" height="600" alt="" decoding="async">
             <img class="model-sticker" src="assets/img/sticker-owan.svg" width="50" height="68" alt="" decoding="async">
-            <span class="model-photo-note" data-i18n="model.v1Photo"></span>
-          </span>
-          <span class="model-name">
-            <img class="model-crest" src="assets/img/crest-owan.svg" width="30" height="30" alt="">
-            <span class="model-word">OWAN</span>
-            <span class="model-jp" data-i18n="model.v1Name">お椀</span>
-            <span class="model-ver">v1</span>
-            <span class="model-last" data-i18n="model.last" hidden>前回</span>
-          </span>
-          <span class="model-go"><span data-i18n="model.go">この機種で始める</span><svg class="i"><use href="#i-chevron"/></svg></span>
-        </button>
-        <button type="button" class="model model-main model-ohashi" data-model="v2">
-          <span class="model-fig">
-            <img class="model-photo" src="assets/img/ohashi-unit.webp" width="800" height="600" alt="" decoding="async">
+            </span>
+            <span class="model-body">
+              <span class="model-name">
+                <img class="model-crest" src="assets/img/crest-owan.svg" width="30" height="30" alt="">
+            <span class="model-word">OWAN</span><span class="model-jp" data-i18n="model.v1Name">お椀</span><span class="model-ver">v1</span><span class="model-last" data-i18n="model.last" hidden>前回</span>
+              </span>
+              <span class="model-feat" data-i18n="model.v1Feat"></span>
+            </span>
+          </button>
+          <button type="button" class="model-zoom" data-zoom="v1"><svg class="i"><use href="#i-expand"/></svg></button>
+        </div>
+        <div class="model-item" role="listitem">
+          <button type="button" class="model model-main model-ohashi" data-model="v2">
+            <span class="model-fig">
+              <img class="model-photo" src="assets/img/ohashi-unit.webp" width="800" height="600" alt="" decoding="async">
             <img class="model-sticker" src="assets/img/sticker-ohashi.svg" width="50" height="68" alt="" decoding="async">
-            <span class="model-photo-note" data-i18n="model.v2Photo"></span>
-          </span>
-          <span class="model-name">
-            <img class="model-crest" src="assets/img/crest-ohashi.svg" width="30" height="30" alt="">
-            <span class="model-word">OHASHI</span>
-            <span class="model-jp" data-i18n="model.v2Name">お箸</span>
-            <span class="model-ver">v2</span>
-            <span class="model-last" data-i18n="model.last" hidden>前回</span>
-          </span>
-          <span class="model-go"><span data-i18n="model.go">この機種で始める</span><svg class="i"><use href="#i-chevron"/></svg></span>
-        </button>
-        <button type="button" class="model model-main model-okome" data-model="okome">
-          <span class="model-fig">
-            <img class="model-photo" src="assets/img/okome-unit.svg" width="800" height="600" alt="" decoding="async">
+            </span>
+            <span class="model-body">
+              <span class="model-name">
+                <img class="model-crest" src="assets/img/crest-ohashi.svg" width="30" height="30" alt="">
+            <span class="model-word">OHASHI</span><span class="model-jp" data-i18n="model.v2Name">お箸</span><span class="model-ver">v2</span><span class="model-last" data-i18n="model.last" hidden>前回</span>
+              </span>
+              <span class="model-feat" data-i18n="model.v2Feat"></span>
+            </span>
+          </button>
+          <button type="button" class="model-zoom" data-zoom="v2"><svg class="i"><use href="#i-expand"/></svg></button>
+        </div>
+        <div class="model-item" role="listitem">
+          <button type="button" class="model model-main model-okome" data-model="okome">
+            <span class="model-fig">
+              <img class="model-photo" src="assets/img/okome-unit.svg" width="800" height="600" alt="" decoding="async">
             <img class="model-sticker" src="assets/img/sticker-okome.svg" width="50" height="68" alt="" decoding="async">
-            <span class="model-photo-note" data-i18n="model.okomePhoto"></span>
-          </span>
-          <span class="model-name">
-            <img class="model-crest" src="assets/img/crest-okome.svg" width="30" height="30" alt="">
-            <span class="model-word">OKOME</span>
-            <span class="model-jp" data-i18n="model.okomeName">お米</span>
-            <span class="model-ver">MUON FOB</span>
-            <span class="model-last" data-i18n="model.last" hidden>前回</span>
-          </span>
-          <span class="model-go"><span data-i18n="model.go">この機種で始める</span><svg class="i"><use href="#i-chevron"/></svg></span>
-        </button>
-        <!-- OTAMA（お玉）: 宇宙線で光る LED リング版。OHASHI と同じページを、機種プロファイル otama で使う。
-             写真は試作機（紋章・ステッカーはまだ無い） -->
-        <button type="button" class="model model-main model-otama" data-model="otama">
-          <span class="model-fig">
-            <img class="model-photo" src="assets/img/model-otama.webp" width="640" height="480" alt="" decoding="async">
-            <span class="model-photo-note" data-i18n="model.otamaPhoto"></span>
-          </span>
-          <span class="model-name">
-            <span class="model-word">OTAMA</span>
-            <span class="model-jp" data-i18n="model.otamaName">お玉</span>
-            <span class="model-ver" data-i18n="model.otamaVer">LED リング版</span>
-            <span class="model-last" data-i18n="model.last" hidden>前回</span>
-          </span>
-          <span class="model-go"><span data-i18n="model.go">この機種で始める</span><svg class="i"><use href="#i-chevron"/></svg></span>
-        </button>
-        <!-- v2.1: ほかの 3 枚と同じ形のカード。OHASHI / OKOME と同じページを、機種プロファイル v21 で使う。
-             写真の代わりに 3D データから描いた図（ステッカーと紋章はまだ無い） -->
-        <button type="button" class="model model-main model-v21" data-model="v21">
-          <span class="model-fig">
-            <img class="model-photo" src="assets/img/model-v2-1.webp" width="640" height="480" alt="" decoding="async">
-            <span class="model-photo-note" data-i18n="model.v21Photo"></span>
-          </span>
-          <span class="model-name">
-            <span class="model-word">v2.1</span>
-            <span class="model-last" data-i18n="model.last" hidden>前回</span>
-          </span>
-          <span class="model-go"><span data-i18n="model.go">この機種で始める</span><svg class="i"><use href="#i-chevron"/></svg></span>
-        </button>
-        <!-- 4ch: 4 チャンネル基板（開発中）。別のページ fourch.html を使う（ui.js の chooseModel がそちらへ移り、
-             覚えた機種が fourch なら次回もそちらへ）。相手は 4ch リポジトリの firmware/fourch（調整だけなら fourch_console）。
-             図は KiCad の 3D 描画 -->
-        <button type="button" class="model model-main model-fourch" data-model="fourch">
-          <span class="model-fig">
-            <img class="model-photo" src="assets/img/model-fourch.webp" width="640" height="480" alt="" decoding="async">
-            <span class="model-photo-note" data-i18n="model.fourchPhoto"></span>
-          </span>
-          <span class="model-name">
-            <span class="model-word">4ch</span>
-            <span class="model-jp" data-i18n="model.fourchName">4 チャンネル</span>
-            <span class="model-ver" data-i18n="model.fourchVer">開発中</span>
-            <span class="model-last" data-i18n="model.last" hidden>前回</span>
-          </span>
-          <span class="model-go"><span data-i18n="model.go">この機種で始める</span><svg class="i"><use href="#i-chevron"/></svg></span>
-        </button>
+            </span>
+            <span class="model-body">
+              <span class="model-name">
+                <img class="model-crest" src="assets/img/crest-okome.svg" width="30" height="30" alt="">
+            <span class="model-word">OKOME</span><span class="model-jp" data-i18n="model.okomeName">お米</span><span class="model-ver">MUON FOB</span><span class="model-last" data-i18n="model.last" hidden>前回</span>
+              </span>
+              <span class="model-feat" data-i18n="model.okomeFeat"></span>
+            </span>
+          </button>
+          <button type="button" class="model-zoom" data-zoom="okome"><svg class="i"><use href="#i-expand"/></svg></button>
+        </div>
+        <div class="model-item" role="listitem">
+          <button type="button" class="model model-main model-otama" data-model="otama">
+            <span class="model-fig">
+              <img class="model-photo" src="assets/img/model-otama.webp" width="640" height="480" alt="" decoding="async">
+            </span>
+            <span class="model-body">
+              <span class="model-name">
+                <span class="model-word">OTAMA</span><span class="model-jp" data-i18n="model.otamaName">お玉</span><span class="model-ver" data-i18n="model.otamaVer">LED リング版</span><span class="model-last" data-i18n="model.last" hidden>前回</span>
+              </span>
+              <span class="model-feat" data-i18n="model.otamaFeat"></span>
+            </span>
+          </button>
+          <button type="button" class="model-zoom" data-zoom="otama"><svg class="i"><use href="#i-expand"/></svg></button>
+        </div>
+        <div class="model-item" role="listitem">
+          <button type="button" class="model model-main model-v21" data-model="v21">
+            <span class="model-fig">
+              <img class="model-photo" src="assets/img/model-v2-1.webp" width="640" height="480" alt="" decoding="async">
+            </span>
+            <span class="model-body">
+              <span class="model-name">
+                <span class="model-word">v2.1</span><span class="model-last" data-i18n="model.last" hidden>前回</span>
+              </span>
+              <span class="model-feat" data-i18n="model.v21Feat"></span>
+            </span>
+          </button>
+          <button type="button" class="model-zoom" data-zoom="v21"><svg class="i"><use href="#i-expand"/></svg></button>
+        </div>
+        <div class="model-item" role="listitem">
+          <button type="button" class="model model-main model-fourch" data-model="fourch">
+            <span class="model-fig">
+              <img class="model-photo" src="assets/img/model-fourch.webp" width="640" height="480" alt="" decoding="async">
+            </span>
+            <span class="model-body">
+              <span class="model-name">
+                <span class="model-word">4ch</span><span class="model-jp" data-i18n="model.fourchName">4 チャンネル</span><span class="model-ver" data-i18n="model.fourchVer">開発中</span><span class="model-tag" data-i18n="model.otherPage">専用画面</span><span class="model-last" data-i18n="model.last" hidden>前回</span>
+              </span>
+              <span class="model-feat" data-i18n="model.fourchFeat"></span>
+            </span>
+          </button>
+          <button type="button" class="model-zoom" data-zoom="fourch"><svg class="i"><use href="#i-expand"/></svg></button>
+        </div>
       </div>
       <p class="connect-note" data-i18n="model.note"></p>
     </section>
@@ -225,13 +236,17 @@
     <!-- ===== 1. Not connected: only the ways to connect ===== -->
     <section class="view-connect" id="viewConnect">
       <div class="hero">
-        <p class="eyebrow"><span data-i18n="connect.eyebrow"></span><button type="button" class="link-btn model-change" id="btnChangeModel"><span data-i18n="model.change">機種を選び直す</span></button></p>
-        <h1 class="hero-title" data-i18n="connect.title">宇宙線を数えよう</h1>
+        <p class="eyebrow" data-i18n="connect.eyebrow"></p>
+        <div class="hero-row">
+          <img class="hero-photo" id="connectPhoto" src="" width="96" height="72" alt="" hidden>
+          <h1 class="hero-title" id="connectTitle" data-i18n="connect.title">宇宙線を数えよう</h1>
+          <button type="button" class="btn btn-line btn-sm model-change" id="btnChangeModel"><svg class="i"><use href="#i-back"/></svg><span data-i18n="model.change">機種を変更</span></button>
+        </div>
         <p class="hero-lead" data-i18n="connect.lead"></p>
       </div>
 
       <div class="choices">
-        <div class="choice">
+        <div class="choice choice-primary">
           <button type="button" class="choice-btn" id="btnConnectUSB">
             <svg class="i choice-icon"><use href="#i-usb"/></svg>
             <span class="choice-title" data-i18n="conn.connectUsb">USBでつなぐ</span>
@@ -290,15 +305,16 @@
     <!-- ===== 2. Measuring: numbers and graphs first ===== -->
     <section class="view-measure" id="viewMeasure" hidden>
       <div class="vtabs" id="vtabs" role="tablist">
-        <button type="button" role="tab" data-vtab="count" aria-selected="true"><svg class="i"><use href="#i-chart"/></svg><span data-i18n="vtab.count">カウント</span></button>
-        <button type="button" role="tab" data-vtab="meter" aria-selected="false"><svg class="i"><use href="#i-gauge"/></svg><span data-i18n="vtab.meter">メーター</span></button>
+        <button type="button" role="tab" data-vtab="count" aria-selected="true" data-i18n-title="vtab.countTitle"><svg class="i"><use href="#i-chart"/></svg><span data-i18n="vtab.count">カウント</span></button>
+        <button type="button" role="tab" data-vtab="meter" aria-selected="false" data-i18n-title="vtab.meterTitle"><svg class="i"><use href="#i-gauge"/></svg><span data-i18n="vtab.meter">メーター</span></button>
+        <span class="vtabs-note" data-i18n="vtab.note">カウントとメーターは表示の切り替えだけです。記録は続きます。</span>
       </div>
 
       <div class="first" id="firstScreen">
         <div class="readouts">
           <div class="readout">
-            <div class="readout-label"><span data-i18n="stat.totalEvents">総イベント数</span><button type="button" class="term" data-term="event"></button></div>
-            <div class="readout-value num" id="statTotalEvents">0</div>
+            <div class="readout-label"><span data-i18n="stat.recorded">記録した件数</span><button type="button" class="term" data-term="event"></button></div>
+            <div class="readout-value"><span class="num" id="statTotalEvents">0</span><span class="unit" data-i18n="unit.events">件</span></div>
           </div>
           <div class="readout">
             <div class="readout-label"><span data-i18n="stat.avgRate">平均カウントレート</span><button type="button" class="term" data-term="rate"></button></div>
@@ -308,13 +324,22 @@
             <div class="readout-label"><span data-i18n="stat.elapsed">経過時間</span><button type="button" class="term" data-term="elapsed"></button></div>
             <div class="readout-value num" id="statElapsed">00:00:00</div>
           </div>
-          <p class="paused-note" id="logPausedInfo" hidden><svg class="i"><use href="#i-pause"/></svg><span data-i18n="conn.pausedInfo"></span></p>
+        </div>
+
+        <!-- いまの状態と次にできること（接続直後・一時停止・予約終了・切断後）。文言は ui.js の renderMeasureNote -->
+        <div class="meas-line">
+          <p class="meas-note" id="measNote" hidden><svg class="i" id="measNoteIcon"><use href="#i-info"/></svg><span id="measNoteText"></span></p>
+          <div class="meas-links">
+            <button type="button" class="link-btn" id="btnOpenEndCond"><svg class="i"><use href="#i-stop"/></svg><span id="endCondLabel" data-i18n="timer.openLink">記録の終了条件</span></button>
+            <button type="button" class="link-btn" id="btnOpenDemoSet" hidden><svg class="i"><use href="#i-flask"/></svg><span data-i18n="demo.openLink">デモの設定</span></button>
+          </div>
         </div>
 
         <div class="charts">
           <figure class="chart chart-hist">
             <figcaption class="chart-head">
-              <h2 class="chart-title"><span data-i18n="chart.histTitle">エネルギー分布</span> <span class="chart-sub" data-i18n="chart.histSub">ADC ヒストグラム</span><button type="button" class="term" data-term="histogram"></button></h2>
+              <h2 class="chart-title"><span data-i18n="chart.histTitle">信号の大きさの分布</span> <span class="chart-sub" data-i18n="chart.histSub">ADC ヒストグラム</span><button type="button" class="term" data-term="histogram"></button></h2>
+              <p class="chart-read" data-i18n="chart.histRead"></p>
               <div class="chart-tools">
                 <label class="mini">
                   <span data-i18n="chart.binWidth">ビン幅</span>
@@ -340,6 +365,7 @@
           <figure class="chart chart-rate">
             <figcaption class="chart-head">
               <h2 class="chart-title"><span data-i18n="chart.rateTitle">カウントレートの変化</span></h2>
+              <p class="chart-read" data-i18n="chart.rateRead"></p>
               <div class="chart-tools">
                 <span class="mini muted"><span data-i18n="chart.dataPoints">点数</span> <span class="num" id="rateDataCount">0</span></span>
                 <button type="button" class="icon-btn" id="btnSaveRatePng" data-i18n-title="chart.savePng"><svg class="i"><use href="#i-image"/></svg></button>
@@ -536,64 +562,31 @@
 
   <!-- ===== Save: always within reach while measuring ===== -->
   <aside class="rail" id="rail" aria-labelledby="railTitle">
-    <button type="button" class="icon-btn rail-close" id="btnCloseRail" data-i18n-title="common.close"><svg class="i"><use href="#i-close"/></svg></button>
+    <div class="rail-bar"><button type="button" class="icon-btn rail-close" id="btnCloseRail" data-i18n-title="common.close"><svg class="i"><use href="#i-close"/></svg></button></div>
 
-    <section class="rail-sec demo-sec" id="demoSection" hidden>
-      <h2 class="rail-title"><svg class="i"><use href="#i-flask"/></svg><span data-i18n="demo.title">デモの設定</span></h2>
-      <div class="seg seg-wide" id="demoScenario">
-        <button type="button" data-scenario="background" class="active" data-i18n="demo.scBackground">通常</button>
-        <button type="button" data-scenario="source" data-i18n="demo.scSource">線源あり</button>
-        <button type="button" data-scenario="shower" data-i18n="demo.scShower">シャワー</button>
-      </div>
-      <p class="hint" id="demoScenarioInfo"></p>
-      <label class="field">
-        <span id="demoRateLabel"></span>
-        <input type="range" class="range" id="demoRate" min="0" max="100" step="1" value="50">
-      </label>
-      <div class="row">
-        <button type="button" class="btn btn-line btn-sm" id="btnDemoBurst"><svg class="i"><use href="#i-zap"/></svg><span data-i18n="demo.burst">バーストを起こす</span></button>
-        <label class="check"><input type="checkbox" id="demoSound"><span id="demoSoundLabel" data-i18n="demo.sound">ブザー音を鳴らす</span></label>
-      </div>
-      <p class="hint num-hint" id="demoInfo"></p>
-    </section>
-
-    <section class="rail-sec">
-      <h2 class="rail-title" data-i18n="meas.title">測定</h2>
-
-      <div class="block" id="timerBlock">
-        <h3 class="block-title" data-i18n="timer.title">測定時間の予約</h3>
-        <div class="frow">
-          <select id="timerMode" aria-label="mode">
-            <option value="elapsed" data-i18n="timer.modeElapsed">経過時間（分）</option>
-            <option value="live" data-i18n="timer.modeLive">ライブタイム（分）</option>
-            <option value="counts" data-i18n="timer.modeCounts">件数</option>
-          </select>
-          <input type="number" class="num-input" id="timerAmount" value="10" min="0.1" step="any" aria-label="amount">
-        </div>
-        <div class="row">
-          <button type="button" class="btn btn-line btn-sm" id="btnTimerStart"><svg class="i"><use href="#i-play"/></svg><span data-i18n="timer.start">予約して始める</span></button>
-          <button type="button" class="btn btn-line btn-sm" id="btnTimerCancel" hidden><svg class="i"><use href="#i-close"/></svg><span data-i18n="timer.cancel">予約をやめる</span></button>
-        </div>
-        <p class="state num-hint" id="timerStatus" hidden></p>
-        <p class="hint" data-i18n="timer.hint"></p>
+    <!-- 1. 保存: 手動保存の 2 つと自動保存の入口を、いちばん上に置く -->
+    <section class="rail-sec rail-save" id="saveSection">
+      <div class="rail-head">
+        <h2 class="rail-title" id="railTitle" tabindex="-1" data-i18n="save.title">保存</h2>
+        <span class="save-chip" id="autoSaveChip" role="status"></span>
       </div>
 
       <div class="block">
-        <label class="check"><input type="checkbox" id="pcSound"><span data-i18n="pcsound.label">このパソコンで音を鳴らす</span></label>
-        <p class="hint" data-i18n="pcsound.hint"></p>
+        <div class="save-btns">
+          <button type="button" class="btn btn-primary" id="btnExportCsv" disabled><svg class="i"><use href="#i-download"/></svg><span data-i18n="file.saveCsv">ここまでを CSV で保存</span></button>
+          <button type="button" class="btn btn-line" id="btnExportDat" disabled><svg class="i"><use href="#i-download"/></svg><span data-i18n="file.saveDat">DAT で保存</span></button>
+        </div>
+        <p class="hint v1-csv-note" id="csvNoteManual" data-i18n="file.csvNote"></p>
+        <p class="hint" id="manualSaveHint" data-i18n="file.manualHint"></p>
+        <p class="hint" id="exportStatus" hidden></p>
+        <p class="warn-text" id="memWarning" hidden></p>
       </div>
-    </section>
 
-    <section class="rail-sec">
-      <h2 class="rail-title" id="railTitle" data-i18n="save.title">保存</h2>
-
-      <div class="block">
-        <h3 class="block-title" data-i18n="autosave.title">自動保存</h3>
+      <div class="block" id="autoSaveBlock">
+        <h3 class="block-title" data-i18n="autosave.title">これからの記録を自動保存</h3>
         <p class="hint" id="autoSaveIntro" data-i18n="autosave.intro"></p>
         <div class="autosave-status" id="autoSaveStatus" hidden></div>
-        <div class="row">
-          <button type="button" class="btn btn-primary" id="btnSelectFolder"><svg class="i"><use href="#i-folder"/></svg><span id="selectFolderLabel"></span></button>
-        </div>
+        <button type="button" class="btn btn-line" id="btnSelectFolder"><svg class="i"><use href="#i-folder"/></svg><span id="selectFolderLabel"></span></button>
         <label class="field field-row" for="autoSaveFormat">
           <span><span id="lblAutoFormat" data-i18n="autosave.format">形式</span><button type="button" class="term" data-term="format"></button></span>
           <select id="autoSaveFormat" aria-labelledby="lblAutoFormat">
@@ -602,6 +595,7 @@
             <option value="both" data-i18n="autosave.both">.dat と .csv</option>
           </select>
         </label>
+        <p class="hint v1-csv-note" id="csvNoteAuto" data-i18n="autosave.csvNote"></p>
       </div>
 
       <div class="block">
@@ -611,26 +605,71 @@
           <small class="hint" data-i18n="file.commentHint"></small>
         </label>
       </div>
-
-      <div class="block">
-        <h3 class="block-title" data-i18n="file.download">ダウンロード</h3>
-        <div class="row">
-          <button type="button" class="btn btn-line" id="btnExportDat" disabled><svg class="i"><use href="#i-download"/></svg><span data-i18n="file.downloadDat">.dat で保存</span></button>
-          <button type="button" class="btn btn-line" id="btnExportCsv" disabled><svg class="i"><use href="#i-download"/></svg><span data-i18n="file.downloadCsv">.csv で保存</span></button>
-        </div>
-        <p class="hint" id="exportStatus" hidden></p>
-        <p class="warn-text" id="memWarning" hidden></p>
-      </div>
     </section>
 
-    <section class="rail-sec rail-end">
+    <!-- 2. 測定の条件: 終了条件・パソコンの音・デモの設定。使うときだけ開く -->
+    <section class="rail-sec rail-cond">
+      <details class="rail-det" id="railEndCond">
+        <summary><span data-i18n="timer.title">記録の終了条件</span><svg class="i"><use href="#i-chevron"/></svg></summary>
+        <div class="block" id="timerBlock">
+          <div class="frow">
+            <select id="timerMode" aria-label="mode">
+              <option value="elapsed" data-i18n="timer.modeElapsed">経過時間（分）</option>
+              <option value="live" data-i18n="timer.modeLive">ライブタイム（分）</option>
+              <option value="counts" data-i18n="timer.modeCounts">件数</option>
+            </select>
+            <input type="number" class="num-input" id="timerAmount" value="10" min="0.1" step="any" aria-label="amount">
+          </div>
+          <div class="row">
+            <button type="button" class="btn btn-line btn-sm" id="btnTimerStart"><svg class="i"><use href="#i-play"/></svg><span data-i18n="timer.start">条件を設定する</span></button>
+            <button type="button" class="btn btn-line btn-sm" id="btnTimerCancel" hidden><svg class="i"><use href="#i-close"/></svg><span data-i18n="timer.cancel">条件を解除する</span></button>
+          </div>
+          <p class="state num-hint" id="timerStatus" hidden></p>
+          <p class="hint" data-i18n="timer.hint"></p>
+        </div>
+      </details>
+
+      <details class="rail-det" id="railSound">
+        <summary><span data-i18n="pcsound.title">パソコンの音</span><svg class="i"><use href="#i-chevron"/></svg></summary>
+        <div class="block">
+          <label class="check"><input type="checkbox" id="pcSound"><span data-i18n="pcsound.label">このパソコンで音を鳴らす</span></label>
+          <p class="hint" data-i18n="pcsound.hint"></p>
+        </div>
+      </details>
+
+      <!-- デモのときだけ出る -->
+      <details class="rail-det demo-sec" id="demoSection" hidden>
+        <summary><span class="rail-det-title"><svg class="i"><use href="#i-flask"/></svg><span data-i18n="demo.title">デモの設定</span></span><svg class="i"><use href="#i-chevron"/></svg></summary>
+        <div class="block">
+          <div class="seg seg-wide" id="demoScenario">
+            <button type="button" data-scenario="background" class="active" data-i18n="demo.scBackground">通常</button>
+            <button type="button" data-scenario="source" data-i18n="demo.scSource">線源あり</button>
+            <button type="button" data-scenario="shower" data-i18n="demo.scShower">シャワー</button>
+          </div>
+          <p class="hint" id="demoScenarioInfo"></p>
+          <label class="field">
+            <span id="demoRateLabel"></span>
+            <input type="range" class="range" id="demoRate" min="0" max="100" step="1" value="50">
+          </label>
+          <div class="row">
+            <button type="button" class="btn btn-line btn-sm" id="btnDemoBurst"><svg class="i"><use href="#i-zap"/></svg><span data-i18n="demo.burst">バーストを起こす</span></button>
+            <label class="check"><input type="checkbox" id="demoSound"><span id="demoSoundLabel" data-i18n="demo.sound">ブザー音を鳴らす</span></label>
+          </div>
+          <p class="hint num-hint" id="demoInfo"></p>
+        </div>
+      </details>
+    </section>
+
+    <!-- 3. 消去: 保存の欄から離し、見出しと確認を別に持つ -->
+    <section class="rail-sec rail-end" aria-labelledby="clearTitle">
+      <h2 class="rail-title rail-title-sm" id="clearTitle" data-i18n="file.clearTitle">データの消去</h2>
       <button type="button" class="btn btn-danger" id="btnClearData"><svg class="i"><use href="#i-trash"/></svg><span data-i18n="file.clearData">データを消去して最初から</span></button>
       <p class="hint" data-i18n="file.clearHint"></p>
     </section>
   </aside>
 </div>
 
-<button type="button" class="save-fab" id="btnSaveFab" aria-controls="rail"><svg class="i"><use href="#i-folder"/></svg><span data-i18n="save.fab">保存</span><span class="fab-dot" id="fabDot"></span></button>
+<button type="button" class="save-fab" id="btnSaveFab" aria-controls="rail" aria-expanded="false"><svg class="i"><use href="#i-folder"/></svg><span data-i18n="save.fab">保存</span><span class="fab-dot" id="fabDot"></span></button>
 
 <!-- ===== Advanced settings: out of the way until needed ===== -->
 <aside class="drawer" id="drawer" role="dialog" aria-labelledby="drawerTitle" aria-hidden="true">
@@ -1093,16 +1132,27 @@
   </form>
 </dialog>
 
+<!-- 機種の写真の拡大（見るだけ。閉じても機種は選ばれない） -->
+<dialog class="dlg dlg-photo" id="dlgPhoto" aria-labelledby="photoTitle">
+  <div class="photo-head">
+    <h2 class="dlg-title" id="photoTitle"></h2>
+    <button type="button" class="icon-btn" id="btnClosePhoto" data-i18n-title="common.close"><svg class="i"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="photo-fig"><img id="photoImg" alt=""><img id="photoSticker" class="photo-sticker" alt="" hidden></div>
+  <p class="photo-feat" id="photoFeat"></p>
+  <p class="hint" data-i18n="model.zoomNote"></p>
+</dialog>
+
 <!-- Glossary popover -->
 <div class="pop" id="pop" role="tooltip" hidden>
   <strong class="pop-title" id="popTitle"></strong>
   <p class="pop-body" id="popBody"></p>
 </div>
 
-<script src="assets/js/i18n.js?v=20261224"></script>
-<script src="assets/js/core.js?v=20261223"></script>
+<script src="assets/js/i18n.js?v=20261230"></script>
+<script src="assets/js/core.js?v=20261225"></script>
 <script src="assets/js/charts.js?v=20261223"></script>
-<script src="assets/js/ui.js?v=20261224"></script>
+<script src="assets/js/ui.js?v=20261230"></script>
 <script src="assets/js/meter.js?v=20261223"></script>
 <script src="assets/js/desktop.js?v=20261223"></script>
 </body>

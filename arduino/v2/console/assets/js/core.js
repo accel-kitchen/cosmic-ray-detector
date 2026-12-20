@@ -3479,8 +3479,9 @@ function setExportBusy(busy) {
   Bus.emit('export', { busy });
 }
 
-function updateExportStatus(done, total, finished) {
-  Bus.emit('export', { done, total, finished: !!finished });
+// via: 'file' = 選んだファイルに書き終えた / 'download' = ブラウザのダウンロードを始めただけ（保存できたかは確かめられない）
+function updateExportStatus(done, total, finished, via) {
+  Bus.emit('export', { done, total, finished: !!finished, via });
 }
 
 async function exportData(format) {
@@ -3507,6 +3508,7 @@ async function exportData(format) {
 
   try {
     let writable = null;
+    let via = 'download';
     // showSaveFilePicker must be the FIRST await after the click so the user
     // activation is still valid (the sync setup above does not consume it).
     if (window.showSaveFilePicker) {
@@ -3527,6 +3529,7 @@ async function exportData(format) {
     }
 
     if (writable) {
+      via = 'file';
       // Stream straight to disk: no giant string, no Blob, no size limit.
       await writable.write(header);
       for (let i = 0; i < total; i += EXPORT_CHUNK) {
@@ -3551,7 +3554,7 @@ async function exportData(format) {
       }
       downloadBlob(filename, new Blob(parts, { type: mime }));
     }
-    updateExportStatus(total, total, true);
+    updateExportStatus(total, total, true, via);
   } catch (e) {
     console.error('Export error:', e);
     Bus.emit('export', { error: String(e && e.message ? e.message : e) });
@@ -5593,6 +5596,7 @@ function clearAllData() {
   state.stats = newStats();
   state.rate = newRateState();
   measTimer.base = null;   // 予約中なら、消去のあとの最初のイベントから数え直す
+  measTimer.done = null;   // 前の予約の「終わりました」を、新しい測定に残さない
   clearNotice();   // e.g. the "different board" notice asked for exactly this
   lastTableLength = 0;
   uiDirty = false;
