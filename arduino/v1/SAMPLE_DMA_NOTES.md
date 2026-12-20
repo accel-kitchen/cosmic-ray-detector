@@ -112,3 +112,46 @@ bounded by the boot log (nothing unexpected since); v2 / 4ch boards: scope timeo
 (`data/2026-12-19/regress`) therefore ran with PAIR against a partner in another mode, so its accepted counts are meaningless; only its singles are usable
 (4 min blocks: PEAK 351 / 319, DMA 348 / 388 singles, DMA gaps 25 per 4 min = 55 ms in total, 0 overflows, DMA `late` 1-3 of ~350). The script now restores `COINC:SLAVE`,
 `BOOT_CAL:ON`, `SAMPLE:PEAK`; `tools/v1_restore.py` did that for both boards (checked: COINC:SLAVE, SAMPLE:PEAK, BOOT_CAL:ON, DMA_HEIGHT:RAW).
+
+## Stacked-pair coincidence test (2026-12-20 night; both V1 boards stacked, coincidence cable connected)
+
+Setup: COM15 + COM18 stacked, `COINC:PAIR` on both, fixed thresholds 145 / 125, `BOOT_CAL:OFF`, W = 500 us, runs started with RESET on both, `COINCSTAT` / `DMASTAT` every 60 s
+(`tools/stacked_chain.sh`, one run after the other; logs `data/2026-12-19/improve/pair_<mode>_stacked*_COM*.log`, scope-sync data `data/2026-12-19/stacked/sync/`).
+Analysis: `tools/v1_stacked_analyze.py` (fixed offset, +-2 ms) and `tools/v1_stacked_drift.py` (offset + linear clock drift; **use this one** - the two boards' ms clocks drift 0.9-1.1 ppm against
+each other, 6.5 ms in 2 h, so a fixed +-2 ms offset lost matches in the 120 min run). Event matching uses the event line's ms-since-RESET column; residual sd after the fit 0.4 ms.
+
+| run | singles COM15 / COM18 | accepted | matched on both boards (drift fit) | per hour | accidental (estimate, 2 W r1 r2) |
+|---|---|---|---|---|---|
+| DMA 30 min | 2417 / 2890 | 89 / 92 | 66 | 132 | ~7.8 /h |
+| PEAK 30 min | 2166 / 2756 | 137 / 132 | 128 | 256 | ~6.6 /h |
+| DMA 120 min | 9286 / 11526 | 260 / 267 | 207 (155 with the fixed offset) | 103 | ~7.4 /h |
+| PEAK 60 min | 4415 / 5414 | 246 / 242 | 230 | 230 | ~6.6 /h |
+| DMA 20 min, W = 1500 us | 1593 / 1908 | 58 / 50 | 42 | 126 | ~23 /h (W x3) |
+
+* Stacked, real coincidences are there: 230-256 /h in PEAK, far above the accidental level; unstacked it was ~20 /h (13 / 10 accepted in 30 min). Singles ~1.2-1.6 /s per board in all runs.
+* **DMA + PAIR finds only about 45 % of the coincidences PEAK finds** (103-132 /h vs 230-256 /h, both measured twice with the same ratio) and a larger share of its accepts is one-sided
+  (accepted but not matched on the other board: 20-26 % vs 6-7 % in PEAK; chance would explain ~3 %). **Cause found later the same morning (next section).** Checked and ruled out first: the window (W = 1500 us gives the same 126 /h; accidental
+  pairs triple), clock drift between the boards (now corrected), late (0.5-0.8 % of triggers) and overlap (1.0-1.2 %) counts (too small). Not checked then: time walk (turned out irrelevant: the true pairs' trigger times differ by only a few us), the 2 ms DMA pause every 10 s (~0.02 % of time).
+* Heights of matched pairs are uncorrelated between the boards (correlation -0.03 .. 0.18; medians COM15 850-1090, COM18 1120-1260 counts; DMA heights are baseline-subtracted RAW and not comparable with PEAK's):
+  the two detectors are not the same size / not aligned, so no energy relation can be read from this.
+* Scope sync, AND (20 min, `data/2026-12-19/stacked/sync`): 103 / 102 windows with SCOPE_SYNC on both boards, remote-minus-own trigger time (|d| <= 200 us): n 99, median 3.0 us (mean 3.4 / 2.5, sd 4.4 / 4.2 us) - the same
+  as the earlier unstacked test, i.e. within a fraction of one 12 us sample.
+* DMA stream: `DMASTAT` after 120 min: starts 722 on both boards (one restart every 10 s = the temperature read), gaps 742 / 796, gap_ms 1593 (COM15) / 10371 (COM18). COM18's gap_ms is 8.8 s of gap by the first poll, 89 s after boot
+  (the same kind of one-off as the 5.6 s gap seen once before; not seen later in the run: +1.6 s in the following 2 h). Cause still unknown; the DMA never needed a restart (overflows 0, reset_timeouts 0).
+* After all runs the boards were put back (`WINDOW:500`, `COINC:SLAVE`, `SAMPLE:PEAK`; thresholds 138,118 / 143,123 after their boot calibration); boot log COM15 17 boots, COM18 41, all reason `usb`, 0 unexpected.
+* Limits: one run per condition and mode (the DMA-vs-PEAK ratio is reproduced in two pairs of runs on one night, not on different days), thresholds fixed at 145 / 125 (not the AUTO values), no
+  known-height reference; chance numbers are estimates.
+
+### Cause found: simultaneous pulses on the shared line (2026-12-20 morning) and the `SET_COIN_SLOT` fix
+
+* Diagnosis run (`PAIR_TAG=_dbg DBG=1`, 15 min stacked, `SET_COIN_DBG:ON`, `tools/v1_coinev_pair.py DMA_dbg`): of 74 accepts, 42 came via a partner **edge** and 32 via the "overlap" path (`S`: the line was still HIGH 5 us after our own pulse ended).
+  The partner edges of the 42 edge accepts lie at **-5..+5 us from the expected time for 37, within +-10 us for 40** (histogram in the report); 18 of 33 paired accepts were one-sided, and the rejecting board had seen **no edge at all** within +-3 ms.
+  True coincidences make both boards fire their 160 us pulse at Tg + 60 ms with Tg differing only by the 12 us sampling phase (the scope-sync data show the same +-7 us spread), so the pulses overlap on the shared line:
+  the later board's rising edge is dropped because the ISR ignores edges while `coinSelfDriving`, and the 5 us level check after release only catches the case where the partner's pulse ends > 5 us after ours. Within about +-5 us of simultaneity the pair is lost on one or both boards - exactly the zone where nearly all real coincidences fall. The unstacked tests (accidentals, up to 500 us apart) never exercised it.
+  The scope-sync path already knew this (`SCOPE_SYNC_SLOT_US`, one board delays its pulse by 200 us).
+* Fix (sketch, flashed to both boards 2026-12-20): `SET_COIN_SLOT:0|1|2` (`GET_COIN_SLOT` -> `COINSLOT:n`, saved in NVS key `coin_slot`, default 0 = old behaviour). Slot 2 delays its DMA pulse by `COIN_SLOT_US` = 200 us (> the 160 us pulse), slot 1 shifts its window centre by +200 us to expect the partner's late pulse. Set **1 on one board and 2 on the other**; with equal values or 0 nothing changes. Only the DMA + PAIR path; PEAK + PAIR is untouched.
+* Check (13 min of a 15 min run, stopped when the detectors were taken away; slots 1 = COM15, 2 = COM18, `PAIR_TAG=_slot`): singles 1003 / 1240, accepted 54 / 54 at the last poll, **56 events matched on both boards of 56 / 56 (258 /h, no one-sided accept), overlap counter 0 / 0**, late 6 / 6; accidental pairs ~7 /h (estimate).
+  That is the same level as PEAK + PAIR (230-256 /h) and 2-2.5x the old DMA + PAIR (103-132 /h). One run, not interleaved with a PEAK block, 13 minutes: the number has a Poisson error of about +-13 %.
+* **Not yet done** (needs the boards): the false-accept check with the partner silent for the slot build (>= 150 decisions per slot, `SLOTA=1|2 python tools/v1_dmapair_diag.py 110`), a repeat of 30 min with a PEAK block the same hour, the V1 web-flasher image / manifest rebuilt with the slot (not done), the console has no slot control (set it by serial).
+* **Boards were left in the test state**: the run was cut off by the disconnection, so both boards still have the saved `SAMPLE:DMA`, `COINC:PAIR`, `BOOT_CAL:OFF`, thresholds 145,125 and slots 1 (COM15) / 2 (COM18). `python tools/v1_restore.py` puts back `PEAK`, `SLAVE`, `BOOT_CAL:ON`, `WINDOW:500`, `COIN_SLOT:0` (run it when they are connected again; the thresholds get recalibrated at boot).
+* New tools: `tools/v1_coinev_pair.py` (COINEV decisions of both boards, via mix, edge-offset histogram), `tools/v1_stacked_drift.py`; `v1_dmapair_test.py` takes the env `WIN` (window us), `DBG=1` (COIN_DBG), `SLOT=a,b` (slots for COM15,COM18).

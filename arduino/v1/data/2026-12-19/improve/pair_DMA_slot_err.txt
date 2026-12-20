@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "F:\Document\Research\software\pcb\cosmic-ray-detector\cosmic-ray-detector-v2\arduino\v1\tools\v1_dmapair_test.py", line 39, in <module>
+    pump(p, 0.05)
+    ~~~~^^^^^^^^^
+  File "F:\Document\Research\software\pcb\cosmic-ray-detector\cosmic-ray-detector-v2\arduino\v1\tools\v1_dmapair_test.py", line 18, in pump
+    b = sp[p].read(4096)
+  File "C:\Users\puppy\AppData\Roaming\Python\Python313\site-packages\serial\serialwin32.py", line 275, in read
+    raise SerialException("ClearCommError failed ({!r})".format(ctypes.WinError()))
+serial.serialutil.SerialException: ClearCommError failed (PermissionError(13, 'The device does not recognize the command.', None, 22))

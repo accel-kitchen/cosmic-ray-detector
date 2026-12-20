@@ -10,7 +10,7 @@ PORTS = ["COM15", "COM18"]
 OUT = os.path.join(os.path.dirname(__file__), "..", "data", "2026-12-19", "improve"); os.makedirs(OUT, exist_ok=True)
 sp = {p: serial.Serial(p, 115200, timeout=0.02) for p in PORTS}
 time.sleep(9)
-logs = {p: open(os.path.join(OUT, f"pair_{mode}_{p}.log"), "w", encoding="utf-8") for p in PORTS}
+logs = {p: open(os.path.join(OUT, f"pair_{mode}{os.environ.get('PAIR_TAG', '')}_{p}.log"), "w", encoding="utf-8") for p in PORTS}
 buf = {p: b"" for p in PORTS}
 def pump(p, sec):
     t = time.time()
@@ -25,7 +25,7 @@ def flush_lines(p):
 def send(p, c): sp[p].write((c + "\n").encode())
 for p in PORTS:
     sp[p].reset_input_buffer()
-    for c in ("SET_SAMPLE_DBG:OFF", f"SET_SAMPLE:{mode}", "SET_COINC:PAIR", "SET_BOOT_CAL:OFF", f"SET_THRESH:{sig},{rst}"):
+    for c in ("SET_SAMPLE_DBG:OFF", f"SET_SAMPLE:{mode}", "SET_COINC:PAIR", "SET_BOOT_CAL:OFF", f"SET_THRESH:{sig},{rst}") + ((f"SET_WINDOW:{os.environ['WIN']}",) if os.environ.get("WIN") else ()) + (("SET_COIN_DBG:ON",) if os.environ.get("DBG") else ()) + ((f"SET_COIN_SLOT:{os.environ['SLOT'].split(',')[PORTS.index(p)]}",) if os.environ.get("SLOT") else ()):
         send(p, c); pump(p, 0.4)
     flush_lines(p)
 for p in PORTS: send(p, "GET_THRESH"); send(p, "GET_SAMPLE"); send(p, "GET_COINC")
@@ -66,5 +66,5 @@ for x in a:
     if c: d.append(c[0])
 if d: print("residual ms: mean %.2f sd %.2f n %d" % (st.mean(d), st.pstdev(d), len(d)))
 for p in PORTS:   # these are saved settings: put them back
-    for c in ("SET_SAMPLE:PEAK", "SET_COINC:SLAVE", "SET_BOOT_CAL:ON"): send(p, c); pump(p, 0.4)
+    for c in ("SET_SAMPLE:PEAK", "SET_COINC:SLAVE", "SET_BOOT_CAL:ON") + (("SET_WINDOW:500",) if os.environ.get("WIN") else ()) + (("SET_COIN_DBG:OFF",) if os.environ.get("DBG") else ()) + (("SET_COIN_SLOT:0",) if os.environ.get("SLOT") else ()): send(p, c); pump(p, 0.4)
 for p in PORTS: sp[p].close()

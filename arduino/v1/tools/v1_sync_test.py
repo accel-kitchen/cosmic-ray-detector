@@ -3,6 +3,7 @@ import serial, time, sys, threading
 out, minutes = sys.argv[1], float(sys.argv[2])
 ports = {"COM15": "AND0", "COM18": "AND1"}
 S = {p: serial.Serial(p, 115200, timeout=0.05) for p in ports}
+time.sleep(10)   # opening the port reboots the board (wait for boot + calibration)
 logs = {p: open(f"{out}/sync_{p}.log", "w", encoding="utf-8") for p in ports}
 stop = False
 def reader(p):

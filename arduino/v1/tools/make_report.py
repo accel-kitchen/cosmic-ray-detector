@@ -271,6 +271,89 @@ figs["dmapair"] = '''<svg viewBox="0 0 600 270" role="img" aria-label="DMA モ�
 <path class="arrow" d="M451 134 L451 190" marker-end="url(#ar2)"/>
 </svg>'''
 
+
+# ---- stacked-pair test (2026-12-20 night): matched coincidences per hour, share of two-sided accepts, clock drift
+ax = Ax(600, 340, 200, 14, 16, 42, (0, 350), (0, 7))
+ax.frame([0, 50, 100, 150, 200, 250, 300], [], "両方の基板で時刻が合った一致 [件/時間]", "", lambda v: f"{v:g}")
+rows = [("重ねない・DMA 30 分", "grey", 18, 9), ("重ねた・DMA 30 分", "dma", 132, 66), ("重ねた・DMA 120 分", "dma", 103, 207),
+        ("重ねた・DMA 窓 1500 µs 20 分", "dma", 126, 42), ("重ねた・PEAK 30 分", "peak", 256, 128), ("重ねた・PEAK 60 分", "peak", 230, 230), ("重ねた・DMA 枠あり 13 分", "single", 258, 56)]
+for i, (nm, cls, v, n) in enumerate(rows):
+    y = 16 + i * 40
+    ax.add(f'<text class="lab2" x="{ax.ml-10}" y="{y+18}" text-anchor="end">{nm}</text><rect class="{cls}" x="{ax.ml}" y="{y}" width="{max(ax.X(v)-ax.ml, 2):.1f}" height="26" rx="2"/><text class="val" x="{ax.X(v)+8:.1f}" y="{y+18}">{v} /h（{n} 件）</text>')
+ax.add(f'<line class="vl2" x1="{ax.X(7):.1f}" x2="{ax.X(7):.1f}" y1="10" y2="{ax.h-ax.mb}"/><text class="tick" x="{ax.X(7)+4:.1f}" y="{ax.h-ax.mb-4}">偶然 ≈ 7 /h</text>')
+figs["stk_rate"] = ax.svg("重ねた 2 台で一致した数の比較（PEAK と DMA）")
+
+ax = Ax(600, 230, 190, 14, 16, 42, (0, 100), (0, 4))
+ax.frame([0, 20, 40, 60, 80, 100], [], "COM15 の一致判定のうち、COM18 の記録にも対応があった割合 [%]", "", lambda v: f"{v:g}")
+for i, (nm, cls, k, n) in enumerate([("PEAK 30 分", "peak", 128, 137), ("PEAK 60 分", "peak", 230, 246), ("DMA 30 分", "dma", 66, 89), ("DMA 120 分", "dma", 207, 260)]):
+    y = 16 + i * 44; v = k / n * 100
+    ax.add(f'<text class="lab2" x="{ax.ml-10}" y="{y+19}" text-anchor="end">{nm}</text><rect class="grey" x="{ax.ml}" y="{y}" width="{ax.X(100)-ax.ml:.1f}" height="28" rx="2" opacity=".35"/><rect class="{cls}" x="{ax.ml}" y="{y}" width="{ax.X(v)-ax.ml:.1f}" height="28" rx="2"/><text class="val" x="{ax.X(v)-8:.1f}" y="{y+19}" text-anchor="end" fill="#fff">{v:.0f} %（{k} / {n}）</text>')
+figs["stk_share"] = ax.svg("両方の基板で対応が取れた割合")
+
+import importlib.util
+_src = open(os.path.join(HERE, "v1_stacked_analyze.py"), encoding="utf-8").read().replace("for t in sys.argv[1:]: run(t)", "")
+_ns = {"__file__": os.path.join(HERE, "v1_stacked_analyze.py"), "__name__": "sa"}; exec(compile(_src, "v1_stacked_analyze.py", "exec"), _ns)
+_a, _sa, _ta = _ns["load"]("DMA_stacked2", "COM15"); _b, _sb, _tb = _ns["load"]("DMA_stacked2", "COM18")
+_at = np.array([x[0] for x in _a], float); _bt = np.array([x[0] for x in _b], float)
+_best = 3
+_pts = []
+for x in _at:
+    d = _bt - (x + _best); i = np.argmin(np.abs(d))
+    if abs(d[i]) <= 30: _pts.append((x / 60000.0, _best + d[i]))
+_pts = np.array(_pts); _core = np.abs(_pts[:, 1] - np.median(_pts[:, 1])) <= 8
+for _ in range(3):
+    _p = np.polyfit(_pts[_core, 0], _pts[_core, 1], 1); _core = np.abs(_pts[:, 1] - np.polyval(_p, _pts[:, 0])) <= 4
+ax = Ax(600, 280, 64, 14, 16, 42, (0, 120), (-8, 8))
+ax.frame([0, 20, 40, 60, 80, 100, 120], [-8, -4, 0, 4, 8], "RESET からの時間 [分]", "COM18 − COM15 の時刻差 [ms]", lambda v: f"{v:g}", lambda v: f"{v:g}")
+ax.add(f'<rect class="window" x="{ax.X(0):.1f}" y="{ax.Y(5):.1f}" width="{ax.X(120)-ax.X(0):.1f}" height="{ax.Y(1)-ax.Y(5):.1f}" opacity=".9"/><text class="tick" x="{ax.X(120)-4:.1f}" y="{ax.Y(1)+14:.1f}" text-anchor="end">固定オフセット 3 ms ± 2 ms の窓（点線の枠）</text>')
+for t, d in _pts:
+    ax.add(f'<circle class="{"dmaD" if abs(d - np.polyval(_p, t)) <= 4 else "greyD"}" cx="{ax.X(t):.1f}" cy="{ax.Y(max(-8, min(8, d))):.1f}" r="2.6" opacity=".8"/>')
+ax.add(f'<line class="vl" x1="{ax.X(0):.1f}" x2="{ax.X(120):.1f}" y1="{ax.Y(np.polyval(_p, 0)):.1f}" y2="{ax.Y(np.polyval(_p, 120)):.1f}"/>')
+figs["stk_drift"] = ax.svg("2 台の時計のずれ（DMA 120 分の一致イベント）")
+DRIFT_PPM = _p[0] / 60000.0 * 1e6 * 1.0
+print("drift fit ppm (check):", _p[0] / 60000.0 * 1e6)
+
+
+# ---- cause: partner-edge offsets of the edge accepts in the diagnostic run, and the slot diagram
+_E = []
+for _c in ("COM15", "COM18"):
+    for _l in open(os.path.join(HERE, "..", "data", "2026-12-19", "improve", f"pair_DMA_dbg_{_c}.log"), encoding="utf-8"):
+        _r = _l.split(" ", 1)[1].strip()
+        if _r.startswith("COINEV,1,E"):
+            _E += [int(x) for x in _r.split(",")[3:] if abs(int(x)) <= 600]
+_edges = [-600, -20, -10, -5, 0, 5, 10, 20, 600]
+_h, _ = np.histogram(_E, bins=_edges)
+_lab = ["< −20", "−20〜−10", "−10〜−5", "−5〜0", "0〜5", "5〜10", "10〜20", "> 20"]
+ax = Ax(600, 270, 56, 14, 22, 62, (0, 8), (0, 26))
+ax.frame([], [0, 5, 10, 15, 20, 25], "", "件数", lambda v: "", lambda v: f"{v:g}")
+for i, (n, lb) in enumerate(zip(_h, _lab)):
+    x0 = ax.X(i + 0.12); x1 = ax.X(i + 0.88); cls = "dma" if -5 <= _edges[i] < 5 else "grey"
+    ax.add(f'<rect class="{cls}" x="{x0:.1f}" y="{ax.Y(n):.1f}" width="{x1-x0:.1f}" height="{ax.Y(0)-ax.Y(n):.1f}" rx="2"/>')
+    if n: ax.add(f'<text class="val" x="{(x0+x1)/2:.1f}" y="{ax.Y(n)-5:.1f}" text-anchor="middle">{n}</text>')
+    ax.add(f'<text class="tick" x="{(x0+x1)/2:.1f}" y="{ax.h-ax.mb+16}" text-anchor="middle">{lb}</text>')
+ax.add(f'<text class="lab" x="{(ax.ml+ax.w-ax.mr)/2:.1f}" y="{ax.h-8}" text-anchor="middle">相手のエッジの時刻 − 自分の予想時刻 [µs]（相手が遅いほど正）</text>')
+figs["stk_edges"] = ax.svg("エッジで一致と判定された 42 件の、相手のエッジの時刻のずれ")
+
+def _x(t): return 150 + t / 400.0 * 430
+figs["stk_slot"] = f'''<svg viewBox="0 0 600 320" role="img" aria-label="2 台の合図の重なりと、枠による回避">
+<text class="bt" x="14" y="22">枠なし（従来）：ほぼ同時に出る</text>
+<text class="bs" x="14" y="56">基板 A</text><rect class="dma" x="{_x(0):.1f}" y="44" width="{_x(160)-_x(0):.1f}" height="16" rx="2"/>
+<text class="bs" x="14" y="82">基板 B</text><rect class="peak" x="{_x(3):.1f}" y="70" width="{_x(160)-_x(0):.1f}" height="16" rx="2"/>
+<line class="vl2" x1="{_x(3):.1f}" x2="{_x(3):.1f}" y1="36" y2="96"/>
+<text class="bs" x="{_x(185):.1f}" y="56">数 µs の差で立ち上がる</text>
+<line class="axis" x1="{_x(0):.1f}" x2="{_x(400):.1f}" y1="102" y2="102"/>
+<text class="bs" x="14" y="120">B の立ち上がりは、A が線を駆動している間なので見えない。</text>
+<text class="bs" x="14" y="136">A が離した 5 µs 後には B の合図も終わりかけで、重なりの判定も外れる。</text>
+<text class="bt" x="14" y="176">枠あり（A = 枠 1、B = 枠 2）：B を 200 µs 遅らせる</text>
+<text class="bs" x="14" y="208">基板 A</text><rect class="dma" x="{_x(0):.1f}" y="196" width="{_x(160)-_x(0):.1f}" height="16" rx="2"/>
+<text class="bs" x="14" y="234">基板 B</text><rect class="peak" x="{_x(203):.1f}" y="222" width="{_x(160)-_x(0):.1f}" height="16" rx="2"/>
+<text class="bs" x="{_x(168):.1f}" y="208">合図が重ならない</text>
+<line class="axis" x1="{_x(0):.1f}" x2="{_x(400):.1f}" y1="246" y2="246"/>
+<text class="tick" x="{_x(0):.1f}" y="262" text-anchor="middle">0</text><text class="tick" x="{_x(200):.1f}" y="262" text-anchor="middle">200</text><text class="tick" x="{_x(400):.1f}" y="262" text-anchor="middle">400 µs</text>
+<text class="bs" x="14" y="284">互いの立ち上がりが必ず見える。A は窓の中心を +200 µs にずらして、</text>
+<text class="bs" x="14" y="300">B の合図を待つ。横軸は、自分のトリガー + 60 ms からの時間。</text>
+</svg>'''
+
 # numbers for the text
 def blk(mode): return [b for b in soak if b["mode"] == mode]
 dead_peak = np.mean([b["dead"] for b in blk("PEAK")]) * 100

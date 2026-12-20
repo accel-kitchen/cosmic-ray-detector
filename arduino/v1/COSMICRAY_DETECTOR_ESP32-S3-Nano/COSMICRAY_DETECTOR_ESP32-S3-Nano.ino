@@ -594,6 +594,14 @@ volatile uint32_t coinEdgeTime[COIN_EDGE_SLOTS];
 volatile uint32_t coinEdgeHead = 0;     // ISR のみ加算する通算シーケンス番号
 uint32_t coinEdgeTail = 0;              // loop のみ。古いエッジの掃引で前進
 volatile bool coinSelfDriving = false;  // PAIR: 自己駆動中は自分のエッジを無視
+// DMA + PAIR の合図の枠（SET_COIN_SLOT）。0 = 枠なし（従来）、1 = 早い側、2 = 遅い側（合図を COIN_SLOT_US 遅らせる）。
+// 同じ粒子なら 2 台はほぼ同時（時刻差は 12 us 刻みの位相で ±数 us）に合図を出す。1 本の線の上で重なると、後から出した側の
+// 立ち上がりは自分の駆動中なので見えず（ISR は自己駆動中のエッジを捨てる）、離したあとの 5 us 後の線のレベルでも区別できない
+// ことがあり、一致を取りこぼす（2026-12-20 の重ねた試験で DMA が PEAK の約 45 %）。2 台に別々の枠を与えると、
+// パルス（160 us）が重ならず、互いの立ち上がりが必ず見える。受け側（枠 1）は相手（枠 2）の遅れのぶんだけ窓の中心をずらす。
+// 両基板に別々の枠（1 と 2）を設定すること。同じ値や 0 のままなら従来どおり。
+uint8_t coinSlot = 0;
+static constexpr uint32_t COIN_SLOT_US = 200;   // パルス幅 COIN_PAIR_PULSE_US(160) より長いこと
 
 // --- ペンディングリング（loop 専用。ISR は触らない → ロック不要）---
 static constexpr int COIN_PENDING_SLOTS = 16;
@@ -1087,6 +1095,14 @@ void executeCommand(const char* cmd) {
     coinDbg = (strcmp(cmd + 13, "ON") == 0);
     dualPrintln(coinDbg ? "COIN_DBG:ON" : "COIN_DBG:OFF");
 
+  } else if (strncmp(cmd, "SET_COIN_SLOT:", 14) == 0) {
+    const int v = atoi(cmd + 14);
+    if (v >= 0 && v <= 2) { coinSlot = (uint8_t)v; saveConfig(); }
+    char q[24]; snprintf(q, sizeof(q), "COINSLOT:%u", (unsigned)coinSlot); dualPrintln(q);
+
+  } else if (strcmp(cmd, "GET_COIN_SLOT") == 0) {
+    char q[24]; snprintf(q, sizeof(q), "COINSLOT:%u", (unsigned)coinSlot); dualPrintln(q);
+
   } else if (strcmp(cmd, "GET_BOOTLOG") == 0) {
     printBootLog();
 
@@ -1216,6 +1232,7 @@ void loadConfig() {
   COINCIDENCE_WINDOW_US = (unsigned int)prefs.getUInt("coin_win", COIN_WINDOW_DEFAULT);
   dmaHeightCorr = prefs.getUChar("dma_hc", 0) != 0;
   bootCal       = prefs.getUChar("boot_cal", 1) != 0;
+  coinSlot      = prefs.getUChar("coin_slot", 0); if (coinSlot > 2) coinSlot = 0;
   calibMean     = prefs.getFloat("cal_mean", 0.0f);
   String storedName = prefs.getString("ble_name", "CosmicRay");
   prefs.end();
@@ -1254,6 +1271,7 @@ void saveConfig() {
   prefs.putString("ble_name", bleName);
   prefs.putUChar("dma_hc", dmaHeightCorr ? 1 : 0);
   prefs.putUChar("boot_cal", bootCal ? 1 : 0);
+  prefs.putUChar("coin_slot", coinSlot);
   prefs.putFloat("cal_mean", calibMean);
   prefs.putInt("cfg_ver", 1);
   prefs.end();
@@ -2332,7 +2350,7 @@ void dmaCoinTimerCb(void* arg) {
       coinRelease();
       delayMicroseconds(5);
       if (REG_READ(GPIO_IN_REG) & coinPinMask) {   // 離したあとも HIGH: 相手のパルスと重なった。相手のエッジの代わりに記録する
-        dmaCoinSynthT[dmaCoinSynthH & 7] = tp;
+        dmaCoinSynthT[dmaCoinSynthH & 7] = tp - (coinSlot == 2 ? COIN_SLOT_US : 0u) + (coinSlot == 1 ? COIN_SLOT_US : 0u);
         dmaCoinSynthH = dmaCoinSynthH + 1;
         dmaCoinOverlap++;
       }
@@ -2371,7 +2389,7 @@ void dmaCoinSchedule(uint32_t tgUs) {
   bool ok = true;
   portENTER_CRITICAL(&dmaCoinMux);
   if ((uint8_t)(dmaCoinT - dmaCoinH) >= 16) ok = false;
-  else { dmaCoinQ[dmaCoinT & 15] = tgUs + DMA_COIN_DELAY_US; dmaCoinT++; }
+  else { dmaCoinQ[dmaCoinT & 15] = tgUs + DMA_COIN_DELAY_US + (coinSlot == 2 ? COIN_SLOT_US : 0u); dmaCoinT++; }
   portEXIT_CRITICAL(&dmaCoinMux);
   if (!ok) { dmaCoinBusy++; return; }
   dmaCoinSent++;
@@ -2743,12 +2761,14 @@ void coinPendingService(bool forceHead) {
     if (coincMode == COINC_PAIR) {
       // 対称窓: エッジ ∈ 自トリガ ±W。+10us は ISR レイテンシの余裕
       // DMA 中は相手のパルスが「相手のトリガー + DMA_COIN_DELAY_US」に出る
-      const uint32_t off = (sampleMode == SAMPLE_DMA) ? DMA_COIN_DELAY_US : 0u;
+      // 枠 1 の基板は、相手（枠 2）の合図が COIN_SLOT_US 遅れて来ると予想して窓の中心をずらす
+      const uint32_t off = (sampleMode == SAMPLE_DMA) ? (DMA_COIN_DELAY_US + (coinSlot == 1 ? COIN_SLOT_US : 0u)) : 0u;
       lo = e.trigUs + off - COINCIDENCE_WINDOW_US;
       hi = e.trigUs + off + COINCIDENCE_WINDOW_US + 10;
       // DMA 中は自分のパルスが tp = trig + off から COIN_PAIR_PULSE_US 続く。その間とすぐ後を避けて線のレベルを見る
       // （始まりの数 us に、別のコアのタイマが線を上げたのを「相手のパルス」と読む競合があった: 2026-12-19 の試験で 23-29 % の偽の一致）
-      levelLo = e.trigUs + off + (off ? (COIN_PAIR_PULSE_US + 20) : 0u);
+      // 自分のパルスは枠 2 のとき tp = trig + DMA_COIN_DELAY_US + COIN_SLOT_US から COIN_PAIR_PULSE_US 続く
+      levelLo = e.trigUs + off + (off ? (COIN_PAIR_PULSE_US + 20 + (coinSlot == 2 ? COIN_SLOT_US : 0u)) : 0u);
     } else {
       // COINC_SLAVE: 旧ポーリング実装と数学的に等価な受理条件。
       // MASTER の HIGH 区間 [t_e, t_e+W] と旧 SLAVE のポーリング区間
