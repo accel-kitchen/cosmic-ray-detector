@@ -143,49 +143,50 @@ python -m http.server 8000</code></pre>
 
     <!-- ============================================================ -->
     <h2 id="model"><span class="no">03</span>機種を選ぶ</h2>
-    <p>最初に開くと、検出器の機種を選ぶ画面が出ます。機種によってデータの形式が違うので、画面も別々です。手元の検出器と<strong>ケースの形</strong>を見比べて選んでください。</p>
+    <p>最初に開くと「手元の検出器を選ぼう」の画面が出ます。機種によってデータの形式や画面が違います。本体の<strong>名前やステッカー、ケースの形</strong>を見比べて、手元の検出器のカードを押してください。カード全体がひとつのボタンです。</p>
     <figure class="shot">
-      <a class="shot-frame" href="assets/img/manual/model.webp" target="_blank" rel="noopener"><img src="assets/img/manual/model.webp" width="1366" height="768" alt="機種を選ぶ画面。v1・v2・v2.1 のケースの画像が並んでいる" loading="lazy"></a>
-      <figcaption>機種を選ぶ画面。v2.1 は「準備中」で、まだ選べません。</figcaption>
+      <a class="shot-frame" href="assets/img/manual/model.webp?v=20261230" target="_blank" rel="noopener"><img src="assets/img/manual/model.webp?v=20261230" width="1366" height="768" alt="機種を選ぶ画面。OWAN・OHASHI・OKOME・OTAMA・v2.1・4ch の 6 枚のカードが 3 列 × 2 行で並び、各カードに写真・名前・特徴が書いてある" loading="lazy"></a>
+      <figcaption>機種を選ぶ画面。6 枚のカードから、手元の検出器を押します。写真の左上の小さな丸いボタンは写真を拡大するだけで、機種は選ばれません。前回選んだ機種には「前回」の印が付きます。</figcaption>
     </figure>
     <div class="models-fig">
-      <figure><img src="assets/img/model-v1.webp" width="640" height="480" alt="v1 のケース" loading="lazy"><figcaption><b>v1</b>縦長の箱。上の面に画面の小窓と小さな丸い穴。このページで記録します（前の <code>v1.html</code> は統合しました）。</figcaption></figure>
-      <figure><img src="assets/img/model-v2.webp" width="640" height="480" alt="v2 のケース" loading="lazy"><figcaption><b>v2</b>ほぼ立方体の箱。横の面に画面の窓と丸い穴 2 つ。このアプリの本体です。</figcaption></figure>
-      <figure><img src="assets/img/model-v2-1.webp" width="640" height="480" alt="v2.1 のケース" loading="lazy"><figcaption><b>v2.1</b>四隅に柱がある平たい箱。横に丸い穴が 4 つ。画面は準備中です。</figcaption></figure>
+      <figure><img src="assets/img/model-v1.webp" width="640" height="480" alt="OWAN（v1）のケース" loading="lazy"><figcaption><b>OWAN（お椀）v1</b>キットの黒いケース。お椀の印。v1 も同じ画面で記録します（前の <code>v1.html</code> を開くと、このページへ移ります）。</figcaption></figure>
+      <figure><img src="assets/img/model-v2.webp" width="640" height="480" alt="OHASHI（v2）のケース" loading="lazy"><figcaption><b>OHASHI（お箸）v2</b>箱型のケース。箸の印。ケースの色は個体で違います。</figcaption></figure>
+      <figure><img src="assets/img/model-v2-1.webp" width="640" height="480" alt="v2.1 のケース" loading="lazy"><figcaption><b>v2.1</b>四隅に柱があり、側面に丸い穴が 4 つ。この画面で記録できます。</figcaption></figure>
     </div>
+    <p>OKOME（お米。小さなキーホルダー型の MUON FOB）と OTAMA（お玉。光る球と LED リング）も同じ画面で記録します。<strong>4ch</strong>（4 チャンネル基板。試験用）は別の専用画面が開きます。専用画面の「ほかの機種」で、この選ぶ画面に戻れます。</p>
     <ul>
-      <li>選んだ機種はブラウザが覚えています。次からは v2 ならすぐ接続の画面、v1 なら v1 のページが開きます。</li>
-      <li>選び直すときは、接続の画面の見出しの横にある <span class="ui">機種を選び直す</span>（下の写真の <span class="legend-n">7</span>）を押します。v1 のページではロゴの下にあります。<code>index.html?choose</code> を開いても選ぶ画面になります。</li>
+      <li>選んだ機種はブラウザが覚えています。次からは、すぐ接続の画面が開きます。教室の共有のパソコンでは、前の班の機種が残っていないか確かめてください。</li>
+      <li>選び直すときは、接続の画面の見出しの横にある <span class="ui">機種を変更</span>（下の写真の <span class="legend-n">7</span>）を押します。<code>index.html?choose</code> を開いても、選ぶ画面になります。</li>
     </ul>
 
     <!-- ============================================================ -->
     <h2 id="connect"><span class="no">04</span>つなぐ</h2>
     <figure class="shot">
-      <a class="shot-frame" href="assets/img/manual/connect.webp" target="_blank" rel="noopener">
-        <img src="assets/img/manual/connect.webp" width="1366" height="768" alt="接続の画面。USB・Bluetooth・デモの 3 つのカード" loading="lazy">
-        <span class="pin" style="left:11.9%;top:39.6%">1</span>
-        <span class="pin" style="left:10.1%;top:58.1%">2</span>
-        <span class="pin" style="left:38.3%;top:39.6%">3</span>
-        <span class="pin" style="left:46.6%;top:57.2%">4</span>
-        <span class="pin" style="left:64.6%;top:39.6%">5</span>
-        <span class="pin" style="left:66.5%;top:78.7%">6</span>
-        <span class="pin" style="left:36.1%;top:16.9%">7</span>
+      <a class="shot-frame" href="assets/img/manual/connect.webp?v=20261230" target="_blank" rel="noopener">
+        <img src="assets/img/manual/connect.webp?v=20261230" width="1366" height="768" alt="接続の画面。見出しは「OHASHI（お箸）v2 をつなぐ」で、USB・Bluetooth・デモの 3 つのカードが並ぶ。USB のカードが太い枠で目立つ" loading="lazy">
+        <span class="pin" style="left:12.8%;top:46.8%">1</span>
+        <span class="pin" style="left:14%;top:58.5%">2</span>
+        <span class="pin" style="left:39.1%;top:46.7%">3</span>
+        <span class="pin" style="left:49.3%;top:56.9%">4</span>
+        <span class="pin" style="left:65.4%;top:46.7%">5</span>
+        <span class="pin" style="left:74.8%;top:79.2%">6</span>
+        <span class="pin" style="left:62.2%;top:22.1%">7</span>
       </a>
       <ol class="legend">
-        <li><span class="n">1</span><span><b>USBでつなぐ</b> — ケーブルでつなぐ。いちばん確実</span></li>
+        <li><span class="n">1</span><span><b>USBでつなぐ</b> — ケーブルでつなぐ。いちばん確実。使えないときは、そのカードに理由と代わりの方法が出る</span></li>
         <li><span class="n">2</span><span><b>接続オプション</b> — ボーレート（ふつうは 9600）</span></li>
         <li><span class="n">3</span><span><b>Bluetoothでつなぐ</b> — 無線でつなぐ</span></li>
         <li><span class="n">4</span><span><b>検出器の名前</b> — Bluetooth の一覧をこの名前で絞り込む</span></li>
         <li><span class="n">5</span><span><b>デモで試す</b> — 検出器なしで全部の機能を試せる</span></li>
         <li><span class="n">6</span><span><b>保存先を先に選ぶ</b> — つなぐ前に保存フォルダを決めておける</span></li>
-        <li><span class="n">7</span><span><b>機種を選び直す</b></span></li>
+        <li><span class="n">7</span><span><b>機種を変更</b> — 見出しの横。選ぶ画面に戻る</span></li>
       </ol>
     </figure>
 
     <h3>USB でつなぐ</h3>
     <ol class="steps-list">
       <li>検出器を USB ケーブルでパソコンにつなぎます。</li>
-      <li><span class="ui">USBでつなぐ</span> を押し、ブラウザが出す一覧から検出器のポートを選んで <span class="ui">接続</span> を押します。</li>
+      <li><span class="ui">USBでつなぐ</span> を押し、ブラウザが出す一覧から検出器のポートを選んで <span class="ui">接続</span> を押します。一覧で選ばずに閉じても大丈夫です。もう一度 <span class="ui">USBでつなぐ</span> を押せます。</li>
       <li>上の帯が <span class="ui">接続中 · USB</span> になり、検出器の名前が出れば完了です。宇宙線が届くたびにグラフが伸びていきます。</li>
     </ol>
     <p>検出器が書き込み待ち（ブートローダー）で止まっていたときは、自動で通常の起動に戻します。</p>
@@ -218,40 +219,53 @@ python -m http.server 8000</code></pre>
     <!-- ============================================================ -->
     <h2 id="measure"><span class="no">05</span>計測画面の見方</h2>
     <figure class="shot">
-      <a class="shot-frame" href="assets/img/manual/measure.webp" target="_blank" rel="noopener">
-        <img src="assets/img/manual/measure.webp" width="1366" height="768" alt="計測画面。上に数値、中央にヒストグラムとカウントレートのグラフ、右に保存の欄" loading="lazy">
-        <span class="pin" style="left:26%;top:7.4%">1</span>
-        <span class="pin" style="left:39.6%;top:7.4%">2</span>
-        <span class="pin" style="left:47.6%;top:7.4%">3</span>
-        <span class="pin" style="left:62.4%;top:7.4%">4</span>
-        <span class="pin" style="left:73%;top:7.4%">5</span>
-        <span class="pin" style="left:84.6%;top:7.4%">6</span>
-        <span class="pin" style="left:55.6%;top:19.6%">7</span>
-        <span class="pin" style="left:19.8%;top:27.2%">8</span>
-        <span class="pin" style="left:60.2%;top:27.2%">9</span>
-        <span class="pin" style="left:62.5%;top:94.4%">10</span>
-        <span class="pin" style="left:90.6%;top:15.6%">11</span>
-        <span class="pin" style="left:82.2%;top:63.6%">12</span>
+      <a class="shot-frame" href="assets/img/manual/measure.webp?v=20261230" target="_blank" rel="noopener">
+        <img src="assets/img/manual/measure.webp?v=20261230" width="1366" height="768" alt="計測画面。上の帯に接続の状態と操作、中央に件数・レート・経過時間と 2 つのグラフ、右に保存の欄" loading="lazy">
+        <span class="pin" style="left:27%;top:6.9%">1</span>
+        <span class="pin" style="left:46.1%;top:6.9%">2</span>
+        <span class="pin" style="left:55.5%;top:6.9%">3</span>
+        <span class="pin" style="left:74.2%;top:6.9%">4</span>
+        <span class="pin" style="left:82.1%;top:6.9%">5</span>
+        <span class="pin" style="left:89.1%;top:6.9%">6</span>
+        <span class="pin" style="left:95.5%;top:6.9%">7</span>
+        <span class="pin" style="left:2.4%;top:14.5%">8</span>
+        <span class="pin" style="left:1.9%;top:19.1%">9</span>
+        <span class="pin" style="left:3.8%;top:46.6%">10</span>
+        <span class="pin" style="left:50.7%;top:46.6%">11</span>
+        <span class="pin" style="left:2.0%;top:93.5%">12</span>
+        <span class="pin" style="left:78%;top:15.9%">13</span>
+        <span class="pin" style="left:59.8%;top:32%">14</span>
       </a>
       <ol class="legend">
         <li><span class="n">1</span><span><b>接続の状態</b> — 点はイベントが届くたびに光る</span></li>
-        <li><span class="n">2</span><span><b>記録を一時停止</b> — 届いたイベントを記録しない（検出器は数え続ける）</span></li>
-        <li><span class="n">3</span><span><b>切断</b> — データは画面に残る。<span class="ui">もう一度つなぐ</span> で続きから</span></li>
-        <li><span class="n">4</span><span><b>オシロスコープ</b>（<a href="#scope">07</a>）</span></li>
-        <li><span class="n">5</span><span><b>解析・マニュアル</b> — 別のタブで開くので計測は止まらない</span></li>
-        <li><span class="n">6</span><span><b>詳細設定</b>（<a href="#settings">08</a>）</span></li>
-        <li><span class="n">7</span><span><b>総イベント数・平均カウントレート・経過時間</b></span></li>
-        <li><span class="n">8</span><span><b>エネルギー分布</b> — 届いたばかりのビンがシアンで光る</span></li>
-        <li><span class="n">9</span><span><b>カウントレートの変化</b> — 最新の点がシアン</span></li>
-        <li><span class="n">10</span><span><b>温度・湿度・気圧、外部検出器、平均 ADC、デッドタイム、トリガー</b></span></li>
-        <li><span class="n">11</span><span><b>デモの設定</b>（デモのときだけ）</span></li>
-        <li><span class="n">12</span><span><b>保存</b>（<a href="#save">06</a>）</span></li>
+        <li><span class="n">2</span><span><b>記録を一時停止</b> — このページでの記録を止める（検出器は数え続ける）</span></li>
+        <li><span class="n">3</span><span><b>切断</b>（デモのときは <span class="ui">デモを終了</span>）— データは画面に残る。<span class="ui">もう一度つなぐ</span> で続きから</span></li>
+        <li><span class="n">4</span><span><b>波形を見る</b> — オシロスコープ（<a href="#scope">07</a>）</span></li>
+        <li><span class="n">5</span><span><b>詳細設定</b>（<a href="#settings">08</a>）</span></li>
+        <li><span class="n">6</span><span><b>使い方</b> — このマニュアルを別のタブで開く</span></li>
+        <li><span class="n">7</span><span><b>その他</b> — 解析・アプリ・観測サーバー・ファームウェア書き込み・言語。別のタブで開くので計測は止まらない</span></li>
+        <li><span class="n">8</span><span><b>カウント / メーター</b> — 表示の切り替えだけ。記録は続く</span></li>
+        <li><span class="n">9</span><span><b>記録した件数・平均カウントレート・経過時間</b></span></li>
+        <li><span class="n">10</span><span><b>信号の大きさの分布</b>（ADC ヒストグラム）— 届いたばかりのビンがシアンで光る</span></li>
+        <li><span class="n">11</span><span><b>カウントレートの変化</b> — 最新の点がシアン</span></li>
+        <li><span class="n">12</span><span><b>温度・湿度・気圧、外部検出器、平均 ADC、デッドタイム、トリガー</b></span></li>
+        <li><span class="n">13</span><span><b>保存</b>（<a href="#save">06</a>）— 右の欄の一番上</span></li>
+        <li><span class="n">14</span><span><b>記録の終了条件・デモの設定</b>（デモのときだけ）— 押すと右の欄の該当の項目が開く</span></li>
       </ol>
     </figure>
 
+    <h3>いまの状態の案内</h3>
+    <p>数値の下の 1 行が、いまの状態を教えてくれます。</p>
+    <ul>
+      <li><strong>つないだ直後（まだ 0 件）</strong> — 「接続しました。最初の信号を待っています」。宇宙線はときどきしか届かないので、数十秒かかることもあります。</li>
+      <li><strong>記録を一時停止したとき</strong> — 「この画面への記録は停止中です。検出器は数え続けています」。<span class="ui">記録を再開</span> で続けます。</li>
+      <li><strong>終了条件に達したとき</strong> — 「終了条件（◯ 件など）に届いたので、この画面への記録を止めました。検出器は数え続けています。保存するか、「記録を再開」を押して続けられます。終了は、保存が済んだという意味ではありません」。画面の上にも「終了条件（◯ 件など）に届いたので、記録を一時停止しました。」と短い知らせが出ます。止まったままで新しい終了条件を設定したときも、記録が再開し、前の知らせは消えます。</li>
+      <li><strong>切断したあと</strong> — 「切断しました。ここまでの記録を保存できます」。画面のデータは残るので、右の欄からそのまま保存できます。</li>
+    </ul>
+
     <h3>いちばん上の数値</h3>
     <ul>
-      <li><strong>総イベント数</strong> — 届いたイベントの数。</li>
+      <li><strong>記録した件数（イベント）</strong> — このページが記録したイベントの数。保存したファイルの行数ではありません（保存は右の欄で別に行います）。</li>
       <li><strong>平均カウントレート</strong> — 1 秒あたりの数と、その統計誤差（±）。下の図のように、デッドタイムを差し引いた<strong>ライブタイム</strong>で割っています。</li>
       <li><strong>経過時間</strong> — 検出器の時計で測った時間。</li>
     </ul>
@@ -283,7 +297,7 @@ python -m http.server 8000</code></pre>
 
     <h3>グラフ</h3>
     <ul>
-      <li><strong>エネルギー分布</strong>（ADC ヒストグラム）— 信号の大きさ（0〜4095）ごとの数。<span class="ui">ビン幅</span> と <span class="ui">対数</span> を切り替えられます。地上の宇宙線（ミューオン）は ADC 1000 あたりに山を作り、低い側には環境のγ線が積み上がります。</li>
+      <li><strong>信号の大きさの分布</strong>（ADC ヒストグラム）— 信号の大きさ（0〜4095）ごとの数。<span class="ui">ビン幅</span> と <span class="ui">対数</span> を切り替えられます。地上の宇宙線（ミューオン）は ADC 1000 あたりに山を作り、低い側には環境のγ線が積み上がります。ADC の値は校正前の値で、エネルギーそのものではありません（校正は <a href="#plotter">10</a>）。</li>
       <li><strong>カウントレートの変化</strong> — レートの推移。</li>
     </ul>
     <p>どちらも右上の画像のボタンで PNG に保存できます。描き直す間隔は <span class="ui">詳細設定</span> &gt; <span class="ui">表示</span> で 1 秒・3 秒・10 秒・手動から選べます。数値や項目の名前の横の <span class="ui">?</span> を押すと、用語の説明が出ます。</p>
@@ -300,33 +314,43 @@ python -m http.server 8000</code></pre>
 
     <!-- ============================================================ -->
     <h2 id="save"><span class="no">06</span>保存する</h2>
+    <p><strong>「記録する」と「保存する」は別です。</strong>画面に記録していても、保存しなければファイルは残りません（ページを閉じると消えます）。保存は計測画面の右の欄の<strong>一番上</strong>にまとまっています。</p>
     <div class="side">
       <figure class="shot">
-        <a class="shot-frame" href="assets/img/manual/save.webp" target="_blank" rel="noopener">
-          <img src="assets/img/manual/save.webp" width="300" height="731" alt="保存の欄" loading="lazy">
-          <span class="pin" style="left:6.5%;top:22.1%">1</span>
-          <span class="pin" style="left:33%;top:28.1%">2</span>
-          <span class="pin" style="left:6.5%;top:37.5%">3</span>
-          <span class="pin" style="left:6.5%;top:55.6%">4</span>
-          <span class="pin" style="left:6.5%;top:85.1%">5</span>
+        <a class="shot-frame" href="assets/img/manual/save.webp?v=20261230" target="_blank" rel="noopener">
+          <img src="assets/img/manual/save.webp?v=20261230" width="300" height="910" alt="右の欄。保存の見出し、CSV と DAT の保存ボタン、自動保存、形式、メモ、記録の終了条件、データの消去" loading="lazy">
+        <span class="pin" style="left:54.4%;top:1.3%">1</span>
+        <span class="pin" style="left:5%;top:6.6%">2</span>
+        <span class="pin" style="left:5%;top:11.4%">3</span>
+        <span class="pin" style="left:5%;top:35.1%">4</span>
+        <span class="pin" style="left:34.7%;top:40.1%">5</span>
+        <span class="pin" style="left:5%;top:48%">6</span>
+        <span class="pin" style="left:5%;top:68.4%">7</span>
+        <span class="pin" style="left:5%;top:87.3%">8</span>
         </a>
       </figure>
       <div>
-        <p>計測画面の右の欄（狭い画面では右下の <span class="ui">保存</span> ボタン）にまとまっています。</p>
+        <p>狭い画面では、画面の下の <span class="ui">保存</span> ボタンを押すと、同じ内容が下から開きます（閉じるボタンか <kbd>Esc</kbd> で閉じます。「記録の終了条件」「デモの設定」から直接開いたときも、閉じるボタンは、スクロールしても動かない上の帯にあります）。</p>
         <ol class="legend one">
-          <li><span class="n">1</span><span><b>保存フォルダを選ぶ</b> — ここから自動保存が始まる</span></li>
-          <li><span class="n">2</span><span><b>形式</b> — <code>.dat</code>・<code>.csv</code>・両方</span></li>
-          <li><span class="n">3</span><span><b>メモ</b> — 場所・向き・条件など。ファイルの先頭に <code>#</code> 付きで入る</span></li>
-          <li><span class="n">4</span><span><b>ダウンロード</b> — 画面にあるデータをまとめて 1 つのファイルに</span></li>
-          <li><span class="n">5</span><span><b>データを消去して最初から</b> — 検出器にも <code>RESET</code> を送り、番号と時間を 0 に。保存済みのファイルは消えない</span></li>
+          <li><span class="n">1</span><span><b>自動保存の状態</b> — オフ / オン / 書き込みエラー。文字と印で分かる</span></li>
+          <li><span class="n">2</span><span><b>ここまでを CSV で保存</b> — いま画面にある記録をファイルにする。表計算ソフトで開くならこれ（お椀（OWAN）の CSV にはメモが入らないので、メモを残すときは DAT）</span></li>
+          <li><span class="n">3</span><span><b>DAT で保存</b> — 解析のページで読み込める形式</span></li>
+          <li><span class="n">4</span><span><b>これからの記録を自動保存</b> — フォルダを選ぶと、選んだあとに届いた分から自動で書き足す（ここまでの分は 2・3 で保存）</span></li>
+          <li><span class="n">5</span><span><b>形式</b> — <code>.dat</code>・<code>.csv</code>・両方（自動保存の形式）</span></li>
+          <li><span class="n">6</span><span><b>メモ</b> — 場所・向き・条件など。ファイルの先頭に <code>#</code> 付きで入る（お椀の CSV を除く。お椀の CSV は列名の行だけで、画面の保存ボタンの近くにもそう書いてある）</span></li>
+          <li><span class="n">7</span><span><b>記録の終了条件・パソコンの音</b> — 件数や時間で止める、音を鳴らす</span></li>
+          <li><span class="n">8</span><span><b>データの消去</b> — 保存ボタンとは別の見出し。確認が出る。検出器につないでいるときは <code>RESET</code> も送り、番号と時間を 0 に。保存済みのファイルは消えない</span></li>
         </ol>
       </div>
     </div>
+    <div class="note"><svg class="i"><use href="#i-info"/></svg><div>
+      <p>ブラウザの設定や環境によっては、<span class="ui">保存</span> を押すとファイルが保存先を聞かずにダウンロードされます。そのときは「◯ 件のダウンロードを始めました。保存されたかは、ブラウザのダウンロード一覧で確認してください」と出ます。保存先はブラウザのダウンロードフォルダです。デモのときは、ファイル名の先頭に <code>DEMO_</code> が付き、ファイルの中にも合成データだと書かれます。</p>
+    </div></div>
     <h3>自動保存（おすすめ）</h3>
     <ol class="steps-list">
-      <li><span class="ui">保存フォルダを選ぶ</span> を押して、保存先のフォルダを選びます。ブラウザが書き込みの許可を聞いてきたら <span class="ui">ファイルの編集を許可</span> を選びます。</li>
+      <li><span class="ui">これからの記録を自動保存</span> を押して、保存先のフォルダを選びます。選んだあとに届いた分から保存され、状態の表示が「自動保存オン」に変わります。ブラウザが書き込みの許可を聞いてきたら <span class="ui">ファイルの編集を許可</span> を選びます。</li>
       <li>届いたデータが <code>&lt;検出器の名前&gt;_&lt;日付&gt;.dat</code> に書き足されていきます。日付が変わると新しいファイルになります。ファイルがとても大きくなったときは <code>_02</code>、<code>_03</code>… に分けます。</li>
-      <li>欄に、書き込み済みの件数と、まだ書き込んでいない件数が出ます。まだ書き込んでいないデータがあるときにタブを閉じようとすると、ブラウザが確認します。</li>
+      <li>欄に、書き込み済みの件数と、まだ書き込んでいない件数が出ます。書き込めなくなったときは、状態が「書き込みエラー」になり、画面の上にも知らせが出ます。そのときは <span class="ui">ここまでを CSV で保存</span> で手動保存できます。まだ書き込んでいないデータがあるときにタブを閉じようとすると、ブラウザが確認します。</li>
     </ol>
     <figure class="fig">
       <svg class="dg" viewBox="0 0 780 120" role="img" aria-label="自動保存は日付ごとにファイルが分かれる">
@@ -343,7 +367,7 @@ python -m http.server 8000</code></pre>
 
     <!-- ============================================================ -->
     <h2 id="scope"><span class="no">07</span>オシロスコープ</h2>
-    <p>上の帯の <span class="ui">オシロスコープ</span> を押すと、確認のあと画面がオシロスコープの表示に切り替わり、検出器から届く信号の波形（12 µs ごとに 1 点）を表示します。</p>
+    <p>上の帯の <span class="ui">波形を見る</span> を押すと、確認のあと画面がオシロスコープの表示に切り替わり、検出器から届く信号の波形（12 µs ごとに 1 点）を表示します。</p>
     <div class="side">
       <figure class="shot">
         <a class="shot-frame" href="assets/img/manual/scope-confirm.webp" target="_blank" rel="noopener"><img src="assets/img/manual/scope-confirm.webp" width="520" height="340" alt="オシロスコープを開くときの確認" loading="lazy"></a>
@@ -354,38 +378,40 @@ python -m http.server 8000</code></pre>
       </div></div>
     </div>
     <figure class="shot">
-      <a class="shot-frame" href="assets/img/manual/scope.webp" target="_blank" rel="noopener">
-        <img src="assets/img/manual/scope.webp" width="1366" height="768" alt="オシロスコープの画面。計数の画面と同じ紙色の背景に、立ち上がってゆっくり下がる波形が重なっている" loading="lazy">
-        <span class="pin" style="left:25%;top:7.4%">1</span>
-        <span class="pin" style="left:79.6%;top:7.4%">2</span>
-        <span class="pin" style="left:13.5%;top:16%">3</span>
-        <span class="pin" style="left:22.9%;top:16%">4</span>
-        <span class="pin" style="left:40.5%;top:16%">5</span>
-        <span class="pin" style="left:51.2%;top:16%">6</span>
-        <span class="pin" style="left:57.8%;top:16%">7</span>
-        <span class="pin" style="left:72.9%;top:16%">8</span>
-        <span class="pin" style="left:88.6%;top:16%">9</span>
-        <span class="pin" style="left:9%;top:24%">10</span>
-        <span class="pin" style="left:36.5%;top:89.8%">11</span>
+      <a class="shot-frame" href="assets/img/manual/scope.webp?v=20261230" target="_blank" rel="noopener">
+        <img src="assets/img/manual/scope.webp?v=20261230" width="1366" height="768" alt="オシロスコープの画面。計数の画面と同じ紙色の背景に、立ち上がってゆっくり下がる波形が重なっている" loading="lazy">
+        <span class="pin" style="left:21.3%;top:2.6%">1</span>
+        <span class="pin" style="left:87.4%;top:2.1%">2</span>
+        <span class="pin" style="left:1.6%;top:14.4%">3</span>
+        <span class="pin" style="left:25.1%;top:14.4%">4</span>
+        <span class="pin" style="left:47.1%;top:14.6%">5</span>
+        <span class="pin" style="left:64.7%;top:14.6%">6</span>
+        <span class="pin" style="left:75.5%;top:14.6%">7</span>
+        <span class="pin" style="left:81.9%;top:15.5%">8</span>
+        <span class="pin" style="left:1.6%;top:20.1%">9</span>
+        <span class="pin" style="left:17.3%;top:20.1%">10</span>
+        <span class="pin" style="left:3.8%;top:30.5%">11</span>
+        <span class="pin" style="left:1.8%;top:88.5%">12</span>
       </a>
       <ol class="legend">
-        <li><span class="n">1</span><span><b>計数停止中</b> — 止まっている時間</span></li>
-        <li><span class="n">2</span><span><b>閉じて計数に戻る</b></span></li>
-        <li><span class="n">3</span><span><b>トリガー / 連続</b> — しきい値を超えたときに撮るか、撮り続けるか</span></li>
-        <li><span class="n">4</span><span><b>レート上限</b> — 1 秒に送る波形の数（1〜20）。Bluetooth では低めに</span></li>
-        <li><span class="n">5</span><span><b>再アーム（しきい値 −）</b> — 次を撮れる状態に戻す水準は、しきい値からいくつ下か（初期値 5）</span></li>
-        <li><span class="n">6</span><span><b>残光</b> — 前の波形を薄く残す本数</span></li>
-        <li><span class="n">7</span><span><b>縦軸を自動で合わせる</b> — 初期値はオフ（写真はオンで撮っています）</span></li>
-        <li><span class="n">8</span><span><b>一時停止 / クリア</b></span></li>
-        <li><span class="n">9</span><span><b>.wfm で保存</b> — 表示中の波形をファイルに</span></li>
-        <li><span class="n">10</span><span><b>波形</b> — いちばん新しいものが濃い線。赤い点線がしきい値で、<strong>線（右端のつまみ）をつかんで上下にドラッグ</strong>すると、離したところが基板に設定されます。↑↓ キーでも動かせます（Shift で 10、PageUp / PageDown で 100）。青緑の点線が再アームの水準で、しきい値と一緒に動きます</span></li>
-        <li><span class="n">11</span><span><b>ピーク ADC・t_peak・波形の数・波形/秒・壊れた行</b></span></li>
+        <li><span class="n">1</span><span><b>計数停止中</b> — 止まっている時間（v2.1 では計数は止まらない）</span></li>
+        <li><span class="n">2</span><span><b>閉じて計数に戻る</b>（v2.1 は <span class="ui">閉じてカウントの画面に戻る</span>）— 画面にいつも出ている</span></li>
+        <li><span class="n">3</span><span><b>入力</b> — 自分（A0）と外部 1〜3 の切り替え（v2 と OTAMA だけ）</span></li>
+        <li><span class="n">4</span><span><b>トリガー / 連続</b> — しきい値を超えたときに撮るか、撮り続けるか</span></li>
+        <li><span class="n">5</span><span><b>レート上限</b> — 1 秒に送る波形の数（1〜20）。Bluetooth では低めに</span></li>
+        <li><span class="n">6</span><span><b>再アーム（しきい値 −）</b> — 次を撮れる状態に戻す水準は、しきい値からいくつ下か（初期値 5）</span></li>
+        <li><span class="n">7</span><span><b>残光</b> — 前の波形を薄く残す本数</span></li>
+        <li><span class="n">8</span><span><b>縦軸を自動で合わせる</b> — 初期値はオフ</span></li>
+        <li><span class="n">9</span><span><b>一時停止 / クリア</b></span></li>
+        <li><span class="n">10</span><span><b>.wfm で保存</b> — 表示中の波形をファイルに</span></li>
+        <li><span class="n">11</span><span><b>波形</b> — いちばん新しいものが濃い線。赤い点線がしきい値で、<strong>線（右端のつまみ）をつかんで上下にドラッグ</strong>すると、離したところが基板に設定されます。↑↓ キーでも動かせます</span></li>
+        <li><span class="n">12</span><span><b>ピーク ADC・t_peak・波形の数・波形/秒・壊れた行</b></span></li>
       </ol>
     </figure>
     <p>見えているのはアンプの生の信号ではなく、ピークホールド回路の出力です。立ち上がって頂点で止まり、ゆっくり下がってからリセットされる形になります（<a href="#a-hardware">付録 C</a> の図）。</p>
 
     <h3>撮り方（トリガー / 連続）と再アーム</h3>
-    <p>上の画面写真の 3 が <span class="ui">トリガー / 連続</span> の切り替え、5 が <span class="ui">再アーム（しきい値 −）</span> の入力欄です。縦軸を自動で合わせる設定（7）は、初期値ではオフです（縦軸は 0〜4095 のまま）。</p>
+    <p>上の画面写真の 4 が <span class="ui">トリガー / 連続</span> の切り替え、6 が <span class="ui">再アーム（しきい値 −）</span> の入力欄です。縦軸を自動で合わせる設定（8）は、初期値ではオフです（縦軸は 0〜4095 のまま）。</p>
     <ul>
       <li><b>トリガー</b>（初期値）— A0 がしきい値を超えたときだけ波形を撮ります。1 本撮ると、A0 が<b>再アーム</b>の水準以下に戻るまで次を撮りません。</li>
       <li><b>再アーム</b> — 再アームの水準は「<b>しきい値 − 入力欄の値</b>」です（初期値 5。しきい値が 120 なら 115）。波形の画面に青緑の点線で常に出て、<b>しきい値の線をドラッグすると一緒に動きます</b>。入力欄の値を大きくすると、再アームの線がしきい値から離れます。空欄にして外へ出ると、初期値の 5 に戻ります。</li>
@@ -558,7 +584,7 @@ python -m http.server 8000</code></pre>
 
     <!-- ============================================================ -->
     <h2 id="plotter"><span class="no">10</span>解析（プロッター）</h2>
-    <p>上の <a href="plotter.html"><span class="ui">解析</span></a> で開きます。保存したファイルを読み込むだけなので、検出器は要りません。v2 の <code>.dat</code> / <code>.csv</code> のほか、v1 のページで保存した <code>.dat</code> と、microSD のログ（<code>LOG0001.TXT</code> など）も読めます。ファイルはこのパソコンの中だけで読み、どこにも送りません。</p>
+    <p>記録のページの <span class="ui">その他</span> の中の <a href="plotter.html"><span class="ui">解析</span></a> で開きます（別のタブで開くので、測定は止まりません）。保存したファイルを読み込むだけなので、検出器は要りません。v2 の <code>.dat</code> / <code>.csv</code> のほか、v1（OWAN）で保存した <code>.dat</code> と、microSD のログ（<code>LOG0001.TXT</code> など）も読めます。ファイルはこのパソコンの中だけで読み、どこにも送りません。</p>
 
     <h3>ADC ヒストグラム</h3>
     <figure class="shot">
