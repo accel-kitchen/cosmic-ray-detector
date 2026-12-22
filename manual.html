@@ -1087,7 +1087,7 @@ Temp:24.3C</pre>
     <p><strong>Cnt</strong> は累計のイベント数、<strong>T</strong> は経過時間、<strong>Rate</strong> は平均レートと統計誤差、<strong>Thr / Duty</strong> は信号しきい値と PWM duty、<strong>Temp</strong> は温度です。</p>
 
     <h3 id="face">OLED の顔表示（v2）</h3>
-    <p>OLED は数値の画面のほかに、宇宙線などが来ると表情が変わる<strong>顔の画面</strong>に切り替えられます（ファーム 2026-12-22c から）。切り替えるには、ケースの穴の奥の <code>RESET</code> ボタンを一度押します。このボタンを押しても再起動はせず、計数は続きます（電源を入れるときは押さないでください。書き込みモードで起動します）。コマンドの <code>SET_FACE:ON</code> / <code>OFF</code> でも切り替えられます。初期値は数値の画面で、選んだ画面は次の起動でも残ります。</p>
+    <p>OLED は数値の画面のほかに、宇宙線などが来ると表情が変わる<strong>顔の画面</strong>に切り替えられます（ファーム 2026-12-22c から）。切り替えは <span class="ui">詳細設定</span> &gt; <span class="ui">検出器の機能</span> の <span class="ui">顔表示</span> か、コマンドの <code>SET_FACE:ON</code> / <code>OFF</code> で行います。初期値は数値の画面で、選んだ画面は次の起動でも残ります。</p>
     <table>
       <tr><th>起きたこと</th><th>顔</th><th>下の文字</th></tr>
       <tr><td>波高が小さい検出</td><td>にっこり（3 回に 1 回はウインク）</td><td><code>GAMMA?</code></td></tr>
@@ -1096,6 +1096,7 @@ Temp:24.3C</pre>
       <tr><td>100 件の区切り（30 秒に 1 回まで）</td><td>紙吹雪</td><td><code>200 COUNTS!</code> など</td></tr>
       <tr><td>30 秒なにも来ない</td><td>眠る</td><td>—</td></tr>
     </table>
+    <p>ケースの穴の奥の <code>RESET</code> ボタンは、押して離すと検出器を再起動します（ファーム 2026-12-22d から）。件数と経過時間は 0 に戻り、しきい値や顔表示などの設定はそのまま残ります（ボタンで再起動したときは、しきい値の自動校正をしません）。電源を入れるときは押さないでください。書き込みモードで起動します。</p>
     <p>宇宙線とガンマ線の区別は<strong>波高だけで分けた目安</strong>で、1 台の検出器では粒子の種類は確かめられません。そのため画面の文字にも「?」を付けています。境目は <code>SET_FACE_COSMIC:&lt;0〜4095&gt;</code> で変えられます（初期値 2000）。顔の画面でも記録される値は同じです。</p>
 
     <p><a class="toplink" href="#"><svg class="i"><use href="#i-up"/></svg>ページの先頭へ</a></p>

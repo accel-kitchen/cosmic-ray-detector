@@ -1,6 +1,7 @@
-// 4ch console (fourch.html), three tabs:
+// 4ch console (fourch.html), four tabs:
 //   計測 (measure): event lines (FMT:4), RUN4 live/dead time -> counts, rates, pulse-height histograms, light curve,
 //        multiplicity, latest events, log saving (download / File System Access auto-save), PC beep.
+//   位置 (map): live position map of a detector read from four sides; same run and events as the 計測 tab.
 //   調整 (tune): scope over CH1-4 and per-channel VTH / OFS / software trigger level (unchanged).
 //   設定 (settings): trigger source, COIN window, channel mask, dead time, switches, beep / vibration, devices,
 //        TEST pulse, SD card list + download, time.
@@ -16,7 +17,7 @@ const $ = id => document.getElementById(id);
 const TEXT = {
   ja: {
     tagTest: '試験用', connectUsb: 'USB でつなぐ', demo: 'デモ', disconnect: '切断', backMain: 'ほかの機種',
-    intro: '4ch 基板のファーム（4ch リポジトリの <b>firmware/fourch</b>）と話すページです。<b>計測</b>でイベントを数え、<b>調整</b>でオシロを見ながら VTH・OFS・しきい値を決め、<b>設定</b>でトリガーや SD・表示を切り替えます。調整だけの旧ファーム（firmware/fourch_console）でも「調整」は使えます。v2 / v2.1 のファームはこの基板に書き込まないでください。',
+    intro: '4ch 基板のファーム（4ch リポジトリの <b>firmware/fourch</b>）と話すページです。<b>計測</b>でイベントを数え、<b>位置</b>で 4 面から読む検出器の分布図を見て、<b>調整</b>でオシロを見ながら VTH・OFS・しきい値を決め、<b>設定</b>でトリガーや SD・表示を切り替えます。調整だけの旧ファーム（firmware/fourch_console）でも「調整」は使えます。v2 / v2.1 のファームはこの基板に書き込まないでください。',
     notConnected: '未接続', connected: '接続中（USB）', demoOn: 'デモ（模擬の基板）', connecting: '接続中…',
     scopeRun: 'オシロを動かす', trigMode: '撮り方', normal: 'トリガー', free: '連続', src: 'トリガー元', rate: '最大', perSec: '本/秒',
     persist: '残像', yAxis: '縦軸', yAuto: '自動', yFull: '0〜4095', showVth: 'VTH の線', freeze: '止める', resume: '再開', clear: 'クリア', save: '波形を保存',
@@ -79,7 +80,7 @@ const TEXT = {
     savedWf: '{n} 本の波形を保存しました。',
     cmdHint: 'HELP でコマンドの一覧',
     // ---- tabs / measuring view
-    tabMeas: '計測', tabTune: '調整', tabSet: '設定',
+    tabMeas: '計測', tabMap: '位置', tabTune: '調整', tabSet: '設定',
     scopeStop: 'オシロを止める', goTune: '調整へ',
     pausedScope: 'オシロが動いているあいだ、基板はイベントを数えません（その時間はデッドタイムになります）。「調整」タブを離れると自動で止めます。',
     pausedRun: '基板がイベントを数えていません（RUN4 の measuring が 0）。',
@@ -94,7 +95,7 @@ const TEXT = {
     unloadUnsaved: 'まだ保存していないイベントがあります。',
     resetConfirm2: '基板の計数・時刻・デッドタイムを 0 に戻し、このページの集計（波高分布・計数率の移り変わり・最近のイベント）も消します。受け取ったログの行は消さず、新しい見出しの行が続きます（SD のファイルも同じ）。よいですか？',
     chCount: '数', chRate: '計数率', chMean: '平均の波高', chOff: 'トリガーに使っていない',
-    fmTitle: '位置の分布図', fmMode: '座標', fmModeSum: '4 つの合計で割る', fmModePair: '向かい合う組ごとに割る', fmMin: '波高の下限', fmWin: '範囲', fmWinAll: '始めから全部', fmWin1: '直近 1 分', fmWin5: '直近 5 分', fmBins: '細かさ', fmLogC: '色を対数に', fmClear: '分布図だけ消す',
+    fmTitle: '位置の分布図', fmShown: '図に入れた件数', fmMode: '座標', fmModeSum: '4 つの合計で割る', fmModePair: '向かい合う組ごとに割る', fmMin: '波高の下限', fmWin: '範囲', fmWinAll: '始めから全部', fmWin1: '直近 1 分', fmWin5: '直近 5 分', fmBins: '細かさ', fmLogC: '色を対数に', fmClear: '分布図だけ消す',
     fmNote: '4 面から読む検出器用（CH1 の向かいが CH3、CH2 の向かいが CH4）。1 イベントが 1 点で、明るい側のチャンネルへ寄る。「4 つの合計で割る」は (CH1 − CH3) / 合計 と (CH2 − CH4) / 合計 で、下限は 4 つの合計にかかる。「組ごとに割る」は (CH1 − CH3) / (CH1 + CH3) と (CH2 − CH4) / (CH2 + CH4) で、下限は両方の組の和にかかる（光が 4 面に届くようになってから使う）。飽和・重なりのあるイベントは入れない。上下左右はチャンネルの並びで、実物とは裏返しのことがある。',
     fmInfo: '{n} 件を表示（除外: 飽和・重なり {b}、下限以下 {l}）', fmAt: ' · 横 {x}、縦 {y}: {c} 件', fmWait: 'イベントを待っています', fmCap: ' · 新しい {k} 件だけを保持',
     histTitle: '波高分布', binW: 'ビン幅', hMult: '対象', multAll: 'すべて', multM2: '2ch 以上のイベント', logY: '縦軸を対数に',
@@ -156,7 +157,7 @@ const TEXT = {
   },
   en: {
     tagTest: 'test', connectUsb: 'Connect USB', demo: 'Demo', disconnect: 'Disconnect', backMain: 'Other models',
-    intro: 'This page talks to the 4ch board\'s firmware (<b>firmware/fourch</b> in the 4ch repository). <b>Measure</b> counts events, <b>Tune</b> sets VTH, OFS and the trigger levels with the scope, <b>Settings</b> switches the trigger, SD card and outputs. With the older tuning-only firmware (firmware/fourch_console) only Tune works. Do not flash the v2 / v2.1 firmware onto this board.',
+    intro: 'This page talks to the 4ch board\'s firmware (<b>firmware/fourch</b> in the 4ch repository). <b>Measure</b> counts events, <b>Position</b> shows the map of a detector read from four sides, <b>Tune</b> sets VTH, OFS and the trigger levels with the scope, <b>Settings</b> switches the trigger, SD card and outputs. With the older tuning-only firmware (firmware/fourch_console) only Tune works. Do not flash the v2 / v2.1 firmware onto this board.',
     notConnected: 'Not connected', connected: 'Connected (USB)', demoOn: 'Demo (simulated board)', connecting: 'Connecting…',
     scopeRun: 'Run scope', trigMode: 'Capture', normal: 'Trigger', free: 'Free run', src: 'Trigger source', rate: 'max', perSec: '/s',
     persist: 'Persistence', yAxis: 'Y axis', yAuto: 'Auto', yFull: '0-4095', showVth: 'VTH lines', freeze: 'Freeze', resume: 'Resume', clear: 'Clear', save: 'Save waveforms',
@@ -219,7 +220,7 @@ const TEXT = {
     savedWf: 'Saved {n} waveforms.',
     cmdHint: 'HELP lists the commands',
     // ---- tabs / measuring view
-    tabMeas: 'Measure', tabTune: 'Tune', tabSet: 'Settings',
+    tabMeas: 'Measure', tabMap: 'Position', tabTune: 'Tune', tabSet: 'Settings',
     scopeStop: 'Stop the scope', goTune: 'Go to Tune',
     pausedScope: 'While the scope runs the board does not count events (that time is dead time). Leaving the Tune tab stops the scope.',
     pausedRun: 'The board is not counting events (RUN4 measuring = 0).',
@@ -234,7 +235,7 @@ const TEXT = {
     unloadUnsaved: 'Some events have not been saved yet.',
     resetConfirm2: 'Set the board\'s event count, time and dead time to 0 and clear this page\'s statistics (histograms, rate history, latest events)? The received log lines are kept; new header lines follow (as on the SD card).',
     chCount: 'Count', chRate: 'Rate', chMean: 'Mean height', chOff: 'not used for triggering',
-    fmTitle: 'Position map', fmMode: 'Coordinates', fmModeSum: 'divide by the sum of four', fmModePair: 'divide by each opposite pair', fmMin: 'Lower limit', fmWin: 'Range', fmWinAll: 'whole run', fmWin1: 'last 1 min', fmWin5: 'last 5 min', fmBins: 'Bins', fmLogC: 'Log colour', fmClear: 'Clear map',
+    fmTitle: 'Position map', fmShown: 'Events in the map', fmMode: 'Coordinates', fmModeSum: 'divide by the sum of four', fmModePair: 'divide by each opposite pair', fmMin: 'Lower limit', fmWin: 'Range', fmWinAll: 'whole run', fmWin1: 'last 1 min', fmWin5: 'last 5 min', fmBins: 'Bins', fmLogC: 'Log colour', fmClear: 'Clear map',
     fmNote: 'For a detector read from four sides (CH1 opposite CH3, CH2 opposite CH4). One event = one point, pulled towards the brighter channel. "Sum of four": (CH1 - CH3) / sum and (CH2 - CH4) / sum, the limit applies to the sum of four. "Each opposite pair": (CH1 - CH3) / (CH1 + CH3) and (CH2 - CH4) / (CH2 + CH4), the limit applies to both pair sums (for use once light reaches all four sides). Saturated and overlapping events are left out. The orientation follows the channel order and can be a mirror image of the real block.',
     fmInfo: '{n} events shown (left out: saturated / overlapping {b}, below the limit {l})', fmAt: ' · x {x}, y {y}: {c} events', fmWait: 'Waiting for events', fmCap: ' · only the latest {k} events are kept',
     histTitle: 'Pulse heights', binW: 'Bin', hMult: 'Events', multAll: 'all', multM2: '2ch or more', logY: 'Log y',
@@ -338,7 +339,7 @@ const S = {
   editing: new Set(),
   dead: null,              // comparator dead time, us (DEAD4)
   // ---- measuring firmware (firmware/fourch)
-  tab: 'meas',             // 'meas' | 'tune' | 'set'
+  tab: 'meas',             // 'meas' | 'map' | 'tune' | 'set'
   fwKind: null,            // null (not known yet) | 'meas' (MEAS4 seen) | 'console' (fourch_console: no MEAS4)
   meas: { src: null, coin: null, mask: null },          // MEAS4
   dev: null, test: null, time: null, beep: null, vibms: null, ledcfg: null,
@@ -1582,7 +1583,9 @@ function measSoon() {                      // at most ~3 redraws per second
              Math.max(0, 300 - (performance.now() - measLast)));
 }
 function renderMeas() {
-  const R = S.run; if (!R || S.tab !== 'meas') return;
+  const R = S.run; if (!R) return;
+  if (S.tab === 'map') { renderMap(); return; }
+  if (S.tab !== 'meas') return;
   const T = classesT(), tm = runTimes(R);
   // a gap / restart / settings change inside the run: the live time does not belong to the lines counted -> counts only
   const runBad = R.brk.length > 0, live = tm && !runBad ? tm.live : 0;
@@ -1614,7 +1617,7 @@ function renderMeas() {
     E.h.textContent = n ? (sh / n).toFixed(0) : '--';
     E.off.hidden = M.mask == null || !!(M.mask & (1 << c));
   }
-  drawFlood(); drawHists(); drawLc(); renderMult(); renderRecent();
+  drawHists(); drawLc(); renderMult(); renderRecent();
 }
 const mEls = [];
 function buildMeasCards() {
@@ -2022,6 +2025,14 @@ function floodGrid(R) {
   }
   return { M, nb, mode };
 }
+function renderMap() {                     // the 位置 tab: the map and four numbers of the same run
+  const R = S.run, T = classesT(), tm = runTimes(R), N = sumT(R.nEv, T), live = tm && !R.brk.length ? tm.live : 0;   // no rate when the live time does not fit the lines (see renderMeas)
+  drawFlood();
+  $('fmN').textContent = R.t0 == null ? '--' : R.fm.used;
+  $('fmEv').textContent = R.t0 == null ? '--' : N;
+  $('fmRate').textContent = live > 0 ? fmtRate(N / live) + ' /s' : '--';
+  $('fmEl').textContent = tm ? fmtDur(tm.el) : '--';
+}
 function drawFlood() {
   const { g, W, H } = canvasCtx($('flood')); if (!W || !S.run) return;
   const { M, nb, mode } = floodGrid(S.run), pl = 54, pt = 12, pb = 40, side = Math.min(W - pl - 74, H - pt - pb), cw = side / nb, ink = '#6E6776', log = $('fmLog').checked;
@@ -2424,7 +2435,8 @@ function setTab(tab) {
     }
   }
   if (tab === 'tune') { drawSoon(); for (let c = 0; c < 4; c++) renderVscan(c); }
-  if (tab === 'meas') renderMeas();
+  $('runBanners').hidden = tab !== 'meas' && tab !== 'map';
+  if (tab === 'meas' || tab === 'map') renderMeas();
   if (tab === 'set') renderSet();
   scheduleLog();
 }
@@ -2897,11 +2909,13 @@ function init() {
     if (!$('mBeep').checked) return;
     try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (_) { audio = null; }
   };
+  $('fmNoTest').onchange = () => { $('mNoTest').checked = $('fmNoTest').checked; renderMeas(); };   // one setting, shown in both tabs
+  $('mNoTest').addEventListener('change', () => { $('fmNoTest').checked = $('mNoTest').checked; });
   for (const id of ['mNoTest', 'hBin', 'hMult', 'hLog', 'hY', 'hSrc', 'hRefMode', 'lcWin']) $(id).onchange = () => { lcHover = -1; renderMeas(); };
-  for (const id of ['fmWin', 'fmBins', 'fmLog']) $(id).onchange = drawFlood;
-  $('fmMode').onchange = () => { $('fmMin').value = FM_LIM[$('fmMode').value]; drawFlood(); };
-  $('fmMin').onchange = () => { const v = clamp(Math.round(+$('fmMin').value || 0), 0, 16000); $('fmMin').value = v; FM_LIM[$('fmMode').value] = v; drawFlood(); };
-  $('fmClear').onclick = () => { S.run.fm = newFlood(); drawFlood(); };
+  for (const id of ['fmWin', 'fmBins', 'fmLog']) $(id).onchange = renderMap;
+  $('fmMode').onchange = () => { $('fmMin').value = FM_LIM[$('fmMode').value]; renderMap(); };
+  $('fmMin').onchange = () => { const v = clamp(Math.round(+$('fmMin').value || 0), 0, 16000); $('fmMin').value = v; FM_LIM[$('fmMode').value] = v; renderMap(); };
+  $('fmClear').onclick = () => { S.run.fm = newFlood(); renderMap(); };
   $('fmPng').onclick = saveFloodPng;
   $('flood').addEventListener('pointermove', e => { const r = $('flood').getBoundingClientRect(); fmHover = [e.clientX - r.left, e.clientY - r.top]; drawFlood(); });
   $('flood').addEventListener('pointerleave', () => { fmHover = null; drawFlood(); });

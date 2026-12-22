@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@600;700&display=swap">
   <link rel="stylesheet" href="assets/css/console.css?v=20261223">
-  <link rel="stylesheet" href="assets/css/fourch.css?v=20261222a">
+  <link rel="stylesheet" href="assets/css/fourch.css?v=20261222c">
 </head>
 <!-- 4ch 基板（cosmic-ray-detector-4ch）のコンソール。相手のファームは 4ch リポジトリの firmware/fourch（計測用）か
      firmware/fourch_console（調整だけの旧版）。プロトコルはそれぞれのスケッチの先頭のコメントが正。
@@ -35,16 +35,20 @@
 <main class="f4-main">
   <nav class="f4-tabs" id="tabs" role="tablist">
     <button type="button" role="tab" data-tab="meas" data-t="tabMeas">計測</button>
+    <button type="button" role="tab" data-tab="map" data-t="tabMap">位置</button>
     <button type="button" role="tab" data-tab="tune" data-t="tabTune">調整</button>
     <button type="button" role="tab" data-tab="set" data-t="tabSet">設定</button>
   </nav>
   <div class="f4-msgs" id="msgs" aria-live="polite"></div>
   <p class="f4-intro" data-t="intro" data-html></p>
 
-  <!-- ===================================================== 計測 ===================================================== -->
-  <div class="f4-view" data-view="meas">
+  <div id="runBanners">
     <div class="f4-banner warn" id="mPaused" hidden><span id="mPausedTxt"></span><button type="button" class="btn btn-line btn-sm" id="mScopeOff" data-t="scopeStop">オシロを止める</button></div>
     <div class="f4-banner" id="mOldFw" hidden><span data-t="oldFw"></span><button type="button" class="btn btn-line btn-sm" id="mGoTune" data-t="goTune">調整へ</button></div>
+  </div>
+
+  <!-- ===================================================== 計測 ===================================================== -->
+  <div class="f4-view" data-view="meas">
 
     <div class="f4-mbar">
       <label><input type="checkbox" id="mNoTest" checked><span data-t="noTest">TEST パルスを除く</span></label>
@@ -71,23 +75,6 @@
     <div class="f4-mch" id="mCh"></div>
 
     <div class="f4-mgrid">
-      <div class="f4-box f4-wide">
-        <div class="f4-boxhead">
-          <h2 data-t="fmTitle">位置の分布図</h2>
-          <label><span data-t="fmMode">座標</span><select id="fmMode"><option value="sum" data-t="fmModeSum">4 つの合計で割る</option><option value="pair" data-t="fmModePair">向かい合う組ごとに割る</option></select></label>
-          <label><span data-t="fmMin">波高の下限</span><input type="number" id="fmMin" min="0" max="16000" step="100" value="1500"></label>
-          <label><span data-t="fmWin">範囲</span><select id="fmWin"><option value="0" data-t="fmWinAll">始めから全部</option><option value="60" data-t="fmWin1">直近 1 分</option><option value="300" data-t="fmWin5">直近 5 分</option></select></label>
-          <label><span data-t="fmBins">細かさ</span><select id="fmBins"><option>50</option><option selected>75</option><option>110</option></select></label>
-          <label><input type="checkbox" id="fmLog" checked><span data-t="fmLogC">色を対数に</span></label>
-          <span class="f4-spacer"></span>
-          <button type="button" class="btn btn-line btn-sm" id="fmClear" data-t="fmClear">分布図だけ消す</button>
-          <button type="button" class="btn btn-line btn-sm" id="fmPng" data-t="hPng">PNG を保存</button>
-        </div>
-        <div class="f4-flood"><canvas id="flood"></canvas></div>
-        <p class="f4-hint" id="fmInfo"></p>
-        <p class="f4-hint" data-t="fmNote"></p>
-      </div>
-
       <div class="f4-box f4-wide">
         <div class="f4-boxhead">
           <h2 data-t="histTitle">波高分布</h2>
@@ -144,6 +131,36 @@
       </div>
     </div>
     <p class="f4-hint f4-foot" data-t="logCapNote"></p>
+  </div>
+
+  <!-- ===================================================== 位置 ===================================================== -->
+  <div class="f4-view" data-view="map" hidden>
+    <div class="f4-map">
+      <div class="f4-box">
+        <div class="f4-flood"><canvas id="flood"></canvas></div>
+      </div>
+      <div class="f4-box f4-mapside">
+        <h2 data-t="fmTitle">位置の分布図</h2>
+        <div class="f4-stats">
+          <div><span data-t="fmShown">図に入れた件数</span><b class="num" id="fmN">--</b></div>
+          <div><span data-t="stEvents">イベント</span><b class="num" id="fmEv">--</b></div>
+          <div><span data-t="stRate">全体の計数率</span><b class="num" id="fmRate">--</b></div>
+          <div><span data-t="stElapsed">経過</span><b class="num" id="fmEl">--</b></div>
+        </div>
+        <label><span data-t="fmMode">座標</span><select id="fmMode"><option value="sum" data-t="fmModeSum">4 つの合計で割る</option><option value="pair" data-t="fmModePair">向かい合う組ごとに割る</option></select></label>
+        <label><span data-t="fmMin">波高の下限</span><input type="number" id="fmMin" min="0" max="16000" step="100" value="1500"></label>
+        <label><span data-t="fmWin">範囲</span><select id="fmWin"><option value="0" data-t="fmWinAll">始めから全部</option><option value="60" data-t="fmWin1">直近 1 分</option><option value="300" data-t="fmWin5">直近 5 分</option></select></label>
+        <label><span data-t="fmBins">細かさ</span><select id="fmBins"><option>50</option><option selected>75</option><option>110</option></select></label>
+        <label class="f4-chk"><input type="checkbox" id="fmLog" checked><span data-t="fmLogC">色を対数に</span></label>
+        <label class="f4-chk"><input type="checkbox" id="fmNoTest" checked><span data-t="noTest">TEST パルスを除く</span></label>
+        <div class="f4-mapbtn">
+          <button type="button" class="btn btn-line btn-sm" id="fmClear" data-t="fmClear">分布図だけ消す</button>
+          <button type="button" class="btn btn-line btn-sm" id="fmPng" data-t="hPng">PNG を保存</button>
+        </div>
+        <p class="f4-hint" id="fmInfo" aria-live="off"></p>
+        <p class="f4-hint" data-t="fmNote"></p>
+      </div>
+    </div>
   </div>
 
   <!-- ===================================================== 調整 ===================================================== -->
@@ -321,6 +338,6 @@
   </div>
 </main>
 
-<script src="assets/js/fourch.js?v=20261222a"></script>
+<script src="assets/js/fourch.js?v=20261222b"></script>
 </body>
 </html>
