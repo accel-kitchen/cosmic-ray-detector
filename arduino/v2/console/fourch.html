@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@600;700&display=swap">
   <link rel="stylesheet" href="assets/css/console.css?v=20261223">
-  <link rel="stylesheet" href="assets/css/fourch.css?v=20261222c">
+  <link rel="stylesheet" href="assets/css/fourch.css?v=20261223a">
 </head>
 <!-- 4ch 基板（cosmic-ray-detector-4ch）のコンソール。相手のファームは 4ch リポジトリの firmware/fourch（計測用）か
      firmware/fourch_console（調整だけの旧版）。プロトコルはそれぞれのスケッチの先頭のコメントが正。
@@ -30,6 +30,7 @@
   <button type="button" class="btn btn-line btn-sm" id="btnDisc" data-t="disconnect" hidden>切断</button>
   <button type="button" class="btn btn-line btn-sm" id="btnLang">EN</button>
   <a class="btn btn-line btn-sm" href="index.html?choose" data-t="backMain">ほかの機種</a>
+  <div class="f4-demobar" id="demoBar" hidden><b data-t="demoBar"></b><button type="button" class="btn btn-sm" id="btnDemoEnd" data-t="demoEnd"></button></div>
 </header>
 
 <main class="f4-main">
@@ -41,6 +42,10 @@
   </nav>
   <div class="f4-msgs" id="msgs" aria-live="polite"></div>
   <p class="f4-intro" data-t="intro" data-html></p>
+
+  <div class="f4-recbar" id="recBar" hidden><i></i><b class="num" id="recOn"></b><span id="recSt"></span><button type="button" class="btn btn-line btn-sm" id="recStop" data-t="autoStop"></button></div>
+  <div class="f4-banner alarm" id="mLost" role="alert" hidden><b data-t="recLost"></b><button type="button" class="btn btn-line btn-sm" id="mLostX">OK</button></div>
+  <div class="f4-banner alarm" id="mAlarm" role="alert" hidden><div><b id="mAlarmTxt"></b><small id="mAlarmSub"></small></div><button type="button" class="btn btn-line btn-sm" id="mAlarmOk" data-t="hcAccept"></button></div>
 
   <div id="runBanners">
     <div class="f4-banner warn" id="mPaused" hidden><span id="mPausedTxt"></span><button type="button" class="btn btn-line btn-sm" id="mScopeOff" data-t="scopeStop">オシロを止める</button></div>
@@ -57,8 +62,7 @@
       <label><input type="checkbox" id="mBeep"><span data-t="pcBeep">PC で音を鳴らす</span></label>
       <button type="button" class="btn btn-line btn-sm" id="mSaveLog" data-t="saveLog">ログを保存</button>
       <a class="btn btn-line btn-sm" href="fourch-quality.html" target="_blank" rel="noopener" title="Offline waveform quality review (Japanese)">波形品質 ↗</a>
-      <button type="button" class="btn btn-line btn-sm" id="mAuto" data-t="autoSave">自動保存…</button>
-      <span class="f4-hint" id="mAutoSt"></span>
+      <button type="button" class="btn btn-line btn-sm" id="mAuto" data-t="autoSave">長時間記録を始める…</button>
     </div>
 
     <div class="f4-stats">
@@ -338,6 +342,18 @@
   </div>
 </main>
 
-<script src="assets/js/fourch.js?v=20261222b"></script>
+<dialog class="f4-rec" id="recDlg">
+  <h2 data-t="recTitle"></h2>
+  <p data-t="recLead"></p>
+  <ul><li id="recC1"><i></i><span id="recC1T"></span></li><li id="recC2"><i></i><span id="recC2T"></span></li><li id="recC3"><i></i><span id="recC3T"></span></li></ul>
+  <div class="f4-recq"><b data-t="recSrc"></b><span class="f4-seg" id="recSrcSeg"><button type="button" data-v="no" data-t="recSrcNo"></button><button type="button" data-v="yes" data-t="recSrcYes"></button><button type="button" data-v="unk" data-t="recSrcUnk"></button></span></div>
+  <input type="text" id="recSrcName" data-ph="recSrcName" hidden>
+  <input type="text" id="recNote" data-ph="recNote">
+  <label><input type="checkbox" id="recReset" checked><span data-t="recReset"></span></label>
+  <p class="f4-hint" data-t="recPc"></p>
+  <div class="f4-recbtn"><button type="button" class="btn btn-line" id="recCancel" data-t="recCancel"></button><button type="button" class="btn btn-primary" id="recGo" data-t="recGo"></button></div>
+</dialog>
+
+<script src="assets/js/fourch.js?v=20261223a"></script>
 </body>
 </html>
