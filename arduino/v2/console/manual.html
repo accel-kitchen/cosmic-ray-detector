@@ -219,8 +219,8 @@ python -m http.server 8000</code></pre>
     <!-- ============================================================ -->
     <h2 id="measure"><span class="no">05</span>計測画面の見方</h2>
     <figure class="shot">
-      <a class="shot-frame" href="assets/img/manual/measure.webp?v=20261230" target="_blank" rel="noopener">
-        <img src="assets/img/manual/measure.webp?v=20261230" width="1366" height="768" alt="計測画面。上の帯に接続の状態と操作、中央に件数・レート・経過時間と 2 つのグラフ、右に保存の欄" loading="lazy">
+      <a class="shot-frame" href="assets/img/manual/measure.webp?v=20270101" target="_blank" rel="noopener">
+        <img src="assets/img/manual/measure.webp?v=20270101" width="1366" height="768" alt="計測画面。上の帯に接続の状態と操作、中央に件数・レート・経過時間と 2 つのグラフ、右に保存の欄" loading="lazy">
         <span class="pin" style="left:27%;top:6.9%">1</span>
         <span class="pin" style="left:46.1%;top:6.9%">2</span>
         <span class="pin" style="left:55.5%;top:6.9%">3</span>
@@ -244,7 +244,7 @@ python -m http.server 8000</code></pre>
         <li><span class="n">5</span><span><b>詳細設定</b>（<a href="#settings">08</a>）</span></li>
         <li><span class="n">6</span><span><b>使い方</b> — このマニュアルを別のタブで開く</span></li>
         <li><span class="n">7</span><span><b>その他</b> — 解析・アプリ・観測サーバー・ファームウェア書き込み・言語。別のタブで開くので計測は止まらない</span></li>
-        <li><span class="n">8</span><span><b>カウント / メーター</b> — 表示の切り替えだけ。記録は続く</span></li>
+        <li><span class="n">8</span><span><b>カウント / メーター / <a href="#compare">くらべる</a></b> — タブを切り替えても、記録は続く</span></li>
         <li><span class="n">9</span><span><b>記録した件数・平均カウントレート・経過時間</b></span></li>
         <li><span class="n">10</span><span><b>信号の大きさの分布</b>（ADC ヒストグラム）— 届いたばかりのビンがシアンで光る</span></li>
         <li><span class="n">11</span><span><b>カウントレートの変化</b> — 最新の点がシアン</span></li>
@@ -312,6 +312,25 @@ python -m http.server 8000</code></pre>
     <div class="note"><svg class="i"><use href="#i-info"/></svg><div>
       <p>画面のメモリには最大 1,000,000 件まで残します。それを超えると古いものから空けて、警告を出します。長時間の測定では自動保存を使ってください。</p>
     </div></div>
+
+    <h3 id="compare">くらべる（条件を変えて比べる）</h3>
+    <p><span class="ui">くらべる</span> タブでは、「本をのせる」「場所を変える」のように条件を変えて、同じ時間ずつ測った結果を並べて比べます。</p>
+    <ol>
+      <li><strong>条件の名前</strong>を入れ、<strong>測る時間</strong>（1 分・3 分・5 分・10 分・止めるまで）を選んで、<span class="ui">この条件で測りはじめる</span> を押します。次に届いた信号を基準にして数えはじめます。</li>
+      <li>時間になると、次の信号が届いたところで 1 回分が締まり、表に入ります。<span class="ui">止めるまで</span> のときは <span class="ui">ここまでで終える</span> を押します。途中でやめるときは <span class="ui">この回をやめる</span>（表には残りません）。</li>
+      <li>条件を変えて、もう一度測ります。</li>
+    </ol>
+    <figure class="shot">
+      <a class="shot-frame" href="assets/img/manual/compare.webp?v=20270101" target="_blank" rel="noopener"><img src="assets/img/manual/compare.webp?v=20270101" width="1066" height="559" alt="くらべるタブ。左に条件の名前と測る時間、右に 2 回分の結果の比較、横棒グラフと表（数値はデモの例）" loading="lazy"></a>
+      <figcaption>結果は条件ごとに、時間・件数・1 秒あたりの回数（± ばらつき）で並びます。写真の数値はデモの例です。</figcaption>
+    </figure>
+    <ul>
+      <li><strong>差の見方</strong> — 2 回以上測ると、いちばん新しい 2 回を比べます（比べる組は選び直せます）。回/秒の差が、ばらつきの目安 2 × √(±A² + ±B²) より大きければ「差があると言えそう」、そうでなければ「差があるとは言えません」と出ます。どちらかが 10 件未満のときは比べません。</li>
+      <li><strong>この目安が見ているのは、回数の偶然のばらつきだけ</strong>です。置き方や向き、気圧などの違いは含まないので、同じ条件でもう一度測って確かめてください。長く測るほど目安は小さくなります。</li>
+      <li><strong>中断</strong> — 測っている間に一時停止・切断・波形の表示・電圧の調整・終了条件・検出器の再起動があると、その回は「中断」と表に残り、比べる対象にしません。</li>
+      <li><strong>記録はいつもどおり続きます</strong> — 測定のために一時停止や消去はしません。ほかのタブを見ていても進みます。</li>
+      <li><strong>結果の保存</strong> — <span class="ui">表を CSV で保存</span> か <span class="ui">表をコピー</span>。表は、ページを閉じるか <span class="ui">データを消去して最初から</span> を実行すると消えます。記録の保存ファイル（CSV・DAT）には、区切りの印として <code>### MARK … label=cmp_start_…</code> と <code>label=cmp_end_… first_event=… last_event=…</code> の行が入ります。イベント番号が first より大きく last 以下の信号が、その回の分です（件数は検出器の番号の差で数えるので、受け取りそこねた行があるとファイルの行数は少し少なくなります）。</li>
+    </ul>
 
     <!-- ============================================================ -->
     <h2 id="save"><span class="no">06</span>保存する</h2>

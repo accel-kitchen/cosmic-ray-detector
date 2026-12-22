@@ -1934,6 +1934,8 @@ function bindControls() {
       const memo = String(settings.fileComment || '').trim();
       let body = t(demoData ? 'confirm.clearDemo' : real ? 'confirm.clear' : 'confirm.clearOff');
       if (unsaved) body += '\n\n' + t('confirm.unsaved', { n: unsaved.toLocaleString(uiLocale()) });
+      const runs = typeof Compare !== 'undefined' ? Compare.rows().length + (Compare.state.run ? 1 : 0) : 0;
+      if (runs) body += '\n\n' + t('confirm.compare', { n: runs });
       if (memo) body += '\n\n' + t('confirm.memoStays', { memo: memo.length > 40 ? memo.slice(0, 40) + '…' : memo });
       // OWAN の CSV にはメモが入らないので、メモがあるときは DAT で保存する
       const fmt = modelProfile.fmtV1 && memo ? 'dat' : 'csv';
