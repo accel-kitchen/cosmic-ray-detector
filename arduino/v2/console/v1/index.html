@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CosmicRay Recorder</title>
+  <!-- 統合前の古い V1（OWAN）モニターは、本番で /app/cosmicray-monitor/v1/ に置かれていた。
+       2026-12-22 に止めて、古いリンクとブックマークのために、v1.html と同じく
+       機種を v1 に覚えさせてから Console（index.html）へ転送する。 -->
+  <script>
+    try { localStorage.setItem('detectorModel', 'v1'); localStorage.removeItem('v1new'); } catch (_) {}
+    location.replace('../index.html' + location.hash);
+  </script>
+  <noscript><meta http-equiv="refresh" content="0; url=../index.html"></noscript>
+</head>
+<body>
+  <p><a href="../index.html">CosmicRay Recorder</a> に移動しました。 / Moved to <a href="../index.html">CosmicRay Recorder</a>.</p>
+</body>
+</html>
