@@ -33,8 +33,10 @@ master に push（arduino/v2/console/ が変わったとき）
 |---|---|---|
 | 配信フォルダ（console-deploy のチェックアウト） | `~/app/cosmicray-monitor/` | `.git` は管理情報の場所を 1 行書いたファイル |
 | git の管理情報 | `~/.cosmicray-monitor.git/` | `.` 始まりなので Web からは 404 |
-| サーバーだけに置いてあるもの | `~/app/cosmicray-monitor/v1/` | 統合前の古い V1 モニター（`/app/cosmicray-monitor/v1/` で開ける）。`~/.cosmicray-monitor.git/info/exclude` で git の管理外にしてあり、pull しても消えない |
 | 切り替え前の中身 | `~/backups/cosmicray-monitor-20261219/` | `~/backups` は 700 なので Web から見えない。Nano 33 BLE 用の古い `firmware/*n33*`、`CHECKLIST.md` もここにだけ残っている |
+| 統合前の古い V1 モニター | `~/backups/cosmicray-monitor-v1-20261222/` | 2026-12-22 に止めた。`/app/cosmicray-monitor/v1/` は今は git の `v1/`（転送ページ。機種を V1 にして index.html へ、`v1/plotter.html` は plotter.html へ） |
+
+サーバーだけに置いてあるものは、もう無い（配信フォルダの中身はすべて console-deploy のもの）。
 
 サイトのリポジトリが Console のフォルダを拾わないよう、`~/.git/info/exclude` に
 `/app/cosmicray-monitor/` と `/.cosmicray-monitor.git/` を足してある（サーバーの中だけの設定。サイトのリポジトリにはコミットしていない）。
@@ -77,8 +79,6 @@ cd ~
 git clone --branch console-deploy --single-branch \
   --separate-git-dir="$HOME/.cosmicray-monitor.git.new" \
   https://github.com/accel-kitchen/cosmic-ray-detector.git ~/backups/cosmicray-monitor.new
-cp -a ~/app/cosmicray-monitor/v1 ~/backups/cosmicray-monitor.new/v1
-printf '/v1/\n' >> ~/.cosmicray-monitor.git.new/info/exclude
 diff -rq ~/app/cosmicray-monitor ~/backups/cosmicray-monitor.new -x .git     # 違いを見てから
 ```
 
