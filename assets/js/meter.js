@@ -373,10 +373,13 @@
     $('firstScreen').hidden = tab !== 'count';
     $('dataSection').hidden = tab !== 'count';
     $('meterPanel').hidden = tab !== 'meter';
+    const cmp = $('comparePanel');
+    if (cmp) cmp.hidden = tab !== 'compare';
+    Bus.emit('tab', tab);
     if (tab === 'meter') {
       relabel();
       requestAnimationFrame(() => { sizeCanvas(); sample(Date.now()); renderText(); start(); });
-    } else {
+    } else if (tab === 'count') {
       requestAnimationFrame(() => { syncHeights(); redrawCharts(); });
     }
   }

@@ -801,6 +801,8 @@ async function disconnect() {
     state.reconnecting = false;
     bleReconnectGen++;
   }
+  // 「くらべる」の測定中の回は、接続を閉じる前に締める（印の行がこの回の保存ファイルに入るように）
+  if (typeof Compare !== 'undefined') Compare.interrupt('disconnected');
   state.isConnected = false;
   state.bleUserDisconnect = true;
   // 先に止めないと、下の flush を待っている間も合成イベントが積み上がる。
@@ -1904,6 +1906,8 @@ function processLine(line) {
   Bus.emit('hit', bin);
 
   pcBeep(adc);      // D-1: このパソコンでも鳴らす（スイッチが入っているときだけ）
+  // 「くらべる」の区切り。終了条件で記録が止まる前に数える
+  if (typeof Compare !== 'undefined') Compare.onEvent(event);
   timerOnEvent();   // B-2: 予約した測定時間に届いたら記録を止める
 
   statsDirty = true;

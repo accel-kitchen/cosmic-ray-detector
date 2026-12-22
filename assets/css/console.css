@@ -465,6 +465,51 @@ body[data-model="otama"] [data-hide-otama] { display: none !important; }
 @media (max-width: 600px) { .vtabs-note { display: none; } }
 .vtabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
 
+/* 「くらべる」: 条件を決めた測定と、結果の表 (compare.js) */
+.vtabs button.is-running::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--coral); }
+.compare { padding: 18px 28px 32px; min-height: 540px; }
+.cmp-grid-2 { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px; align-items: start; }
+@media (max-width: 900px) { .cmp-grid-2 { grid-template-columns: minmax(0, 1fr); gap: 28px; } }
+.cmp-title { font-size: 17px; font-weight: 700; margin-bottom: 6px; overflow-wrap: anywhere; }
+.cmp-field { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; margin-top: 16px; font-size: 13px; font-weight: 500; color: var(--ink-3); }
+.cmp-field input { width: 100%; max-width: 360px; height: 38px; padding: 0 10px; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--field); font-size: 15px; color: var(--ink); }
+.cmp-field .seg { flex-wrap: wrap; }
+.cmp-field + .hint { margin-top: 10px; }
+.cmp-start { margin-top: 18px; }
+.cmp-blocked { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; font-size: 13.5px; color: var(--ink-2); }
+.cmp-blocked .i { width: 16px; height: 16px; flex: none; }
+.cmp-clock-label { font-size: 13px; font-weight: 500; color: var(--ink-3); }
+.cmp-clock { font-size: 56px; line-height: 1.15; font-weight: 500; }
+.cmp-bar { height: 8px; max-width: 420px; background: var(--paper-3); border-radius: 4px; overflow: hidden; }
+.cmp-bar span { display: block; height: 100%; background: var(--signal-2); }
+.cmp-now { margin-top: 12px; font-size: 15px; }
+.cmp-quiet { margin-top: 8px; font-size: 13.5px; color: var(--coral-2); }
+.cmp-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 10px; }
+.cmp-empty { font-size: 13.5px; line-height: 1.7; color: var(--ink-3); }
+.cmp-judge { padding: 12px 14px; border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--field); }
+.cmp-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.cmp-pick select { max-width: 180px; height: 30px; }
+.cmp-verdict { margin-top: 8px; font-size: 14.5px; line-height: 1.7; }
+.cmp-verdict[data-kind="differ"] { font-weight: 700; }
+.cmp-chart { margin-top: 14px; max-width: 640px; }
+.cmp-chart svg { display: block; width: 100%; height: auto; }
+.cmp-chart .cmp-grid { stroke: var(--rule); }
+.cmp-chart .cmp-tick { font: 11px var(--f-num); fill: var(--ink-3); }
+.cmp-chart .cmp-label { font: 12px var(--f-ui); fill: var(--ink); }
+.cmp-chart .cmp-bar-rect { fill: var(--signal); }
+.cmp-chart .cmp-errbar { stroke: var(--ink); stroke-width: 1.5; fill: none; }
+.cmp-table-wrap { margin-top: 10px; overflow-x: auto; }
+.cmp-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.cmp-table th { padding: 6px 8px; border-bottom: 1px solid var(--rule-strong); font-weight: 500; color: var(--ink-3); text-align: left; white-space: nowrap; }
+.cmp-table td { padding: 7px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.cmp-table th.num, .cmp-table td.num { text-align: right; white-space: nowrap; }
+.cmp-table th.num { font-family: var(--f-ui); }
+.cmp-name { overflow-wrap: anywhere; }
+.cmp-cut { display: block; font-size: 12px; color: var(--coral-2); }
+.cmp-table tr.is-cut td.num { color: var(--ink-3); }
+.cmp-del { border: 0; background: none; padding: 0 6px; font-size: 18px; line-height: 1; color: var(--ink-3); cursor: pointer; }
+.cmp-del:hover { color: var(--coral-2); }
+
 /* ===== Meter tab: Geiger-style needle for the count rate ===== */
 @property --mz      { syntax: '<color>'; inherits: true; initial-value: #A39CA8; }
 @property --mz-glow { syntax: '<color>'; inherits: true; initial-value: rgba(0, 0, 0, 0); }
@@ -919,7 +964,9 @@ body[data-view="scope"] #btnCloseScope { display: inline-flex; }
 /* Tablet portrait and below: the rail becomes a sheet opened from a fixed Save button */
 @media (max-width: 820px) {
   .page { grid-template-columns: minmax(0, 1fr); }
-  .first, .data, .meter, .vtabs { padding-left: 16px; padding-right: 16px; }
+  .first, .data, .meter, .vtabs, .compare { padding-left: 16px; padding-right: 16px; }
+  .vtabs button { padding: 0 10px; gap: 5px; }
+  .cmp-table th, .cmp-table td { padding-left: 4px; padding-right: 4px; }
   .rail {
     position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 56;   /* 上の帯(55)より手前: 保存の見出しと閉じるボタンが隠れない */
     height: auto; max-height: min(78vh, calc(100vh - var(--head-h) - 8px));
