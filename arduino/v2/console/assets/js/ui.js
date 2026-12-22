@@ -417,7 +417,7 @@ function renderConnDetail() {
 }
 
 // ========== Device settings (Advanced drawer) ==========
-const FEATURE_KEYS = { SD: 'sdEnabled', EXT: 'extEnabled', OLED: 'oledEnabled', LED: 'ledEnabled', BUZZER: 'buzzerEnabled', VIB: 'vibEnabled', GPS: 'gpsEnabled' };
+const FEATURE_KEYS = { SD: 'sdEnabled', EXT: 'extEnabled', OLED: 'oledEnabled', LED: 'ledEnabled', FACE: 'faceEnabled', BUZZER: 'buzzerEnabled', VIB: 'vibEnabled', GPS: 'gpsEnabled' };
 
 function renderThreshInfo() {
   const el = $('threshInfo');

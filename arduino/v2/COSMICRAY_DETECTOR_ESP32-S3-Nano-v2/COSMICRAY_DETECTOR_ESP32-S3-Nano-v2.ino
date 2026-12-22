@@ -39,6 +39,7 @@
 #include "esp_err.h"
 #include "esp_timer.h"               // GPS の PPS エッジを割り込み内で 64 ビット µs で刻む
 #include "esp32-hal-periman.h"       // ADC1 の所有権を oneshot から DMA へ渡すため
+#include "esp_system.h"              // esp_reset_reason()（ボタンでの再起動を見分ける）
 #include "face.h"                    // OLED の顔画面（描画と表情の切り替わり）
 
 // オシロスコープモードで esp_adc/adc_continuous.h を使うため 3.x を要求する。
@@ -56,7 +57,7 @@
 // コンソールはこの 2 つを比べて、基板のファームが古ければ知らせる。
 static constexpr const char* FW_VERSION = "2.0.0";
 static constexpr const char* FW_BOARD   = "v2";
-static constexpr const char* FW_BUILD   = "2026-12-22c";
+static constexpr const char* FW_BUILD   = "2026-12-22d";
 
 // ==========================================
 //   設定
@@ -74,7 +75,8 @@ const int DIG_IN_PINS[3] = { 9, 8, 7 };    // D6, D5, D4
 const int ANA_IN_PINS[3] = { 2, 3, 13 };   // A1, A2, A6
 const int LED_PIN      = 6;   // D3 (検出表示LED)
 // ケースの「RESET」の穴のボタン (RESET1)。基板の配線は Nano ESP32 の B1 = GPIO0 で、リセットではなく
-// 読めるボタンになる。OLED のデータ画面と顔画面を切り替える。押したまま電源を入れると書き込みモードになる。
+// 読めるボタンになる。押して離すとファームが自分で再起動し、名前どおりのリセットボタンとして働く。
+// 押したまま電源を入れると書き込みモードになる。
 const int BUTTON_PIN   = 0;
 // 振動モーター (A7)。D13 は microSD の SCK なので使えない ── モーターを載せると
 // SPI 波形が潰れて SD ログが壊れ、逆に SD アクセスのたびにモーターが唸る。
@@ -274,6 +276,9 @@ bool oledReady   = false;  // display.begin() が通った
 static constexpr int FACE_COSMIC_ADC_DEFAULT = 2000;
 int faceCosmicAdc = FACE_COSMIC_ADC_DEFAULT;
 static uint32_t faceEvents = 0;   // loop() が face::EV_* を立て、画面タスクが取り出して 0 に戻す
+// ボタンで再起動したことを次の起動へ伝える印（再起動をまたいで残る RAM。電源を切ると不定になる）。
+static constexpr uint32_t BUTTON_REBOOT_MAGIC = 0x52535442UL;
+RTC_NOINIT_ATTR static uint32_t buttonRebootMark;
 bool ledEnabled  = true;   // 検出表示 LED（D3）。SET_LED:OFF で光らせない。保存する
 bool buzzerEnabled = false;   // 初期値は OFF（音は鳴らさない）。SET_BUZZER:ON で鳴らす。保存した値があればそちらを使う
 bool vibEnabled = true;
@@ -2002,9 +2007,17 @@ void setup() {
   }
 
   loadThresholds();
-  Serial.println(F("### Auto-calibrating threshold on boot..."));
-  calibrateThreshold(100, autoMargin);
-  saveThresholds();
+  // ボタンで再起動したときは、保存してあるしきい値をそのまま使う。起動時の自動調整は信号が入ると
+  // 高い値になって保存値を上書きするので、ボタンを押すたびに走らせない。
+  const bool buttonReboot = esp_reset_reason() == ESP_RST_SW && buttonRebootMark == BUTTON_REBOOT_MAGIC;
+  buttonRebootMark = 0;
+  if (buttonReboot) {
+    Serial.println(F("### Restarted by the RESET button (threshold kept)"));
+  } else {
+    Serial.println(F("### Auto-calibrating threshold on boot..."));
+    calibrateThreshold(100, autoMargin);
+    saveThresholds();
+  }
   applyThresholdPwm();
 
   initBLE();
@@ -2732,16 +2745,24 @@ static ScreenSnap readScreenSnap() {
   return s;
 }
 
-// ボタン: 20 ms 間隔で 2 回続けて同じ値なら確定し、押した瞬間だけ反応する。
-// OLED が OFF の間は何も見えないので切り替えない。
+// ボタン: 20 ms 間隔で 2 回続けて同じ値なら確定する。押して「離した」ときに再起動する
+// （押したままの再起動を避ける。GPIO0 は起動モードを決めるピンでもある）。
 void pollButton() {
   static bool prevRaw = digitalRead(BUTTON_PIN);
   static bool stable = prevRaw;
+  static bool pressed = false;   // このプログラムが動いている間に押されたか
   const bool raw = digitalRead(BUTTON_PIN);
   if (raw == prevRaw && raw != stable) {
     stable = raw;
-    // runCommand() を通すので、保存にかかる時間はデッドタイムに入り、FACE:ON/OFF がログに出る。
-    if (stable == LOW && oledEnabled) runCommand(faceEnabled ? "SET_FACE:OFF" : "SET_FACE:ON");
+    if (stable == LOW) {
+      pressed = true;
+    } else if (pressed) {
+      dualPrintln("### RESET button: restarting");
+      Serial.flush();
+      delay(100);
+      buttonRebootMark = BUTTON_REBOOT_MAGIC;
+      ESP.restart();
+    }
   }
   prevRaw = raw;
 }
