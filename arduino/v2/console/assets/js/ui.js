@@ -693,6 +693,7 @@ function renderFeatures() {
       sw.title = state.isConnected ? t(v ? 'common.on' : 'common.off') : '';
     }
   });
+  $('sdFailHint').hidden = !(state.isConnected && state.sdFail && state.sdEnabled !== false);
   renderGpsInfo();
 }
 

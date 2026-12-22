@@ -57,7 +57,7 @@
 // コンソールはこの 2 つを比べて、基板のファームが古ければ知らせる。
 static constexpr const char* FW_VERSION = "2.0.0";
 static constexpr const char* FW_BOARD   = "v2";
-static constexpr const char* FW_BUILD   = "2026-12-22d";
+static constexpr const char* FW_BUILD   = "2026-12-22e";
 
 // ==========================================
 //   設定
@@ -1321,6 +1321,8 @@ void printTriggerMode() {
 
 void printSdStatus() {
   dualPrintln(sdEnabled ? "SD:ON" : "SD:OFF");
+  // ON なのに記録できていないとき（カードが無い・読めない）は、それも知らせる。
+  if (sdEnabled && !sdReady) dualPrintln("SD: not recording (no card, or init failed)");
 }
 
 void printExtStatus() {
