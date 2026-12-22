@@ -56,6 +56,15 @@ ssh -p 3465 accel-kitchen@accel-kitchen.com "cd ~/app/cosmicray-monitor && git p
 - 自動にしたいときは cron に入れる（例: 10 分ごと。まだ入れていない）。
   `*/10 * * * * cd ~/app/cosmicray-monitor && git pull --ff-only -q`
 
+### いまの本番の状態（2026-12-22 夜。次の全体更新が済んだら、この節は消す）
+
+本番は `b7a285c`（master の 5e6f3d7）のまま、**4ch の画面の 7 ファイルだけ** `945ce01`（master の 016b6ec）のものにしてある。
+V2 の顔表示（3587ba1、FW 22c）は直しの途中なので、まだ公開していない。サーバーで `git checkout 945ce01 -- <7 ファイル>` とした。
+
+- サーバーの `git status` には、この 7 ファイル（`fourch.html`、`fourch-quality.html`、`assets/css/fourch.css`、`assets/js/fourch*.js`）が変更ありと出る。異常ではない。
+- 次の全体更新は、いつもの `git pull --ff-only` でよい（945ce01 に対して早送りできることは、反映のときに空実行で確かめた）。
+- 先に master の 4ch のファイルがさらに変わると pull が止まる。そのときは `git reset --hard HEAD` で 7 ファイルを戻してから pull する。
+
 ## 3. 戻す
 
 ```bash
