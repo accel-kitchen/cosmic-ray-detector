@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@600;700&display=swap">
   <link rel="stylesheet" href="assets/css/console.css?v=20261223">
-  <link rel="stylesheet" href="assets/css/fourch.css?v=20261219e">
+  <link rel="stylesheet" href="assets/css/fourch.css?v=20261222a">
 </head>
 <!-- 4ch 基板（cosmic-ray-detector-4ch）のコンソール。相手のファームは 4ch リポジトリの firmware/fourch（計測用）か
      firmware/fourch_console（調整だけの旧版）。プロトコルはそれぞれのスケッチの先頭のコメントが正。
@@ -23,6 +23,7 @@
     <span>DAC <b class="num" id="dacSt">--</b></span>
     <span>FW <b class="num" id="fw">--</b></span>
   </div>
+  <div class="f4-state" id="stateLine" aria-live="polite"></div>
   <div class="f4-spacer"></div>
   <button type="button" class="btn btn-primary btn-sm" id="btnUsb" data-t="connectUsb">USB でつなぐ</button>
   <button type="button" class="btn btn-line btn-sm" id="btnDemo" data-t="demo">デモ</button>
@@ -51,6 +52,7 @@
       <span class="f4-spacer"></span>
       <label><input type="checkbox" id="mBeep"><span data-t="pcBeep">PC で音を鳴らす</span></label>
       <button type="button" class="btn btn-line btn-sm" id="mSaveLog" data-t="saveLog">ログを保存</button>
+      <a class="btn btn-line btn-sm" href="fourch-quality.html" target="_blank" rel="noopener" title="Offline waveform quality review (Japanese)">波形品質 ↗</a>
       <button type="button" class="btn btn-line btn-sm" id="mAuto" data-t="autoSave">自動保存…</button>
       <span class="f4-hint" id="mAutoSt"></span>
     </div>
@@ -69,6 +71,23 @@
     <div class="f4-mch" id="mCh"></div>
 
     <div class="f4-mgrid">
+      <div class="f4-box f4-wide">
+        <div class="f4-boxhead">
+          <h2 data-t="fmTitle">位置の分布図</h2>
+          <label><span data-t="fmMode">座標</span><select id="fmMode"><option value="sum" data-t="fmModeSum">4 つの合計で割る</option><option value="pair" data-t="fmModePair">向かい合う組ごとに割る</option></select></label>
+          <label><span data-t="fmMin">波高の下限</span><input type="number" id="fmMin" min="0" max="16000" step="100" value="1500"></label>
+          <label><span data-t="fmWin">範囲</span><select id="fmWin"><option value="0" data-t="fmWinAll">始めから全部</option><option value="60" data-t="fmWin1">直近 1 分</option><option value="300" data-t="fmWin5">直近 5 分</option></select></label>
+          <label><span data-t="fmBins">細かさ</span><select id="fmBins"><option>50</option><option selected>75</option><option>110</option></select></label>
+          <label><input type="checkbox" id="fmLog" checked><span data-t="fmLogC">色を対数に</span></label>
+          <span class="f4-spacer"></span>
+          <button type="button" class="btn btn-line btn-sm" id="fmClear" data-t="fmClear">分布図だけ消す</button>
+          <button type="button" class="btn btn-line btn-sm" id="fmPng" data-t="hPng">PNG を保存</button>
+        </div>
+        <div class="f4-flood"><canvas id="flood"></canvas></div>
+        <p class="f4-hint" id="fmInfo"></p>
+        <p class="f4-hint" data-t="fmNote"></p>
+      </div>
+
       <div class="f4-box f4-wide">
         <div class="f4-boxhead">
           <h2 data-t="histTitle">波高分布</h2>
@@ -201,6 +220,18 @@
     <div class="f4-banner" id="sOldFw" hidden><span data-t="oldFwSet"></span></div>
     <section class="f4-set">
       <div class="f4-box">
+        <h2 data-t="rawTitle">4ch 生波形の保存（RAW4・診断）</h2>
+        <p class="f4-hint" data-t="rawLead"></p>
+        <div class="f4-ctl-row"><span class="f4-seg" id="rawMode"><button type="button" data-v="OFF" data-need-meas data-t="rawOff">OFF</button><button type="button" data-v="ALL" data-need-meas data-t="rawAll">全件</button><button type="button" data-v="EVERY" data-need-meas data-t="rawEvery">間引き</button></span>
+          <input type="number" id="rawN" min="2" max="10000" step="1" value="10" style="width:5em"><span class="unit">件に 1 件</span></div>
+        <div class="f4-ctl-row"><span class="f4-lbl" data-t="rawNoise">無トリガーの波形</span><input type="number" id="rawNoise" min="0" max="3600" step="1" value="0" style="width:5em"><span class="unit" data-t="rawNoiseUnit">秒ごと</span>
+          <button type="button" class="btn btn-line btn-sm" id="rawNoiseSet" data-t="rawNoiseSet" data-need-meas>設定</button></div>
+        <p class="f4-hint" id="rawNow"></p>
+        <p class="f4-hint" id="rawCap"></p>
+        <p class="f4-hint" data-t="rawNote"></p>
+      </div>
+
+      <div class="f4-box">
         <h2 data-t="setTrigTitle">トリガー</h2>
         <div class="f4-ctl-row"><span class="f4-lbl" data-t="trigSrc">トリガー元</span>
           <span class="f4-seg" id="sTrigSrc"><button type="button" data-v="ADC" data-need-meas>ADC</button><button type="button" data-v="CMP" data-need-meas>CMP</button></span>
@@ -216,6 +247,20 @@
           <p class="f4-hint" data-t="deadLead"></p>
           <div class="f4-ctl-row"><input type="number" id="deadN" min="0" max="100000" step="50" value="300"><span class="unit">µs</span><button type="button" class="btn btn-line btn-sm" id="deadSet" data-t="deadSet">設定</button><span class="f4-hint" id="deadCur">--</span></div>
         </div>
+      </div>
+
+      <div class="f4-box">
+        <h2 data-t="memoTitle">測定メモ</h2>
+        <p class="f4-hint" data-t="memoNote"></p>
+        <div class="f4-ctl-row"><span class="f4-lbl" data-t="memo_head">ヘッド ID（CH ごと）</span><input type="text" id="memo_head" class="f4-memo" maxlength="160" autocomplete="off"></div>
+        <div class="f4-ctl-row"><span class="f4-lbl" data-t="memo_crystal">結晶・シンチレーター</span><input type="text" id="memo_crystal" class="f4-memo" maxlength="160" autocomplete="off"></div>
+        <div class="f4-ctl-row"><span class="f4-lbl" data-t="memo_dist">設置距離・向き</span><input type="text" id="memo_dist" class="f4-memo" maxlength="160" autocomplete="off"></div>
+        <div class="f4-ctl-row"><span class="f4-lbl" data-t="memo_cable">ケーブル</span><input type="text" id="memo_cable" class="f4-memo" maxlength="160" autocomplete="off"></div>
+        <div class="f4-ctl-row"><span class="f4-lbl" data-t="memo_trim">トリマの位置</span><input type="text" id="memo_trim" class="f4-memo" maxlength="160" autocomplete="off"></div>
+        <div class="f4-ctl-row"><span class="f4-lbl" data-t="memo_src">線源・配置</span><input type="text" id="memo_src" class="f4-memo" maxlength="160" autocomplete="off"></div>
+        <div class="f4-ctl-row"><span class="f4-lbl" data-t="memo_note">その他</span><input type="text" id="memo_note" class="f4-memo" maxlength="160" autocomplete="off"></div>
+        <div class="f4-ctl-row"><span class="f4-lbl"></span><button type="button" class="btn btn-line btn-sm" id="memoClear" data-t="memoClear">メモを空にする</button></div>
+        <p class="f4-hint" id="memoAuto"></p>
       </div>
 
       <div class="f4-box">
@@ -276,6 +321,6 @@
   </div>
 </main>
 
-<script src="assets/js/fourch.js?v=20261219e"></script>
+<script src="assets/js/fourch.js?v=20261222a"></script>
 </body>
 </html>

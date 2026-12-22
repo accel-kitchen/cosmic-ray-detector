@@ -30,7 +30,7 @@ const TEXT = {
     srcHintAnd1: 'AND は 2 つ以上選んだときだけ働きます（1 つだけなら OR と同じ）。',
     srcHintOld: 'この基板のファームはトリガー元を 1 つしか選べません（複数選択・AND/OR は firmware/fourch の 2026-12-19j 以降）。',
     srcName: { adc: 'CH{n} の ADC', cmp: 'CH{n} の比較器' }, srcJoinOr: ' / ', srcJoinAnd: ' と ',
-    scopeNote: '縦軸は ESP32 の ADC の生の値（0〜4095、右は較正した mV）。波形は整形後（ANA_OUT）。破線はソフトトリガーの水準で、つまんで上下に動かせます。点線の VTH はアンプ出力（整形前）と比べる値なので、パルスの高さは波形と同じではありません（ベースラインとの位置関係だけ見てください）。比較器をトリガー元にしたときの位置は ±0.4 ms ほどずれます。表示する CH を減らすと 1 点の間隔が縮みます（12 µs × CH 数。ADC 全体の限界が 12 µs / 点なので、1 CH のときが最速）。比較器と ADC を AND にするときは、ADC のほうが整形で遅れて超える（見積もり: 数十 µs）ので幅を広めに。',
+    scopeNote: '縦軸は ESP32 の ADC の生の値（0〜4095、右は較正した mV）。波形は整形後（ANA_OUT）。破線はソフトトリガーの水準で、つまんで上下に動かせます。点線の VTH はアンプ出力（整形前）と比べる値なので、パルスの高さは波形と同じではありません（ベースラインとの位置関係だけ見てください）。比較器をトリガー元にしたときの位置は、1 点の間隔（12 µs × CH 数）と、比較器の時刻を最も近い標本に置く分だけ不確かです（TEST パルスの実測では ADC のしきい値超えが比較器より 20〜50 µs 遅れた。実パルスは要確認）。複数 CH を表示すると、点は CH ごとに 12 µs ずつずれた時刻にあり、横軸は単一の ADC ソースならそのトリガー CH の点を 0 に、それ以外（AND・比較器・フリーラン）は周回の先頭を 0 にしています。表示する CH を減らすと 1 点の間隔が縮みます（12 µs × CH 数。ADC 全体の限界が 12 µs / 点なので、1 CH のときが最速）。比較器と ADC を AND にするときは、ADC のほうが整形で遅れて超える（見積もり: 数十 µs）ので幅を広めに。',
     baseline: 'ベースライン', cmpRate: '比較器（TRIG）', swRate: 'ソフトトリガー', duty: 'TRIG が High の割合', cmpInWf: '波形で比較器が反応',
     notSampled: '—（オシロに出していない）', perS: '/s', show: 'オシロに出す',
     vthHint: 'VTH はアンプ出力（整形前）と比べる。比較器が切り替わる点は ADC のベースライン（{b} mV）とずれるので、VTH スキャンで確かめてから決めてください。',
@@ -51,11 +51,15 @@ const TEXT = {
     avGo: '自動調整する', avLater: 'あとで', avBtn: 'VTH を自動調整（4 CH）',
     avNote: 'CH ごとに VTH を掃引し、ノイズで反応する範囲の上端 + 20 mV に設定します（各 CH の「VTH を掃引」の「静かな点 + 20」と同じ規則）。結果は HV・温度・待ち時間で動くので、条件が変わったらやり直してください。基板には書き込みません — 気に入ったら「設定を基板に保存」を押してください（保存しないと次の起動は 2000 mV）。',
     avNeedScope: 'オシロを動かしているときだけ自動調整できます（計測を止めて掃引するため）。',
-    avRunning: 'CH{c} を掃引中…（{n} / 4）', avStopped: '中止しました。', avDone: '終わりました: {list}。',
+    avRunning: 'CH{c} を掃引中…（{n} / 4）', avStopped: '中止しました。', avAllFail: 'どの CH も調整できませんでした。VTH は元のまま（2000 mV なら比較器は何も数えません）。', avDone: '終わりました: {list}。',
     avOne: 'CH{c} {v} mV', avFail: 'CH{c} 決まらず（2000 のまま）',
     avSaveHint: ' 基板に保存するには「設定を基板に保存」を押してください。',
     avResets: '自動調整のあと、基板は計数を最初からやり直します（RESET と同じ）。続けますか？',
     avFwRunning: '基板が全 CH の VTH を合わせています（約 15 秒。この間、計数は止まります）…',
+    avCancelled: '自動調整は始まらなかった（{why}）。', avPartial: '一部の CH は調整できなかった（{list}）。その CH は元の VTH のまま。',
+    stCount: '計数中', stSrcEff: '実効トリガー {e}', stSrcReq: '（要求 {r}。比較器は全 CH の VTH が揃うまで使われず ADC で数えている）', stCh: 'CH {m}',
+    stAuto: '自動調整中 {c} / 4・計数対象外', stAutoPend: '自動調整の待機中（HV / 条件待ち）・計数対象外', stScope: 'スコープ中・計数停止', stStop: '計数停止中', stIdle: '未接続', stStale: '最終受信 {t}（{s} 秒前）', stFail: '調整失敗 CH {m}', stDemo: 'デモ',
+    scopeVthTag: '整形前', thrDiff: '基線から',
     ledTitle: 'LED の明るさ・光らせ方', ledLevel: '明るさ', ledMs: '点灯時間', ledMode: '光り方', ledFlat: '一定', ledHeight: '波高で変える', ledMin: '光る条件',
     ledMin1: 'すべてのイベント', ledMin2: '2 CH 以上', ledMin3: '3 CH 以上', ledMin4: '4 CH 全部', ledTest: '試しに光らせる',
     ledCur: '基板: 明るさ {l} / 64、{ms} ms、{m}、{n} CH 以上', ledModeFlat: '一定', ledModeHeight: '波高で明るさが変わる（暗 1/4 〜 全開）',
@@ -84,12 +88,15 @@ const TEXT = {
     noTest: 'TEST パルスを除く', resetRun: 'RESET（数え直す）', pcBeep: 'PC で音を鳴らす', saveLog: 'ログを保存',
     autoSave: '自動保存…', autoStop: '自動保存を止める', autoSt: '{f} に {n} 行', autoErr: '自動保存に失敗したので止めました: {m}',
     stEvents: 'イベント', stElapsed: '経過', stLive: '有効時間', stRate: '全体の計数率', stM2: '2ch 以上', stEnv: '気温・湿度', stTrig: 'トリガー',
-    boardN: '基板の通し番号 {n}', lost: '取りこぼし {n}', deadPct: 'デッド {p} %', perSecU: '/s',
+    boardN: '基板の通し番号 {n}', lost: '基板の取りこぼし {n}', deadPct: 'デッド {p} %', perSecU: '/s',
     discardConfirm: 'まだ保存していないイベントが {n} 件あります（「ログを保存」も自動保存もしていません）。つなぎ直すとこのページの記録は消えます。消してつなぎますか？',
     scopeStopsRun: 'オシロを動かしているあいだ、基板は計数を止めます（止めた時間はデッドタイムに入ります）。オシロを動かしますか？「キャンセル」なら止めたまま調整の画面を開きます。',
     unloadUnsaved: 'まだ保存していないイベントがあります。',
     resetConfirm2: '基板の計数・時刻・デッドタイムを 0 に戻し、このページの集計（波高分布・計数率の移り変わり・最近のイベント）も消します。受け取ったログの行は消さず、新しい見出しの行が続きます（SD のファイルも同じ）。よいですか？',
     chCount: '数', chRate: '計数率', chMean: '平均の波高', chOff: 'トリガーに使っていない',
+    fmTitle: '位置の分布図', fmMode: '座標', fmModeSum: '4 つの合計で割る', fmModePair: '向かい合う組ごとに割る', fmMin: '波高の下限', fmWin: '範囲', fmWinAll: '始めから全部', fmWin1: '直近 1 分', fmWin5: '直近 5 分', fmBins: '細かさ', fmLogC: '色を対数に', fmClear: '分布図だけ消す',
+    fmNote: '4 面から読む検出器用（CH1 の向かいが CH3、CH2 の向かいが CH4）。1 イベントが 1 点で、明るい側のチャンネルへ寄る。「4 つの合計で割る」は (CH1 − CH3) / 合計 と (CH2 − CH4) / 合計 で、下限は 4 つの合計にかかる。「組ごとに割る」は (CH1 − CH3) / (CH1 + CH3) と (CH2 − CH4) / (CH2 + CH4) で、下限は両方の組の和にかかる（光が 4 面に届くようになってから使う）。飽和・重なりのあるイベントは入れない。上下左右はチャンネルの並びで、実物とは裏返しのことがある。',
+    fmInfo: '{n} 件を表示（除外: 飽和・重なり {b}、下限以下 {l}）', fmAt: ' · 横 {x}、縦 {y}: {c} 件', fmWait: 'イベントを待っています', fmCap: ' · 新しい {k} 件だけを保持',
     histTitle: '波高分布', binW: 'ビン幅', hMult: '対象', multAll: 'すべて', multM2: '2ch 以上のイベント', logY: '縦軸を対数に',
     histNote: '横軸はベースラインからの高さ（ADC のカウント、0〜4095）。そのチャンネルがトリガーしたイベントだけを入れます。',
     histNote2: 'ドラッグでその範囲を拡大、ダブルクリックで全体に戻ります（4 つの CH で共通）。「ピーク」を押してから（または Shift を押しながら）ドラッグすると、その範囲の重心・半値幅・正味の件数を下に出します。バックグラウンドは範囲の両端のビンを結んだ直線で、ピーク中にクリックすると消えます。基準の分布は有効時間の比 s で合わせて重ねたり引いたりします。引くときの誤差棒は √(n + s²·r)（n いまの件数、r 基準の件数）で、縦軸は線形にします。「分布だけ消す」のあとは、計数率と基準の比を消したときからの有効時間で計算します。',
@@ -98,7 +105,7 @@ const TEXT = {
     hRefT: '基準の分布', hRefHold: 'いまの分布を基準にする', hRefLoad: '基準を読み込む', hRefDrop: '基準を外す', hRefShow: '表示', hRefNone: 'なし', hRefOver: '重ねる', hRefSub: '引く',
     hClearConfirm: '波高分布だけを消します（件数・計数率・計数率の移り変わり・ログはそのまま、基準の分布も残ります）。よいですか？',
     clsNoTest: 'TEST 除く', clsTest: 'TEST 含む',
-    refNone: '基準なし', refInfo: '基準: 有効 {s} s、{d}、{src}', refFromHold: 'いまの分布から', refRatio: 's = {s}',
+    refDemo: '基準はデモ（模擬）の分布です。測定ではありません', refNone: '基準なし', refInfo: '基準: 有効 {s} s、{d}、{src}', refFromHold: 'いまの分布から', refRatio: 's = {s}',
     refClassDiff: '基準の対象（{a}）がいまの表示（{b}）と違います',
     refHeld: 'いまの分布を基準にしました（有効 {s} s）。', refLoaded: '{f} を基準にしました（有効 {s} s）。',
     refBad: '基準として読めませんでした: {m}', refEmpty: 'まだ基準にする分布がありません（有効時間が 0 か、件数が 0）。',
@@ -116,14 +123,23 @@ const TEXT = {
     logCapNote: 'このページが覚えておくログは最新の 50 万行までです（それより古い行は「ログを保存」に入りません）。長い計測は「自動保存」でフォルダを選んでください（約 10 秒ごとに追記）。',
     savedLog: '{n} 行を保存しました。', nothingToSave: 'まだ保存する行がありません。', reboot: '基板が再起動したようです（時刻が戻った）。集計は続けます。',
     // ---- settings view
+    rawTitle: '4ch 生波形の保存（RAW4・診断）', rawLead: '通常の計数・同時計数はそのまま、イベントごとに CH1〜CH4 すべての生の ADC 値（グループ先頭の周回を 0 として −12〜+11 の 24 周回）を一緒に送ります。同じイベントに別の波高推定法をあとで当てるための診断機能です（既定 OFF、電源を切ると OFF に戻ります）。表示 CH の選択や ADC の取得対象とは無関係で、4ch の同時取得は変わりません。', rawOff: 'OFF', rawAll: '全件', rawEvery: '間引き', rawEveryN: '{n} 件に 1 件', rawNoise: '無トリガーの波形（雑音・基線用）', rawNoiseSet: '設定', rawNoiseUnit: '秒ごと（0 = なし）', rawNow: '状態: {m}。対象のグループ {seen}、波形 {q}（送出 {sent}）、キュー満杯で省略 {dq}、ホスト低速で省略 {dh}、無トリガー窓 {nz}（省略 {nd}）。', rawCap: '容量の目安: 1 件あたり約 {b} バイト（実測 {mb} バイト）、いまのイベント率 {r}/s で約 {kb} kB/s、150 分で約 {mb150} MB（見積もり）。', rawNote: '波形を省いても基板はイベントを数え続けます（省いた理由は RAW4X 行）。ただし PC が読まない・読み遅れると、イベント行そのものが PC の記録から欠けることがあります（R8 では受信を 60 秒止めて 613 件が欠番、RAW4 行 1 本が途中で切れた）。このページは受信側の欠番と壊れた行を数えて「計測」タブに出し、欠番・再起動・設定変更をまたぐ区間では計数率と基準の重ね合わせ・差引きを出しません（件数のみ）。保存したログの検算は tools/raw4.py（起動 ID・RESET 回数・イベント番号と基板時刻で結合し、欠番・壊れた行を数える）。',
+    rxMiss: '受信欠番 {m} 件（{g} か所）', rxBad: '壊れた行 {n}', rxDup: '重複行 {n}', rxBack: '番号の巻き戻り {n}',
+    brkGap: '受信欠番（イベント {a} → {b}、{m} 件）', brkBack: '再起動か番号の巻き戻り（{a} → {b}、RESET:OK なし）', brkSet: '設定の変更（{w}）', brkFit: 'FIT4 の記録不足（{m} / {n} 件）',
+    noRateHist: 'この分布は件数のみ: {r}。この区間の有効時間は数えた行と対応しないので、率・基準の重ね合わせ / 差引き・基準にすることはしません（「分布だけ消す」から先は新しい区間）。',
+    noRateRun: '率なし（{r}）。RESET で数え直すと出ます', noRateMore: ' ほか {n} 件',
+    covFit: 'FIT4 あり {m} / {n} 件（イベント {a}〜{b}）', covRaw: 'このページで受け取った RAW4: {m} / {n} 件のイベント（イベント {a}〜{b}、RAW4X で省略 {x}、壊れた行 {bad}）。',
+    refErrInvalid: 'この CSV は有効時間を復元できない区間のものです（{w}）。件数だけの分布なので、有効時間の比で合わせる基準には使えません', rawNoBoard: 'このファームは RAW4 に対応していません（build o 以降）。',
     setTrigTitle: 'トリガー', trigSrc: 'トリガー元', set: '設定', boardNow: '基板: {v}',
     trigSrcNote: 'ADC = 標本化した波形がしきい値 THR を超えたとき（ソフトトリガー）。CMP = 比較器の出力 TRIG が立ち上がったとき。CMP にする前に「調整」で VTH をノイズより上に決めてください。',
     coinWin: '同時とみなす幅', coinNote: '最初のトリガーからこの時間内にトリガーしたチャンネルを 1 つのイベント（1 行）にまとめます（10〜20000 µs）。',
     chMask: 'トリガーに使う CH',
     setOutTitle: '表示・音・振動・SD', swSD: 'SD に記録', swOLED: 'OLED 表示', swLED: 'LED', swBUZZER: 'ブザー', swVIB: '振動', swFIT: '波高の当てはめ（FIT4、h 版から）', swAUTOVTH: '起動時に VTH を自動で合わせる（m 版から。PC なしでも）',
-    hSrc: '波高', hSrcMax: '最大値法', hSrcFit: '当てはめ（FIT4）', hSrcNoFit: '当てはめの値がありません。設定タブの「波高の当てはめ」を ON にしてください（ファーム h 版から）。',
+    hSrc: '波高', hSrcMax: '最大値法', hSrcFit: '当てはめ（FIT4）', hFitPartial: 'FIT の値があるのは、このヒストグラムの {n} 件中 {m} 件だけです。FIT の率は出さず、件数だけ表示します。', hSrcNoFit: '当てはめの値がありません。設定タブの「波高の当てはめ」を ON にしてください（ファーム h 版から）。',
     beepTitle: 'ブザーの音の高さ', low: '低い', high: '高い', length: '長さ', beepTest: '試しに鳴らす', beepCur: '基板: {a}〜{b} Hz、{c} ms',
     vibTitle: '振動の長さ', short: '短い', long: '長い', vibTest: '試しに振動', vibCur: '基板: {a}〜{b} ms',
+    memoTitle: '測定メモ', memoNote: '保存する CSV・波形・ログの先頭に付きます（このブラウザーに残ります）。空欄は「不明」と書きます。次の自動欄は基板の応答から作ります。', memoClear: 'メモを空にする',
+    memo_head: 'ヘッド ID（CH ごと）', memo_crystal: '結晶・シンチレーター', memo_dist: '設置距離・向き', memo_cable: 'ケーブル', memo_trim: 'トリマの位置', memo_src: '線源・配置', memo_note: 'その他',
     outNote: 'パルスが高いほど音は高く、振動は長くなります（波高 30〜4000 カウントを対数で割り当て）。ここの設定は基板にすぐ保存されます。',
     badBeep: '低い音は 50 Hz 以上、高い音はそれより上で 20000 Hz まで、長さは 1〜500 ms にしてください。', badVib: '1 ≦ 短い ≦ 長い ≦ 2000 ms にしてください。',
     badCoin: '10〜20000 µs にしてください。', badTest: '回数は 1〜100000、間隔は 15〜60000 ms にしてください。',
@@ -154,7 +170,7 @@ const TEXT = {
     srcHintAnd1: 'AND works with two or more sources (with one it is the same as OR).',
     srcHintOld: 'This board firmware takes one trigger source only (several sources and AND/OR need firmware/fourch 2026-12-19j or later).',
     srcName: { adc: 'CH{n} ADC', cmp: 'CH{n} comparator' }, srcJoinOr: ' / ', srcJoinAnd: ' + ',
-    scopeNote: 'Y = raw ESP32 ADC counts (0-4095; right axis: calibrated mV), after the shaper (ANA_OUT). Dashed lines: software trigger levels, drag them up or down. Dotted VTH lines compare with the amplifier output (before the shaper), so pulse heights differ from the trace; only their position relative to the baseline is meaningful. With a comparator as the source, the trigger position is off by up to about 0.4 ms. Showing fewer channels shortens the sampling interval (12 µs x number of channels; the ADC allows 12 µs per sample in total, so one channel is the fastest). When ANDing a comparator with an ADC, the ADC crosses later because of the shaper (estimate: tens of µs), so use a wider window.',
+    scopeNote: 'Y = raw ESP32 ADC counts (0-4095; right axis: calibrated mV), after the shaper (ANA_OUT). Dashed lines: software trigger levels, drag them up or down. Dotted VTH lines compare with the amplifier output (before the shaper), so pulse heights differ from the trace; only their position relative to the baseline is meaningful. With a comparator as the source the position is uncertain by the sample interval (12 µs x channels) plus the nearest-sample mapping (measured on TEST pulses: the ADC crossing lags the comparator by 20-50 us; real pulses 要確認). With several channels shown, their samples are 12 µs apart in time: the x axis puts the sample of the trigger channel at 0 for a single ADC source, and the start of the round at 0 otherwise (AND, comparator, free run). Showing fewer channels shortens the sampling interval (12 µs x number of channels; the ADC allows 12 µs per sample in total, so one channel is the fastest). When ANDing a comparator with an ADC, the ADC crosses later because of the shaper (estimate: tens of µs), so use a wider window.',
     baseline: 'Baseline', cmpRate: 'Comparator (TRIG)', swRate: 'Software trigger', duty: 'TRIG high fraction', cmpInWf: 'Comparator fired in waveforms',
     notSampled: '— (not shown in the scope)', perS: '/s', show: 'Show in scope',
     vthHint: 'VTH compares with the amplifier output (before the shaper). Where the comparator switches differs from the ADC baseline ({b} mV): check it with a VTH scan first.',
@@ -175,11 +191,15 @@ const TEXT = {
     avGo: 'Auto-adjust', avLater: 'Later', avBtn: 'Auto-adjust VTH (4 CH)',
     avNote: 'Scans VTH of every channel and sets it to the top of the range where the comparator reacts to noise + 20 mV (the same rule as "quiet + 20" of each channel\'s VTH scan). The result moves with HV, temperature and dwell time, so repeat it when conditions change. Nothing is written to the board\'s flash: press "Save settings to board" to keep it (otherwise the next boot starts at 2000 mV).',
     avNeedScope: 'Auto-adjust works only while the scope is running (counting is paused during the scan).',
-    avRunning: 'Scanning CH{c}... ({n} / 4)', avStopped: 'Stopped.', avDone: 'Done: {list}.',
+    avRunning: 'Scanning CH{c}... ({n} / 4)', avStopped: 'Stopped.', avAllFail: 'No channel could be adjusted. VTH stays as it was (at 2000 mV the comparators count nothing).', avDone: 'Done: {list}.',
     avOne: 'CH{c} {v} mV', avFail: 'CH{c} not found (stays at 2000)',
     avSaveHint: ' Press "Save settings to board" to keep it.',
     avResets: 'After the adjustment the board counts from zero again (as RESET). Continue?',
     avFwRunning: 'The board is setting VTH of every channel (about 15 s; counting is paused)...',
+    avCancelled: 'The automatic adjustment did not start ({why}).', avPartial: 'Some channels could not be adjusted ({list}); they keep their old VTH.',
+    stCount: 'Counting', stSrcEff: 'effective trigger {e}', stSrcReq: '(requested {r}; the comparator is not used until every enabled channel has a VTH, ADC is counting)', stCh: 'CH {m}',
+    stAuto: 'Automatic adjustment {c} / 4 - not counting', stAutoPend: 'Automatic adjustment pending (waiting for HV / conditions) - not counting', stScope: 'Scope on - counting paused', stStop: 'Counting stopped', stIdle: 'Not connected', stStale: 'last data {t} ({s} s ago)', stFail: 'adjustment failed CH {m}', stDemo: 'demo',
+    scopeVthTag: 'pre-shaper', thrDiff: 'above baseline',
     ledTitle: 'LED brightness and behaviour', ledLevel: 'Brightness', ledMs: 'On time', ledMode: 'Style', ledFlat: 'Flat', ledHeight: 'By pulse height', ledMin: 'Light when',
     ledMin1: 'every event', ledMin2: '2 or more CH', ledMin3: '3 or more CH', ledMin4: 'all 4 CH', ledTest: 'Test flash',
     ledCur: 'board: level {l} / 64, {ms} ms, {m}, {n}+ CH', ledModeFlat: 'flat', ledModeHeight: 'brightness follows height (1/4 to full)',
@@ -208,12 +228,15 @@ const TEXT = {
     noTest: 'Leave out TEST pulses', resetRun: 'RESET (count again)', pcBeep: 'Beep on the PC', saveLog: 'Save log',
     autoSave: 'Auto-save…', autoStop: 'Stop auto-save', autoSt: '{n} lines in {f}', autoErr: 'Auto-save failed and was stopped: {m}',
     stEvents: 'Events', stElapsed: 'Elapsed', stLive: 'Live time', stRate: 'Total rate', stM2: '2ch or more', stEnv: 'Temp · humidity', stTrig: 'Trigger',
-    boardN: 'board count {n}', lost: 'lost {n}', deadPct: 'dead {p} %', perSecU: '/s',
+    boardN: 'board count {n}', lost: 'board lost {n}', deadPct: 'dead {p} %', perSecU: '/s',
     discardConfirm: '{n} events have not been saved yet ("Save log" or auto-save). Connecting again clears this page\'s log. Clear it and connect?',
     scopeStopsRun: 'While the scope runs the board stops counting (that time goes into the dead time). Run the scope? "Cancel" opens the tuning view with the scope stopped.',
     unloadUnsaved: 'Some events have not been saved yet.',
     resetConfirm2: 'Set the board\'s event count, time and dead time to 0 and clear this page\'s statistics (histograms, rate history, latest events)? The received log lines are kept; new header lines follow (as on the SD card).',
     chCount: 'Count', chRate: 'Rate', chMean: 'Mean height', chOff: 'not used for triggering',
+    fmTitle: 'Position map', fmMode: 'Coordinates', fmModeSum: 'divide by the sum of four', fmModePair: 'divide by each opposite pair', fmMin: 'Lower limit', fmWin: 'Range', fmWinAll: 'whole run', fmWin1: 'last 1 min', fmWin5: 'last 5 min', fmBins: 'Bins', fmLogC: 'Log colour', fmClear: 'Clear map',
+    fmNote: 'For a detector read from four sides (CH1 opposite CH3, CH2 opposite CH4). One event = one point, pulled towards the brighter channel. "Sum of four": (CH1 - CH3) / sum and (CH2 - CH4) / sum, the limit applies to the sum of four. "Each opposite pair": (CH1 - CH3) / (CH1 + CH3) and (CH2 - CH4) / (CH2 + CH4), the limit applies to both pair sums (for use once light reaches all four sides). Saturated and overlapping events are left out. The orientation follows the channel order and can be a mirror image of the real block.',
+    fmInfo: '{n} events shown (left out: saturated / overlapping {b}, below the limit {l})', fmAt: ' · x {x}, y {y}: {c} events', fmWait: 'Waiting for events', fmCap: ' · only the latest {k} events are kept',
     histTitle: 'Pulse heights', binW: 'Bin', hMult: 'Events', multAll: 'all', multM2: '2ch or more', logY: 'Log y',
     histNote: 'x = height above the baseline (ADC counts, 0-4095). A channel\'s histogram holds only the events in which that channel triggered.',
     histNote2: 'Drag to zoom to a range, double-click to show all (shared by the four channels). With "Peak" pressed (or Shift held) a drag reports the centroid, FWHM and net counts of that range below the plot; the background is the straight line between the range\'s end bins. A click in peak mode removes it. The reference is scaled by the live-time ratio s to overlay or subtract it; when subtracting, the error bars are √(n + s²·r) (n current counts, r reference counts) and the y axis is linear. After "Clear histograms" rates and the ratio use the live time since that clear.',
@@ -222,7 +245,7 @@ const TEXT = {
     hRefT: 'Reference', hRefHold: 'Hold current as reference', hRefLoad: 'Load reference', hRefDrop: 'Drop reference', hRefShow: 'Show', hRefNone: 'none', hRefOver: 'overlay', hRefSub: 'subtract',
     hClearConfirm: 'Clear the pulse-height histograms only? Counts, rates, rate history, the log and the reference are kept.',
     clsNoTest: 'no TEST', clsTest: 'with TEST',
-    refNone: 'no reference', refInfo: 'reference: live {s} s, {d}, {src}', refFromHold: 'held from this page', refRatio: 's = {s}',
+    refDemo: 'the reference is a DEMO (simulated) distribution, not a measurement', refNone: 'no reference', refInfo: 'reference: live {s} s, {d}, {src}', refFromHold: 'held from this page', refRatio: 's = {s}',
     refClassDiff: 'reference events ({a}) differ from the current view ({b})',
     refHeld: 'Holding the current histograms as reference (live {s} s).', refLoaded: 'Reference loaded from {f} (live {s} s).',
     refBad: 'Could not read the reference: {m}', refEmpty: 'Nothing to hold yet (live time or counts are 0).',
@@ -240,14 +263,23 @@ const TEXT = {
     logCapNote: 'The page keeps the latest 500 000 log lines (older ones are not in "Save log"). For long runs choose a folder with "Auto-save" (appends about every 10 s).',
     savedLog: 'Saved {n} lines.', nothingToSave: 'Nothing to save yet.', reboot: 'The board seems to have restarted (its time went back). Statistics go on.',
     // ---- settings view
+    rawTitle: '4ch raw waveforms (RAW4, diagnostics)', rawLead: 'Counting and coincidence are unchanged; for each event the board also sends the raw ADC counts of ALL four channels (24 rounds, -12..+11 around the group\'s first round) so that other height estimators can be tried later on the very same events. Default OFF, back to OFF at power-up. Independent of the channels shown and of what the ADC reads: 4-channel simultaneous acquisition is not changed.', rawOff: 'OFF', rawAll: 'All', rawEvery: 'Every Nth', rawEveryN: '1 in {n}', rawNoise: 'Trigger-free windows (noise / baseline)', rawNoiseSet: 'Set', rawNoiseUnit: 's apart (0 = none)', rawNow: 'State: {m}. Groups seen {seen}, waveforms {q} (sent {sent}), skipped: queue full {dq}, host slow {dh}; trigger-free windows {nz} (skipped {nd}).', rawCap: 'Size: about {b} bytes per event (measured {mb} bytes), at {r} events/s about {kb} kB/s, about {mb150} MB in 150 min (estimate).', rawNote: 'When a waveform is skipped the board still counts the event (the RAW4X line gives the reason). But when the PC does not read, or reads too slowly, event lines themselves can be missing from the PC log (R8: 60 s without reading left 613 event numbers missing and one RAW4 line cut short). This page counts missing event numbers and broken lines on the receiving side (Measure tab) and shows no rate and no reference overlay / subtraction for an interval that spans a gap, a restart or a settings change (counts only). Check a saved log with tools/raw4.py (joined by boot id + RESET count + event number + board time; counts gaps and broken lines).',
+    rxMiss: 'missing on the PC {m} ({g} gaps)', rxBad: 'broken lines {n}', rxDup: 'duplicate lines {n}', rxBack: 'number went back {n}',
+    brkGap: 'gap on the PC side (event {a} -> {b}, {m} missing)', brkBack: 'restart or event number went back ({a} -> {b}, no RESET:OK)', brkSet: 'settings changed ({w})', brkFit: 'incomplete FIT4 coverage ({m} of {n})',
+    noRateHist: 'These histograms are counts only: {r}. The live time of this interval does not match the lines counted, so no rate, no reference overlay / subtraction and no holding as a reference ("Clear histograms" starts a new interval).',
+    noRateRun: 'no rate ({r}); RESET counts again', noRateMore: ' and {n} more',
+    covFit: 'FIT4 for {m} of {n} events (events {a}-{b})', covRaw: 'RAW4 received by this page: {m} of {n} events (events {a}-{b}; skipped by RAW4X {x}; broken lines {bad}).',
+    refErrInvalid: 'this CSV covers an interval whose live time cannot be restored ({w}); it holds counts only and cannot be a reference scaled by the live-time ratio', rawNoBoard: 'This firmware has no RAW4 (build o or later).',
     setTrigTitle: 'Trigger', trigSrc: 'Source', set: 'Set', boardNow: 'board: {v}',
     trigSrcNote: 'ADC = the sampled waveform goes above THR (software trigger). CMP = a rising edge of the comparator output TRIG. Before choosing CMP set VTH above the noise in Tune.',
     coinWin: 'Coincidence window', coinNote: 'Channels that trigger within this time of the first trigger form one event (one line); 10-20000 µs.',
     chMask: 'Channels that trigger',
     setOutTitle: 'Display, sound, vibration, SD', swSD: 'SD logging', swOLED: 'OLED display', swLED: 'LEDs', swBUZZER: 'Buzzer', swVIB: 'Vibration', swFIT: 'Pulse-height template fit (FIT4, build h on)', swAUTOVTH: 'Set VTH automatically at every boot (build m on; works without a PC)',
-    hSrc: 'Height', hSrcMax: 'Max method', hSrcFit: 'Template fit (FIT4)', hSrcNoFit: 'No fitted heights yet. Turn on "Pulse-height template fit" in the Settings tab (firmware build h or later).',
+    hSrc: 'Height', hSrcMax: 'Max method', hSrcFit: 'Template fit (FIT4)', hFitPartial: 'Fitted heights exist for only {m} of the {n} events in these histograms. No rate is shown for the fit; counts only.', hSrcNoFit: 'No fitted heights yet. Turn on "Pulse-height template fit" in the Settings tab (firmware build h or later).',
     beepTitle: 'Buzzer pitch', low: 'Low', high: 'High', length: 'Length', beepTest: 'Test beep', beepCur: 'board: {a}-{b} Hz, {c} ms',
     vibTitle: 'Vibration length', short: 'Short', long: 'Long', vibTest: 'Test vibration', vibCur: 'board: {a}-{b} ms',
+    memoTitle: 'Measurement memo', memoNote: 'Written at the top of saved CSV / waveform / log files (kept in this browser). Empty fields are written as "unknown". The automatic lines below come from the board.', memoClear: 'Clear the memo',
+    memo_head: 'Head ID (per channel)', memo_crystal: 'Crystal / scintillator', memo_dist: 'Distance / orientation', memo_cable: 'Cable', memo_trim: 'Trimmer positions', memo_src: 'Source / arrangement', memo_note: 'Other',
     outNote: 'Higher pulses give a higher pitch and a longer vibration (heights 30-4000 counts mapped on a log scale). These settings are saved on the board at once.',
     badBeep: 'Low >= 50 Hz, high above low and <= 20000 Hz, length 1-500 ms.', badVib: '1 <= short <= long <= 2000 ms.',
     badCoin: 'Use 10-20000 µs.', badTest: 'Count 1-100000, interval 15-60000 ms.',
@@ -312,6 +344,7 @@ const S = {
   dev: null, test: null, time: null, beep: null, vibms: null, ledcfg: null,
   cfgGot: 0, avDismissed: false,
   sw: { SD: null, OLED: null, LED: null, BUZZER: null, VIB: null, FIT: null, AUTOVTH: null },
+  rw4: { cfg: null, stat: null, bytes: 0, n: 0, x: 0, nz: 0, bad: 0 },   // RAW4 diagnostics (build o); per connection
   run: null,               // statistics of this run (newRun)
   lcShow: [true, true, true, true, true, true],         // light curve: CH1-4, total, >=2ch
   save: { lines: [], dropped: 0, setup: [], hasHeader: false, demo: false, pending: [], fh: null, fname: '', written: 0, busy: false, timer: null },
@@ -412,11 +445,11 @@ function onLine(line) {
   S.lastRx = Date.now();
   if (line.startsWith('WF4,')) { log(line); return onWf(line); }
   if (line.startsWith('ST4,')) { log(line); return onSt(line); }
-  if (line.startsWith('DEAD4,')) { log(line); S.dead = +line.split(',')[1]; renderDead(); return; }
+  if (line.startsWith('DEAD4,')) { log(line); S.dead = +line.split(',')[1]; renderDead(); checkSettings(); return; }
   if (line.startsWith('CFG4,')) {
     log(line);
     const p = line.split(','); const c = +p[1] - 1;
-    if (c >= 0 && c < 4) { S.cfg[c] = { vth: +p[2], ofs: +p[3], thr: +p[4] }; S.cfgGot |= 1 << c; renderCh(c); drawSoon(); renderAutoBanner(); }
+    if (c >= 0 && c < 4) { S.cfg[c] = { vth: +p[2], ofs: +p[3], thr: +p[4] }; S.cfgGot |= 1 << c; renderCh(c); drawSoon(); renderAutoBanner(); checkSettings(); }
     return;
   }
   if (line.startsWith('SCOPE4,')) {
@@ -446,11 +479,35 @@ function onLine(line) {
     if (c >= 0 && c < 4) { const vs = S.vscan[c]; vs.running = true; vs.pts.push({ v: +p[2], d: +p[3], e: +p[4], st: p[5] === '1' }); renderVscan(c); }
     return;
   }
+  if (line.startsWith('BUSY4,')) { log(line, 'wn'); S.busySeen = true; return; }     // build n: refused while AUTO_VTH runs
   if (line.startsWith('AUTOVTH4')) {
     log(line);
     const p = line.split(',');
     if (p[0] === 'AUTOVTH4' && p.length >= 5) { const c = +p[1]; const r = autoVthRun; if (r && r.fw) r.list.push(p[4] === 'OK' ? t('avOne', { c, v: Math.round(+p[3]) }) : t('avFail', { c })); }
-    else if (p[0] === 'AUTOVTH4_END') { const r = autoVthRun; if (r && r.fw) { r.stop = p[3] === '1'; r.end(); } }
+    else if (p[0] === 'AUTOVTH4_END') {
+      // AUTOVTH4_END,<ok mask>,<ms>,<0 done | 1 stopped | 2 cancelled before it started>[,<reason>]   (build n; build m has no 4th field and no kind 2)
+      const r = autoVthRun; S.auto = Object.assign(S.auto || {}, { state: 'IDLE', last: p[3] === '2' ? 'CANCELLED' : p[3] === '1' ? 'STOPPED' : (+p[1] === 15 ? 'OK' : +p[1] === 0 ? 'FAIL' : 'PARTIAL'), reason: p[4] || '', okMask: +p[1], at: Date.now() });
+      if (r && r.fw) { r.stop = p[3] === '1'; r.cancelled = p[3] === '2'; r.reason = p[4] || ''; r.okMask = +p[1]; r.end(); }
+      // build n refuses the scope commands while it adjusts (BUSY4): the page's connect sequence sends them right after GET_CFG, so when a run that
+      // this page did not start ends, or a command was refused, send the wanted scope setup again (idempotent)
+      if (S.busySeen || !(r && r.fw && !r.observed)) { S.busySeen = false; if (S.mode) applyScopeWant(); }
+      renderState();
+    }
+    else if (p[0] === 'AUTOVTH4_STATE') {
+      // AUTOVTH4_STATE,<IDLE|PENDING|RUNNING>,<ch>,<pass>,<ok mask>,<elapsed ms>,<last>,<reason>,<fail mask>,<age ms>,<last ms>,<switch>   (build n)
+      S.auto = { state: p[1], ch: +p[2], pass: +p[3], okMask: +p[4], elapsed: +p[5], last: p[6], reason: p[7], failMask: +p[8] || 0, at: Date.now() };
+      if ((p[1] === 'RUNNING' || p[1] === 'PENDING') && !autoVthRun && S.mode) {      // the page was (re)connected while the board adjusts: show it, do not start another
+        const run = autoVthRun = { stop: false, fw: true, list: [], observed: true, t0: Date.now() };
+        run.poll = setInterval(() => {                       // if the END line was lost: ask again; give up after 150 s (the board's own limit is 120 s)
+          if (!S.mode || autoVthRun !== run) { clearInterval(run.poll); return; }
+          if (Date.now() - run.t0 > 150000) { run.end(); return; }
+          send('AUTOVTH_STATE');
+        }, 3000);
+        run.end = () => { clearInterval(run.poll); if (autoVthRun === run) autoVthRun = null; $('autoVthSt').textContent = ''; renderStatus(); };
+        $('autoVthSt').textContent = t('avFwRunning'); renderStatus();
+      } else if (p[1] === 'IDLE' && autoVthRun && autoVthRun.fw && autoVthRun.observed) autoVthRun.end();
+      renderState();
+    }
     return;
   }
   if (line.startsWith('VSCAN4_END,')) {
@@ -527,6 +584,17 @@ function renderDac() {
 }
 
 // WF4,<n>,<ms>,<npre>,<ntot>,<period ns>,<mask>,<trig>,<cmp mask>,<values...>
+// Offsets (us) of the channels of one WF4 frame: the channels of a round are sampled 12 us apart in the order of the mask, so the same index is not
+// the same time. Origin: the sample of the trigger channel for a single ADC source (trig 0..3), else the start of the round (AND codes >= 1000,
+// comparator 10..13, free run 99). Example (task review 2026-12-19, 3): CH2 + CH4 shown, CH4 trigger -> -12 / 0 us.
+function wfChanOffsets(chs, trig) {
+  const kT = trig >= 0 && trig < 4 && chs.indexOf(trig) >= 0 ? chs.indexOf(trig) : 0;
+  return chs.map((c, k) => 12 * (k - kT));
+}
+// A single missing FIT4 already makes the live time of the fit subset unknown.
+// This becomes false again when the last event's pending FIT4 arrives.
+const fitPartial = R => !!R && R.nHist > 0 && R.fitN !== R.nHist;
+const WF_KEEP = 3000;                     // WF4 lines kept for "Save waveforms"
 function onWf(line) {
   const p = line.split(',');
   const bad = () => { S.nBad++; $('nBad').textContent = S.nBad; };
@@ -543,11 +611,15 @@ function onWf(line) {
     b /= nb;
     let pk = -Infinity, pi = 0;
     for (let i = npre; i < ntot; i++) if (v[i] - b > pk) { pk = v[i] - b; pi = i; }
-    chans.push({ ch: chs[k], v, base: b, peak: pk, tPeak: (pi - npre) * periodNs / 1000 });
+    // the channels of one round are sampled 12 us apart, in the order of the mask: the same index is NOT the same time.
+    // origin: the trigger channel's own sample for a single ADC source (code 0..3), else the start of the round
+    const off = wfChanOffsets(chs, trig)[k];
+    chans.push({ ch: chs[k], v, base: b, peak: pk, off, tPeak: (pi - npre) * periodNs / 1000 + off });
   }
   S.nWf++;
   S.stamps.push(performance.now()); if (S.stamps.length > 60) S.stamps.shift();
-  S.raw.push(line); if (S.raw.length > 3000) S.raw.shift();
+  // the scope's received WF4 lines ("Save waveforms"; emptied by Clear / connect). S.rw4 is the RAW4 statistics object, not this list.
+  S.raw.push(line); if (S.raw.length > WF_KEEP) S.raw.shift();
   for (const c of chs) { const f = S.fired[c]; f.push(!!(cmp & (1 << c))); if (f.length > 100) f.shift(); }
   $('nWf').textContent = S.nWf;
   if (S.frozen) return;
@@ -622,6 +694,7 @@ window.addEventListener('beforeunload', (ev) => {
 });
 
 async function onConnected() {
+  S.connGen = (S.connGen || 0) + 1; S.auto = null;
   S.gotVer = false; S.fw = null; S.st.hist = []; S.traces = []; S.raw = []; S.nWf = 0; S.nBad = 0;
   S.fired = [[], [], [], []]; S.dac = []; S.dacSwap = null; S.dacSwapSrc = null; renderDac();
   S.vscan.forEach((v, c) => { v.pts = []; v.running = false; v.cross = v.quiet = null; renderVscan(c); });
@@ -629,13 +702,15 @@ async function onConnected() {
   S.sw = { SD: null, OLED: null, LED: null, BUZZER: null, VIB: null, FIT: null, AUTOVTH: null };
   S.sd.files = null; S.sd.tmp = []; S.sd.current = null; S.sd.msg = ''; sdAbort();
   S.run = newRun(); S.lastBoardT = 0;
+  S.rw4 = { cfg: null, stat: null, bytes: 0, n: 0, x: 0, nz: 0, bad: 0 };
   // the log is per connection: a demo session never mixes into a real one
   if (S.save.fh) stopAuto();
-  Object.assign(S.save, { lines: [], dropped: 0, setup: [], hasHeader: false, demo: S.mode === 'demo' });
+  Object.assign(S.save, { lines: [], dropped: 0, setup: [], hasHeader: false, demo: S.mode === 'demo', rxMissing: 0, rxGaps: 0, rxBad: 0, rxDup: 0, rxBack: 0 });
   renderStatus(); renderSet(); renderMeas();
   await new Promise(r => setTimeout(r, 400));
   await send('GET_VER');
   await send('GET_CFG');
+  if (S.mode === 'usb') await send('AUTOVTH_STATE');     // build n answers; older builds say 'unknown command' (harmless)
   S.scope.hasLogic = null;
   await new Promise(r => setTimeout(r, 300));      // the SCOPE4 answer tells whether the firmware takes several sources
   await applyScopeWant();
@@ -674,7 +749,10 @@ function draw() {
   const last = S.traces[S.traces.length - 1];
   const shown = [0, 1, 2, 3].filter(c => (last ? last.chans.some(x => x.ch === c) : (S.scope.mask & (1 << c))));
   // x range
-  if (last) { V.x0 = -last.npre * last.periodNs / 1000; V.x1 = (last.ntot - last.npre - 1) * last.periodNs / 1000; }
+  if (last) {
+    const offs = last.chans.map(x => x.off || 0), o0 = Math.min(0, ...offs), o1 = Math.max(0, ...offs);
+    V.x0 = -last.npre * last.periodNs / 1000 + o0; V.x1 = (last.ntot - last.npre - 1) * last.periodNs / 1000 + o1;
+  }
   else { V.x0 = -S.scope.npre * S.scope.periodNs / 1000; V.x1 = (S.scope.ntot - S.scope.npre - 1) * S.scope.periodNs / 1000; }
   // y range
   if ($('yMode').value === 'full' || !S.traces.length) { V.y0 = 0; V.y1 = 4095; }
@@ -720,7 +798,7 @@ function draw() {
     for (const ch of tr.chans) {
       g.strokeStyle = CH_COLORS[ch.ch]; g.globalAlpha = alpha; g.lineWidth = age === 0 ? 1.8 : 1;
       g.beginPath();
-      for (let k = 0; k < tr.ntot; k++) { const x = X((k - tr.npre) * dt), y = Y(ch.v[k]); k ? g.lineTo(x, y) : g.moveTo(x, y); }
+      for (let k = 0; k < tr.ntot; k++) { const x = X((k - tr.npre) * dt + (ch.off || 0)), y = Y(ch.v[k]); k ? g.lineTo(x, y) : g.moveTo(x, y); }
       g.stroke();
     }
   });
@@ -731,12 +809,12 @@ function draw() {
     const y = Y(S.cfg[c].thr);
     g.beginPath(); g.moveTo(V.padL, y); g.lineTo(W - V.padR, y); g.stroke();
     g.setLineDash([]); g.fillStyle = CH_COLORS[c]; g.textAlign = 'left'; g.textBaseline = 'bottom';
-    g.fillText(`CH${c + 1} ${S.cfg[c].thr}`, V.padL + 4 + 64 * c, y - 2);
+    const bs = S.st.base[c]; g.fillText(`CH${c + 1} THR ${S.cfg[c].thr}` + (bs >= 0 ? ` (+${Math.round(S.cfg[c].thr - bs)})` : ''), V.padL + 4 + 138 * c, y - 2);
     if ($('showVth').checked) {
       const yv = Y(mvToRaw(S.cfg[c].vth));
       g.setLineDash([2, 4]); g.lineWidth = 1.2;
       g.beginPath(); g.moveTo(V.padL, yv); g.lineTo(W - V.padR, yv); g.stroke(); g.setLineDash([]);
-      g.textAlign = 'right'; g.fillText(`VTH${c + 1} ${S.cfg[c].vth.toFixed(0)} mV`, W - V.padR - 4 - 92 * c, yv - 2);
+      g.textAlign = 'right'; g.fillText(`VTH${c + 1} ${S.cfg[c].vth.toFixed(0)} mV (${t('scopeVthTag')})`, W - V.padR - 4, yv - 2 - 13 * c);
     }
   }
   g.restore();
@@ -870,6 +948,30 @@ function renderScopeCtl() {
   drawSoon();
 }
 
+// ---------------------------------------------------------------- one line of effective state (every tab; the board's answers first)
+// Counting / start-up adjustment / scope / stopped, the trigger source in effect against the one asked for (MEAS4 of build n),
+// channels whose adjustment failed. With no data for a while the time of the last line is shown instead of a stale 'counting'.
+function renderState() {
+  const el = $('stateLine'); if (!el) return;
+  if (!S.mode) { el.textContent = ''; el.className = 'f4-state'; return; }
+  const A = S.auto, M = S.meas, R = S.run, parts = []; let cls = 'f4-state';
+  const autoActive = (A && (A.state === 'RUNNING' || A.state === 'PENDING')) || (autoVthRun && autoVthRun.fw);
+  if (S.mode === 'demo') parts.push(t('stDemo'));
+  if (autoActive) { parts.push(A && A.state === 'PENDING' ? t('stAutoPend') : t('stAuto', { c: A && A.ch ? A.ch : '…' })); cls += ' warn'; }
+  else if (S.fwKind === 'meas') {
+    if (S.scope.on) { parts.push(t('stScope')); cls += ' warn'; }
+    else if (R && R.zero >= 2) { parts.push(t('stStop')); cls += ' warn'; }
+    else {
+      parts.push(t('stCount') + ' · ' + t('stSrcEff', { e: M.src || '--' }) + ' · ' + t('stCh', { m: maskTxt(M.mask) }));
+      if (M.req && M.src && M.req !== M.src) { parts.push(t('stSrcReq', { r: M.req })); cls += ' warn'; }
+    }
+    if (A && A.failMask && !autoActive) { parts.push(t('stFail', { m: maskTxt(A.failMask) })); cls += ' warn'; }
+  }
+  const age = S.lastRx ? (Date.now() - S.lastRx) / 1000 : 0;
+  if (S.mode === 'usb' && age > 3) { parts.push(t('stStale', { t: new Date(S.lastRx).toLocaleTimeString(), s: Math.round(age) })); cls += ' warn'; }
+  el.textContent = parts.join(' · '); el.className = cls;
+}
+
 // ---------------------------------------------------------------- status / channel cards
 function renderStatus() {
   const dot = $('dot');
@@ -886,7 +988,7 @@ function renderStatus() {
   document.querySelectorAll('[data-need-led]').forEach(b => { b.disabled = !(meas && S.ledcfg); });
   $('btnAutoVth').disabled = !S.mode || !!autoVthRun || (S.tab !== 'tune' && !hasFwAutoVth());
   $('btnAutoStop').hidden = !autoVthRun;
-  renderAutoBanner();
+  renderAutoBanner(); renderState();
   const old = !!S.mode && S.fwKind === 'console';
   $('mOldFw').hidden = !old; $('sOldFw').hidden = !old;
   renderPaused();
@@ -1002,6 +1104,7 @@ function autoVthStop(user) {       // the Tune tab is left or the board is gone:
 const hasFwAutoVth = () => S.fwKind === 'meas' && S.sw.AUTOVTH != null;   // build m on: the board does it by itself (AUTO_VTH)
 async function autoVthFw() {
   const run = autoVthRun = { stop: false, fw: true, list: [] };
+  const gen = S.connGen;
   S.avDismissed = true; renderAutoBanner(); renderStatus();
   $('autoVthSt').textContent = t('avFwRunning');
   const done = new Promise(res => {
@@ -1010,8 +1113,9 @@ async function autoVthFw() {
   });
   send('AUTO_VTH');
   await done;
-  autoVthRun = null;
-  $('autoVthSt').textContent = run.stop ? t('avStopped') : t('avDone', { list: run.list.join(' / ') }) + t('avSaveHint');
+  if (gen !== S.connGen) return;                            // another connection began meanwhile: it owns the state now
+  if (autoVthRun === run) autoVthRun = null;
+  $('autoVthSt').textContent = run.cancelled ? t('avCancelled', { why: run.reason || '?' }) : run.stop ? t('avStopped') : run.okMask === 0 ? t('avAllFail') : t('avDone', { list: run.list.join(' / ') }) + (run.okMask != null && run.okMask !== 15 ? ' ' + t('avPartial', { list: [0, 1, 2, 3].filter(c => !(run.okMask & (1 << c))).map(c => 'CH' + (c + 1)).join(', ') }) : '') + t('avSaveHint');
   renderStatus();
   if (S.mode && scopeWanted()) send('SET_SCOPE:ON');           // the board switched the scope off for the run
 }
@@ -1154,6 +1258,7 @@ function saveWaveforms() {
     '# WF4,<n>,<ms>,<npre>,<ntot>,<period ns>,<mask bit0=CH1>,<trig 0-3 ADC CH1-4, 10-13 comparator CH1-4, 99 free, 1000+set = AND of sources (bit 0-3 ADC, bit 4-7 comparator)>,<comparator-fired mask>,<values: shown channels in order, ntot each>',
     ...S.cfg.map((c, i) => `# CH${i + 1} VTH ${c.vth} mV  OFS ${c.ofs} mV  THR ${c.thr} counts`),
     S.cal ? '# CAL4 (mV at raw 0,256,...,4095): ' + S.cal.join(',') : '# CAL4 unknown',
+    ...memoLines(),
   ];
   const blob = new Blob([head.join('\n') + '\n' + S.raw.join('\n') + '\n'], { type: 'text/plain' });
   download(`CosmicRay4ch_${S.mode === 'demo' ? 'DEMO_' : ''}${stamp}.wf4.txt`, blob);
@@ -1194,14 +1299,15 @@ function onMeasLine(line) {
   let m;
   if (isEventLine(line)) {
     const p = line.split(/\s+/).map(Number);
-    if (p.length !== 26 || !p.every(isFinite)) return false;
+    // a cut / glued line (USB stream stalled): kept in the log as it came, counted as broken, not counted as an event
+    if (p.length !== 26 || !p.every(isFinite)) { log(line, 'wn'); rxBroken(line); return true; }
     log(line); onEventLine(line, p); return true;
   }
-  if (line.startsWith('RUN4,')) { log(line); onRun(line); return true; }
+  if (line.startsWith('RUN4,')) { log(line); if (line.split(',').length < 12) rxBroken(line); else onRun(line); return true; }
   if (line.startsWith('MEAS4,')) {
     log(line); const p = line.split(',');
-    S.meas = { src: p[1], coin: +p[2], mask: +p[3] };
-    markMeasFw(); renderSet('meas'); measSoon(); return true;
+    S.meas = { src: p[1], coin: +p[2], mask: +p[3], req: p[4] || p[1] };      // build n: p[4] = requested source (p[1] = effective)
+    markMeasFw(); renderSet('meas'); measSoon(); renderState(); checkSettings(); return true;
   }
   if (line.startsWith('DEV4,')) {
     log(line); const p = line.split(',');
@@ -1209,6 +1315,27 @@ function onMeasLine(line) {
     renderSet(); return true;
   }
   if (line.startsWith('TEST4,')) { log(line); const p = line.split(','); S.test = { left: +p[1], ms: +p[2], at: Date.now() }; renderSet(); return true; }
+  // RAW4,<n>,<boot>,<reset>,<seg>,<t us>,<period>,<mask>,<rd1..4>,<g0>,12,11,<96 counts> = 111 fields; RAW4N 107; RAW4X,<n>,Q|H
+  if (line.startsWith('RAW4,')) {
+    keepLine(line);
+    const p = line.split(',');
+    if (p.length !== 111 || !p.slice(3).every(x => x !== '' && isFinite(x))) { rxBroken(line); S.rw4.bad++; return true; }
+    S.rw4.bytes += line.length + 1; S.rw4.n++;
+    const R = S.run, e = R.lastEv;       // joined to the event line just before: same number AND same board time (RAW4 field 5 = time_us)
+    if (e && e.n === +p[1] && e.t === +p[5] && !e.raw) { e.raw = true; R.rawN++; if (R.rawFirst == null) R.rawFirst = e.n; R.rawLast = e.n; }
+    renderRaw(); return true;
+  }
+  if (line.startsWith('RAW4N,')) { keepLine(line); if (line.split(',').length !== 107) { rxBroken(line); S.rw4.bad++; } else S.rw4.nz++; return true; }
+  if (line.startsWith('RAW4X,')) {
+    keepLine(line);
+    const p = line.split(',');
+    if (p.length !== 3 || !/^[QH]$/.test(p[2])) { rxBroken(line); S.rw4.bad++; return true; }
+    S.rw4.x++; const e = S.run.lastEv; if (e && e.n === +p[1] && !e.rawx) { e.rawx = true; S.run.rawX++; }
+    return true;
+  }
+  if (line.startsWith('RAW4_META,')) { keepLine(line); if (line.split(',').length !== 28) { rxBroken(line); S.rw4.bad++; } return true; }
+  if (line.startsWith('RAWCFG4,')) { log(line); const p = line.split(','); S.rw4.cfg = { mode: p[1], n: +p[2], noise: +p[3] }; renderRaw(); return true; }
+  if (line.startsWith('RAWSTAT4,')) { log(line); const p = line.split(',').slice(1).map(Number); S.rw4.stat = { seen: p[0], q: p[1], sent: p[2], dq: p[3], dh: p[4], nz: p[5], nd: p[6], inq: p[7] }; renderRaw(); return true; }
   if (line.startsWith('FIT4,')) { log(line); onFitLine(line); return true; }
   if ((m = line.match(/^(SD|OLED|LED|BUZZER|VIB|FIT|AUTOVTH):(ON|OFF)$/))) { log(line); S.sw[m[1]] = m[2] === 'ON'; renderSet(); return true; }
   if ((m = line.match(/^LEDCFG:(\d+),(\d+),(FLAT|HEIGHT),(\d)$/))) { log(line); S.ledcfg = { level: +m[1], ms: +m[2], mode: m[3], min: +m[4] }; renderSet('led'); renderStatus(); return true; }
@@ -1241,6 +1368,16 @@ const NB = 4096 / HB;
 const LC_W = [10, 60, 600];                // light curve point widths, s
 const LC_MAX = 240;                        // points kept per width
 const newHist = () => [0, 1, 2, 3].map(() => [0, 1, 2, 3].map(() => new Uint32Array(NB)));
+// ---- position map (four-sided readout). R.fm keeps [CH1..CH4, flag bits, TEST] per event in a ring; the grid is rebuilt when a control changes
+// (or a time window is on) and only extended by the new events otherwise.
+const FM_CAP = 300000, FM_R = 1.15;
+const newFlood = () => ({ h: new Int16Array(FM_CAP * 4), f: new Uint8Array(FM_CAP), t: new Float64Array(FM_CAP), n: 0, grid: null, key: '', done: 0, used: 0, bad: 0, low: 0 });
+function floodXY(a, b, c, d, mode, lim) {  // heights of CH1..CH4 -> [x, y], or null below the limit (same definition as firmware/fourch flood.py)
+  const s13 = a + c, s24 = b + d, s = s13 + s24;
+  if (mode === 'pair') return s13 > lim && s24 > lim ? [(a - c) / s13, (b - d) / s24] : null;
+  return s > lim && s > 0 ? [(a - c) / s, (b - d) / s] : null;
+}
+function floodBin(v, nb) { const i = Math.floor((v + FM_R) / (2 * FM_R) * nb); return i >= 0 && i < nb ? i : -1; }
 function newRun() {
   return {
     t0: null, d0: null, tNow: null, dNow: null, off: 0, dOff: 0, lastAbs: null, lastDAbs: 0, lastRun: null,
@@ -1251,12 +1388,60 @@ function newRun() {
     pair: Array.from({ length: 16 }, () => [0, 0]),
     hist: newHist(),                       // [ch][test * 2 + (>= 2ch)][bin of HB counts]
     histFit: newHist(),                    // the same from the FIT4 lines (template fit, firmware build h)
-    fitN: 0, lastEv: null,                 // FIT4 lines used; the last event line (FIT4 follows it)
+    fitN: 0, nHist: 0, lastEv: null,                 // FIT4 lines used; the last event line (FIT4 follows it)
+    fitFirst: null, fitLast: null, rawN: 0, rawX: 0, rawFirst: null, rawLast: null,   // FIT4 / RAW4 coverage (event numbers)
     hLive0: 0,                             // live time (s) when the histograms were last cleared on their own
     lc: LC_W.map(w => ({ w: w * 1e6, bins: [] })),
+    fm: newFlood(),                        // position map: the four heights of every event
     recent: [],
+    // receiving side: the board numbers its events 1, 2, 3 ... per RESET. A missing number = an event line the PC did not get
+    // (the board counted it); a broken line = cut / glued by a stalled stream.  Rates and reference scaling need the live
+    // time of exactly the lines counted, so a gap, a restart or a settings change makes the interval "counts only".
+    rx: { lastN: null, lastLine: null, lastT: null, missing: 0, gaps: 0, bad: 0, dup: 0, back: 0 },
+    brk: [], hBrk: [],                     // reasons {kind, txt}: since the run began / since the histograms were last cleared
+    set0: null, hSet0: null,               // settings at the start of the run / histogram interval (checkSettings)
+    gapsAbs: [], lastEvAbs: null,          // page-clock spans lost on the receiving side (the rate history leaves them out)
   };
 }
+// a line that should have had a fixed form but did not (event, RUN4, FIT4, RAW4*): kept in the log as it came, counted here
+function rxBroken(line) {
+  const R = S.run; if (R) R.rx.bad++;
+  S.save.rxBad = (S.save.rxBad || 0) + 1;
+  measSoon();
+}
+function noteBreak(R, kind, txt, mark) {
+  const b = { kind, txt };
+  R.brk.push(b); R.hBrk.push(b);
+  if (mark) keepLine(mark);              // the saved log says where the interval was cut (### GAP / ### BOUNDARY / ### SEGMENT)
+}
+// settings that change what is counted or its heights: effective trigger, COIN, mask, dead time, VTH / OFS / THR per channel.
+// Known only when all four CFG4 lines and MEAS4 have arrived; a change after events were counted cuts the interval.
+function setNow() {
+  const M = S.meas || {};
+  if (S.cfgGot !== 15 || M.src == null) return null;
+  return { src: M.src, coin: M.coin, mask: M.mask, dead: S.dead, ch: S.cfg.map(c => [+c.vth, +c.ofs, +c.thr]) };
+}
+function setDiff(a, b) {
+  const d = [];
+  for (const k of ['src', 'coin', 'mask', 'dead']) if (a[k] != null && b[k] != null && a[k] !== b[k]) d.push(`${k} ${a[k]}→${b[k]}`);
+  ['VTH', 'OFS', 'THR'].forEach((nm, j) => { for (let c = 0; c < 4; c++) if (a.ch[c][j] !== b.ch[c][j]) d.push(`CH${c + 1} ${nm} ${a.ch[c][j]}→${b.ch[c][j]}`); });
+  return d;
+}
+function checkSettings() {
+  const R = S.run, now = setNow(); if (!R || !now) return;
+  const runHas = R.nEv[0] + R.nEv[1] > 0, histHas = R.nHist > 0;
+  const dr = R.set0 && runHas ? setDiff(R.set0, now) : [], dh = R.hSet0 && histHas ? setDiff(R.hSet0, now) : [];
+  if (dr.length || dh.length) {
+    const w = (dr.length ? dr : dh).join(', '), b = { kind: 'set', txt: t('brkSet', { w }) };
+    if (dr.length) R.brk.push(b);
+    if (dh.length) R.hBrk.push(b);
+    keepLine(`### SEGMENT (console) settings changed after event ${R.rx.lastN ?? '?'}: ${w} (do not join counts or rates across this line)`);
+  }
+  if (!runHas || dr.length || !R.set0) R.set0 = now;
+  if (!histHas || dh.length || !R.hSet0) R.hSet0 = now;
+  measSoon();
+}
+const brkText = list => list.length ? list[0].txt + (list.length > 1 ? t('noRateMore', { n: list.length - 1 }) : '') : '';
 function runAbs(R, tUs, dUs) {             // board us since boot / RESET -> page clock (us)
   let a = tUs + R.off;
   if (R.lastAbs != null && a < R.lastAbs - 2e6) { R.off = R.lastAbs; R.dOff = R.lastDAbs; a = tUs + R.off; notice(t('reboot'), true, 'reboot'); }
@@ -1289,13 +1474,29 @@ function lcDead(R, a0, a1, dd) {           // spread dead time dd (us) evenly ov
 function onEventLine(line, p) {
   markMeasFw();
   if (!S.save.hasHeader) joinedHeader();
-  keepLine(line);
   const R = S.run;
-  if (isOldClock(R, p[1])) return;
+  if (isOldClock(R, p[1])) { keepLine(line); return; }
+  // receiving side: event numbers go up by one inside a run (RESET:OK starts a new run)
+  const rx = R.rx, n = p[0], L = S.save;
+  if (rx.lastN != null && line === rx.lastLine) { rx.dup++; L.rxDup = (L.rxDup || 0) + 1; keepLine(line); measSoon(); return; }   // the same line twice: kept, counted once
+  let gapFrom = null;
+  if (rx.lastN != null && n > rx.lastN + 1) {
+    const m = n - rx.lastN - 1;
+    rx.missing += m; rx.gaps++; L.rxMissing = (L.rxMissing || 0) + m; L.rxGaps = (L.rxGaps || 0) + 1; gapFrom = R.lastEvAbs;
+    noteBreak(R, 'gap', t('brkGap', { a: rx.lastN, b: n, m }),
+      `### GAP (console) event ${rx.lastN} -> ${n}: ${m} event lines missing on the PC side (the board counted them; board time ${(rx.lastT / 1e6).toFixed(3)} -> ${(p[1] / 1e6).toFixed(3)} s)`);
+  } else if (rx.lastN != null && n <= rx.lastN) {
+    rx.back++; L.rxBack = (L.rxBack || 0) + 1;
+    noteBreak(R, 'back', t('brkBack', { a: rx.lastN, b: n }), `### BOUNDARY (console) event number went back ${rx.lastN} -> ${n} without RESET:OK (restart?)`);
+  }
+  keepLine(line);
   const mask = p[13] & 15, h = p.slice(14, 18), f = p.slice(18, 22);
   const test = f.some(x => x & 8) ? 1 : 0, nch = popcount(mask), multi = nch >= 2 ? 1 : 0;
   const a = runAbs(R, p[1], p[3]);
-  R.boardN = p[0];
+  if (gapFrom != null) R.gapsAbs.push([gapFrom, a]);
+  rx.lastN = n; rx.lastLine = line; rx.lastT = p[1]; R.lastEvAbs = a;
+  if (!R.set0 || !R.hSet0) checkSettings();      // the settings this interval starts with
+  R.boardN = p[0]; R.nHist++;
   R.nEv[test]++; R.mult[nch][test]++;
   for (let c = 0; c < 4; c++) {
     if (!(mask & (1 << c))) continue;
@@ -1309,7 +1510,8 @@ function onEventLine(line, p) {
     for (let c = 0; c < 4; c++) if (mask & (1 << c)) n[c]++;
     n[4]++; if (multi) n[5]++;
   }
-  R.lastEv = { n: p[0], mask, cl: test * 2 + multi };
+  { const M = R.fm, k = M.n % FM_CAP; for (let c = 0; c < 4; c++) M.h[k * 4 + c] = h[c]; M.f[k] = (f.some(x => x & 3) ? 1 : 0) | test << 1; M.t[k] = a; M.n++; }
+  R.lastEv = { n: p[0], t: p[1], mask, cl: test * 2 + multi, fit: false, raw: false, rawx: false };
   R.recent.unshift({ n: p[0], t: p[1], mask, h, f });
   if (R.recent.length > 20) R.recent.length = 20;
   if (!(test && $('mNoTest').checked)) pcBeep(p[2]);
@@ -1319,9 +1521,11 @@ function onEventLine(line, p) {
 function onFitLine(line) {
   keepLine(line);
   const p = line.split(',').slice(1).map(Number), R = S.run, e = R.lastEv;
-  if (p.length < 9 || !p.every(isFinite) || !e || e.n !== p[0]) return;
+  if (p.length !== 9 || !p.every(isFinite)) { rxBroken(line); return; }
+  if (!e || e.n !== p[0] || e.fit) return;          // not the event just before, or a second FIT4 for it: not counted
+  e.fit = true;
   for (let c = 0; c < 4; c++) if (e.mask & (1 << c)) R.histFit[c][e.cl][clamp(Math.floor(p[1 + c] / HB), 0, NB - 1)]++;
-  R.fitN++;
+  R.fitN++; if (R.fitFirst == null) R.fitFirst = e.n; R.fitLast = e.n;
   measSoon();
 }
 // After RESET:OK, lines the board had queued before it still carry the old clock (board time, not the PC's clock,
@@ -1349,6 +1553,8 @@ function onRun(line) {
   R.measuring = p[4] === '1'; R.zero = R.measuring ? 0 : R.zero + 1;
   R.boardN = +p[1]; R.lost = +p[5]; R.ovf = +p[6];
   R.env = [+p[7], +p[8], +p[9]]; R.hv = +p[10];
+  if (isFinite(R.env[0])) { R.tMin = R.tMin == null ? R.env[0] : Math.min(R.tMin, R.env[0]); R.tMax = R.tMax == null ? R.env[0] : Math.max(R.tMax, R.env[0]); }
+  if (isFinite(R.hv)) { R.hvMin = R.hvMin == null ? R.hv : Math.min(R.hvMin, R.hv); R.hvMax = R.hvMax == null ? R.hv : Math.max(R.hvMax, R.hv); }
   renderPaused(); measSoon();
 }
 function renderPaused() {
@@ -1377,15 +1583,20 @@ function measSoon() {                      // at most ~3 redraws per second
 }
 function renderMeas() {
   const R = S.run; if (!R || S.tab !== 'meas') return;
-  const T = classesT(), tm = runTimes(R), live = tm ? tm.live : 0;
+  const T = classesT(), tm = runTimes(R);
+  // a gap / restart / settings change inside the run: the live time does not belong to the lines counted -> counts only
+  const runBad = R.brk.length > 0, live = tm && !runBad ? tm.live : 0;
   const N = sumT(R.nEv, T), m2 = [2, 3, 4].reduce((s, k) => s + sumT(R.mult[k], T), 0);
   const err = n => live > 0 ? '± ' + fmtRate(Math.sqrt(n) / live) + ' /s' : '';
+  const rx = R.rx;
   $('mN').textContent = R.t0 == null ? '--' : N;
-  $('mBoardN').textContent = [R.boardN != null ? t('boardN', { n: R.boardN }) : '', R.lost ? t('lost', { n: R.lost }) : ''].filter(Boolean).join(' · ');
+  $('mBoardN').textContent = [R.boardN != null ? t('boardN', { n: R.boardN }) : '', R.lost ? t('lost', { n: R.lost }) : '',
+    rx.missing ? t('rxMiss', { m: rx.missing, g: rx.gaps }) : '', rx.bad ? t('rxBad', { n: rx.bad }) : '', rx.dup ? t('rxDup', { n: rx.dup }) : '',
+    rx.back ? t('rxBack', { n: rx.back }) : ''].filter(Boolean).join(' · ');
   $('mEl').textContent = tm ? fmtDur(tm.el) : '--';
   $('mLive').textContent = tm ? fmtDur(tm.live) : '--';
   $('mDead').textContent = tm && tm.el > 0 ? t('deadPct', { p: (tm.dead / tm.el * 100).toFixed(1) }) : '';
-  $('mRate').textContent = live > 0 ? fmtRate(N / live) + ' /s' : '--'; $('mRateE').textContent = err(N);
+  $('mRate').textContent = live > 0 ? fmtRate(N / live) + ' /s' : '--'; $('mRateE').textContent = runBad ? t('noRateRun', { r: brkText(R.brk) }) : err(N);
   $('mM2').textContent = R.t0 == null ? '--' : m2; $('mM2R').textContent = live > 0 ? `${fmtRate(m2 / live)} ${err(m2)}` : '';
   const hv = R.hv != null ? R.hv : S.hv;
   $('mHv').textContent = hv != null && isFinite(hv) ? hv.toFixed(1) : '--';
@@ -1403,7 +1614,7 @@ function renderMeas() {
     E.h.textContent = n ? (sh / n).toFixed(0) : '--';
     E.off.hidden = M.mask == null || !!(M.mask & (1 << c));
   }
-  drawHists(); drawLc(); renderMult(); renderRecent();
+  drawFlood(); drawHists(); drawLc(); renderMult(); renderRecent();
 }
 const mEls = [];
 function buildMeasCards() {
@@ -1492,15 +1703,27 @@ function setZoom(a, b) {
   drawHists();
 }
 // one channel's data at the chosen bin width: n = counts now, r = reference counts (unscaled), s = live-time ratio
+// why the histogram interval has no usable live time: receiving gaps / restarts / settings changes since the last clear, and for the
+// fit view a fit switched ON / OFF inside it. Empty = rates, reference scaling and subtraction are allowed.
+function histInvalid(R) {
+  if (!R) return [];
+  const why = [...R.hBrk];
+  if ($('hSrc').value === 'fit' && fitPartial(R)) why.push({ kind: 'fit', txt: t('brkFit', { m: R.fitN, n: R.nHist }) });
+  return why;
+}
 function histSeries(c) {
-  const R = S.run, bw = +$('hBin').value, k = bw / HB, live = histLive(R);
+  const R = S.run, bw = +$('hBin').value, k = bw / HB;
   const base = histBase(R, c, histCls());
   let N = 0, sum = 0;
   for (let i = 0; i < NB; i++) if (base[i]) { N += base[i]; sum += base[i] * ((i + 0.5) * HB - 0.5); }   // heights are integers: bin [lo, hi) averages lo + (bw - 1) / 2
-  const mode = S.ref ? $('hRefMode').value : 'none';
+  // FIT heights exist only for the events that came with a FIT4 line (SET_FIT:ON at that time), and event lines can be missing on the
+  // receiving side: when the interval is not valid (histInvalid) its live time does not belong to these counts, so there is no rate,
+  // no reference overlay / subtraction (both scale by the live time) and no rate in the peak result: counts only
+  const partial = histInvalid(R).length > 0, live = partial ? 0 : histLive(R);
+  const mode = S.ref && !partial ? $('hRefMode').value : 'none';
   const r = mode !== 'none' ? rebin(S.ref.hist[c], k) : null;
   const s = r && S.ref.live > 0 ? live / S.ref.live : 0;
-  return { bw, n: rebin(base, k), r, s, live, mode, N, mean: N ? sum / N : NaN };
+  return { bw, n: rebin(base, k), r, s, live, mode, N, mean: N ? sum / N : NaN, partial };
 }
 // what is drawn: y per bin (counts or /s), e = error bar (subtract mode), ry = scaled reference (overlay mode)
 function histDisp(H, rate) {
@@ -1550,8 +1773,12 @@ function peakText(H, P, html) {
   if (H.mode === 'sub') s += t('peakSub');
   return lab + (html ? s.replace(/(-?[\d.]+)/g, '<b>$1</b>') : s) + ' · ' + rng;
 }
+function H_partialOf(c) { return histInvalid(S.run).length > 0; }
 function drawHists() {
   const fit = $('hSrc').value === 'fit';
+  const R_ = S.run, part = fit && fitPartial(R_);
+  if (part && !drawHists.partWarned) notice(t('hFitPartial', { m: R_.fitN, n: R_.nHist }), true);
+  drawHists.partWarned = !!part;
   if (fit && S.run && !S.run.fitN && !drawHists.warned) notice(t('hSrcNoFit'), true);
   drawHists.warned = fit && !(S.run && S.run.fitN);
   for (let c = 0; c < 4; c++) drawHist(c); renderRefInfo();
@@ -1559,7 +1786,7 @@ function drawHists() {
 function drawHist(c) {
   const cvs = histCvs[c]; if (!cvs || !S.run) return;
   const { g, W, H: Hh } = canvasCtx(cvs); if (!W) return;
-  const H = histSeries(c), rate = $('hY').value === 'r', sub = H.mode === 'sub', logY = $('hLog').checked && !sub;
+  const H = histSeries(c), rate = $('hY').value === 'r' && !H_partialOf(c), sub = H.mode === 'sub', logY = $('hLog').checked && !sub;
   const D = histDisp(H, rate), bw = H.bw, x0 = HV.x0, x1 = HV.x1;
   const pl = 52, pr = 10, pt = 20, pb = 22, ph = Hh - pt - pb;
   const X = v => pl + (v - x0) / (x1 - x0) * (W - pl - pr);
@@ -1657,37 +1884,53 @@ function renderHread(c) {
 function renderRefInfo() {
   const el = $('hRefInfo'); if (!el) return;
   $('hRefMode').disabled = !S.ref;
-  if (!S.ref) { el.textContent = t('refNone'); el.classList.remove('warn'); return; }
+  // validity of this histogram interval (gaps / restarts / settings / partial FIT) and the FIT4 coverage, shown with or without a reference
+  const R = S.run, bad = histInvalid(R), tail = [];
+  if (bad.length) tail.push(t('noRateHist', { r: brkText(bad) }));
+  if (R && R.fitN && (R.fitN !== R.nHist || $('hSrc').value === 'fit')) tail.push(t('covFit', { m: R.fitN, n: R.nHist, a: R.fitFirst ?? '-', b: R.fitLast ?? '-' }));
+  if (!S.ref) { el.textContent = [t('refNone'), ...tail].join(' · '); el.classList.toggle('warn', bad.length > 0); return; }
   const live = S.run ? histLive(S.run) : 0, cur = clsTag();
   const parts = [t('refInfo', { s: S.ref.live.toFixed(1), d: fmtWhen(S.ref.date), src: S.ref.src || t('refFromHold') })];
-  if ($('hRefMode').value !== 'none') parts.push(t('refRatio', { s: (S.ref.live > 0 ? live / S.ref.live : 0).toFixed(3) }));
+  if ($('hRefMode').value !== 'none' && !bad.length) parts.push(t('refRatio', { s: (S.ref.live > 0 ? live / S.ref.live : 0).toFixed(3) }));
   const diff = S.ref.cls && S.ref.cls !== cur;
   if (diff) parts.push(t('refClassDiff', { a: clsText(S.ref.cls), b: clsText(cur) }));
-  el.textContent = parts.join(' · ');
-  el.classList.toggle('warn', !!diff);
+  if (S.ref.demo) parts.push(t('refDemo'));
+  el.textContent = [...parts, ...tail].join(' · ');
+  el.classList.toggle('warn', !!diff || !!S.ref.demo || bad.length > 0);
 }
 function clearHists() {
   if (!confirm(t('hClearConfirm'))) return;
   const R = S.run, tm = runTimes(R);
-  R.hist = newHist(); R.histFit = newHist(); R.fitN = 0; R.hLive0 = tm ? tm.live : 0;
+  R.hist = newHist(); R.histFit = newHist(); R.fitN = 0; R.nHist = 0; R.hLive0 = tm ? tm.live : 0;
+  R.hBrk = []; R.hSet0 = null; R.fitFirst = R.fitLast = null;      // a new interval: valid until the next gap / restart / settings change
   drawHists();
 }
 function holdRef() {
-  const R = S.run, C = histCls(), live = histLive(R);
+  const R = S.run, C = histCls(), live = histLive(R), bad = histInvalid(R);
+  if (bad.length) { notice(t('noRateHist', { r: brkText(bad) }), true); return; }     // the live time is not the interval of these counts
   const hist = [0, 1, 2, 3].map(c => histBase(R, c, C));
   if (!(live > 0) || !hist.some(h => h.some(v => v > 0))) { notice(t('refEmpty'), true); return; }
-  S.ref = { hist, live, date: new Date().toISOString(), cls: clsTag(), src: '' };
+  S.ref = { hist, live, date: new Date().toISOString(), cls: clsTag(), src: '', demo: S.mode === 'demo' };
   if ($('hRefMode').value === 'none') $('hRefMode').value = 'over';
   notice(t('refHeld', { s: live.toFixed(1) }), false);
   drawHists();
 }
 function histCsv() {
-  const R = S.run, C = histCls(), live = histLive(R), d = new Date();
-  const hs = [0, 1, 2, 3].map(c => histBase(R, c, C)), M = S.meas;
+  const R = S.run, C = histCls(), live = histLive(R), d = new Date(), bad = histInvalid(R);
+  if (!(live > 0) && !bad.length) bad.push({kind: 'time', txt: 'no positive live time'});
+  const hs = [0, 1, 2, 3].map(c => histBase(R, c, C)), M = S.meas, rx = R.rx;
+  // an interval whose live time does not belong to the counts (receiving gap, restart, settings change, partial FIT) is written
+  // with live_s=unknown and live_valid=0: parseRefCsv refuses it as a reference, so no rate or subtraction can come from it later
   const out = [
     '# CosmicRay Recorder 4ch console - pulse-height histograms: events per bin, x = height above the baseline (ADC counts), bin_lo <= h < bin_hi',
-    `# live_s=${live}`, `# date=${d.toISOString()}`, `# classes=${clsTag()}`, `# bin=${HB}`, `# height=${$('hSrc').value === 'fit' ? 'fit (FIT4)' : 'max'}`,
+    `# live_s=${bad.length ? 'unknown' : live}`, `# live_valid=${bad.length ? 0 : 1}`,
+    ...(bad.length ? [`# live_invalid_reason=${[...new Set(bad.map(b => b.kind))].join('+')}  ${bad.map(b => b.txt).join(' / ')}`,
+      `# live_s_board=${live} (board live time of the interval; NOT the live time of these counts - counts only)`] : []),
+    `# date=${d.toISOString()}`, `# classes=${clsTag()}`, `# bin=${HB}`, `# height=${$('hSrc').value === 'fit' ? 'fit (FIT4)' : 'max'}`,
+    `# events_counted=${R.nHist} rx_missing_events=${rx.missing} rx_gaps=${rx.gaps} rx_broken_lines=${rx.bad} rx_duplicate_lines=${rx.dup} rx_number_back=${rx.back} (receiving side, this run)`,
+    ...($('hSrc').value === 'fit' ? [`# fit_events=${R.fitN} of ${R.nHist} (events ${R.fitFirst ?? '-'}..${R.fitLast ?? '-'})` + (fitPartial(R) ? ' (incomplete FIT4 coverage, counts only)' : '')] : []),
     `# firmware=${S.fw || '?'}`, `# trigger=${M.src || '?'} coin_us=${M.coin ?? '?'} mask=${M.mask ?? '?'}`,
+    ...memoLines(),
     ...S.cfg.map((x, c) => `# CH${c + 1} VTH=${x.vth} OFS=${x.ofs} THR=${x.thr} N=${hs[c].reduce((a, b) => a + b, 0)}`),
   ];
   if (S.mode === 'demo') out.push('# DEMO (simulated board or replay, NOT a live measurement)');
@@ -1698,13 +1941,17 @@ function histCsv() {
 function saveHistCsv() {
   const { text, live, d } = histCsv();
   download(`CosmicRay4ch_hist_${S.mode === 'demo' ? 'DEMO_' : ''}${fileStamp(d)}.csv`, new Blob([text], { type: 'text/csv' }));
-  notice(t('savedCsv', { s: live.toFixed(1) }), false);
+  notice(histInvalid(S.run).length || !(live > 0) ? (lang === 'ja' ? '件数のみの CSV を保存しました。' : 'Saved counts-only CSV.') : t('savedCsv', { s: live.toFixed(1) }), false);
 }
 function parseRefCsv(text) {
   const meta = {}, hist = [0, 1, 2, 3].map(() => new Float64Array(NB));
-  let rows = 0;
+  let rows = 0, demo = false, oldPartial = false;
   for (const raw of String(text).split(/\r?\n/)) {
     const l = raw.trim(); if (!l) continue;
+    if (/^#\s*DEMO\b/i.test(l)) demo = true;
+    const coverage = l.match(/^#\s*fit_events=(\d+)\s+of\s+(\d+)\b/);
+    if (coverage && +coverage[1] !== +coverage[2]) oldPartial = true;
+    if (/^#\s*fit_events=.*live_s is NOT the live time/.test(l)) oldPartial = true;    // a CSV of the page before 2026-12-20: partial FIT, live_s still written
     if (l.startsWith('#')) { const m = l.match(/^#\s*(\w+)=(\S*)/); if (m && !(m[1] in meta)) meta[m[1]] = m[2]; continue; }
     if (/^bin_lo\b/i.test(l)) continue;
     const p = l.split(',').map(Number);
@@ -1714,10 +1961,11 @@ function parseRefCsv(text) {
     rows++;
   }
   if (meta.bin != null && +meta.bin !== HB) throw new Error(t('refErrBin'));
+  if (meta.live_valid === '0' || oldPartial) throw new Error(t('refErrInvalid', { w: meta.live_invalid_reason || (oldPartial ? 'fit' : '?') }));
   const live = +meta.live_s;
   if (!(live > 0)) throw new Error(t('refErrLive'));
   if (!rows) throw new Error(t('refErrRows'));
-  return { hist, live, date: meta.date || '', cls: meta.classes || '' };
+  return { hist, live, date: meta.date || '', cls: meta.classes || '', demo };
 }
 async function loadRefFile(f) {
   try {
@@ -1740,8 +1988,9 @@ function saveHistPng() {
   g.fillRect(0, 0, out.width, out.height);
   const R = S.run, d = new Date(), ink = st.color || '#2A2730';
   g.fillStyle = ink; g.textBaseline = 'middle'; g.font = `${Math.round(13 * dpr)}px "Noto Sans JP", sans-serif`;
-  const refTxt = S.ref && $('hRefMode').value !== 'none' ? ` · ${t('refShort')} ${t($('hRefMode').value === 'sub' ? 'hRefSub' : 'hRefOver')} (${S.ref.live.toFixed(1)} s)` : '';
-  g.fillText(`${t('histTitle')} · ${clsText(clsTag())} · ${t('histHlive', { s: histLive(R).toFixed(1) })} · ${fmtWhen(d.toISOString())}${refTxt}${S.mode === 'demo' ? ' · DEMO' : ''}`, gap, head / 2);
+  const valid = !histInvalid(R).length && histLive(R) > 0;
+  const refTxt = valid && S.ref && $('hRefMode').value !== 'none' ? ` · ${t('refShort')} ${t($('hRefMode').value === 'sub' ? 'hRefSub' : 'hRefOver')} (${S.ref.live.toFixed(1)} s)` : '';
+  g.fillText(`${t('histTitle')} · ${clsText(clsTag())} · ${valid ? t('histHlive', { s: histLive(R).toFixed(1) }) : (lang === 'ja' ? '件数のみ（有効時間不明）' : 'Counts only · unknown live time')} · ${fmtWhen(d.toISOString())}${refTxt}${S.mode === 'demo' ? ' · DEMO' : ''}`, gap, head / 2);
   g.font = `${Math.round(11 * dpr)}px "IBM Plex Mono", Consolas, monospace`; g.fillStyle = '#6E6776'; g.textBaseline = 'top';
   for (let c = 0; c < 4; c++) {
     const x = gap + (c % 2) * (w + gap), y = head + Math.floor(c / 2) * (h + foot);
@@ -1752,6 +2001,69 @@ function saveHistPng() {
   }
   out.toBlob(b => { if (b) download(`CosmicRay4ch_hist_${S.mode === 'demo' ? 'DEMO_' : ''}${fileStamp(d)}.png`, b); }, 'image/png');
 }
+// ---------------------------------------------------------------- position map
+const FM_LIM = { sum: 1500, pair: 500 };   // lower limit per mode (sum of four / each pair sum)
+const VIR = [[68, 1, 84], [72, 40, 120], [62, 74, 137], [49, 104, 142], [38, 130, 142], [31, 158, 137], [53, 183, 121], [109, 205, 89], [180, 222, 44], [253, 231, 37]];
+function virCol(u) { const x = clamp(u, 0, 1) * (VIR.length - 1), i = Math.min(VIR.length - 2, Math.floor(x)), f = x - i; return `rgb(${VIR[i].map((v, k) => Math.round(v + (VIR[i + 1][k] - v) * f)).join(',')})`; }
+let fmGeo = null, fmHover = null;
+function floodGrid(R) {
+  const M = R.fm, mode = $('fmMode').value, lim = FM_LIM[mode], nb = +$('fmBins').value, win = +$('fmWin').value * 1e6, noTest = $('mNoTest').checked;
+  const key = [mode, lim, nb, win, noTest].join();
+  if (key !== M.key || win || M.n > FM_CAP) { M.key = key; M.grid = new Uint32Array(nb * nb); M.done = Math.max(0, M.n - FM_CAP); M.used = M.bad = M.low = 0; }
+  const from = win ? (R.lastEvAbs || 0) - win : -Infinity;
+  for (; M.done < M.n; M.done++) {
+    const k = M.done % FM_CAP, f = M.f[k];
+    if (M.t[k] < from || (noTest && f & 2)) continue;
+    if (f & 1) { M.bad++; continue; }
+    const q = floodXY(M.h[k * 4], M.h[k * 4 + 1], M.h[k * 4 + 2], M.h[k * 4 + 3], mode, lim);
+    if (!q) { M.low++; continue; }
+    M.used++;
+    const i = floodBin(q[0], nb), l = floodBin(q[1], nb); if (i >= 0 && l >= 0) M.grid[l * nb + i]++;
+  }
+  return { M, nb, mode };
+}
+function drawFlood() {
+  const { g, W, H } = canvasCtx($('flood')); if (!W || !S.run) return;
+  const { M, nb, mode } = floodGrid(S.run), pl = 54, pt = 12, pb = 40, side = Math.min(W - pl - 74, H - pt - pb), cw = side / nb, ink = '#6E6776', log = $('fmLog').checked;
+  fmGeo = { pl, pt, side, nb };
+  let max = 0; for (const v of M.grid) if (v > max) max = v;
+  g.fillStyle = '#fff'; g.fillRect(pl, pt, side, side);
+  const U = v => log ? (max > 1 ? Math.log(v) / Math.log(max) : 1) : v / max;
+  for (let y = 0; y < nb; y++) for (let x = 0; x < nb; x++) {
+    const v = M.grid[y * nb + x]; if (!v) continue;
+    g.fillStyle = virCol(U(v)); g.fillRect(pl + x * cw, pt + side - (y + 1) * cw, cw + .4, cw + .4);
+  }
+  const P = v => (v + FM_R) / (2 * FM_R) * side;
+  g.strokeStyle = 'rgba(42,39,48,.35)'; g.strokeRect(pl + .5, pt + .5, side - 1, side - 1); g.fillStyle = ink;
+  for (const v of [-1, -.5, 0, .5, 1]) {
+    g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(v.toFixed(1), pl + P(v), pt + side + 5);
+    g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText(v.toFixed(1), pl - 6, pt + side - P(v));
+  }
+  g.font = '12px "Noto Sans JP", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top';
+  g.fillText(`← CH3    (CH1 − CH3) / ${mode === 'pair' ? '(CH1 + CH3)' : 'Σ'}    CH1 →`, pl + side / 2, pt + side + 21);
+  g.save(); g.translate(12, pt + side / 2); g.rotate(-Math.PI / 2); g.textBaseline = 'middle';
+  g.fillText(`← CH4    (CH2 − CH4) / ${mode === 'pair' ? '(CH2 + CH4)' : 'Σ'}    CH2 →`, 0, 0); g.restore();
+  if (max) {                               // colour scale: events per bin
+    const bx = pl + side + 14; for (let i = 0; i < side; i++) { g.fillStyle = virCol(1 - i / side); g.fillRect(bx, pt + i, 12, 1.5); }
+    g.fillStyle = ink; g.font = '11px "IBM Plex Mono", Consolas, monospace'; g.textAlign = 'left';
+    const T = [max]; if (log) { for (let v = 1; v < max; v *= 10) T.push(v); } else T.push(0, Math.round(max / 2));
+    const seen = []; for (const v of T) { const y = pt + side * (1 - (v ? U(v) : 0)); if (seen.some(s => Math.abs(s - y) < 13)) continue; seen.push(y); g.textBaseline = 'middle'; g.fillText(v, bx + 17, clamp(y, pt + 6, pt + side - 6)); }
+  } else { g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t('fmWait'), pl + side / 2, pt + side / 2); }
+  let s = t('fmInfo', { n: M.used, b: M.bad, l: M.low }) + (M.n > FM_CAP ? t('fmCap', { k: FM_CAP }) : '');
+  if (fmHover) {
+    const i = Math.floor((fmHover[0] - pl) / cw), l = Math.floor((pt + side - fmHover[1]) / cw), V = k => ((k + .5) / nb * 2 * FM_R - FM_R).toFixed(2);
+    if (i >= 0 && i < nb && l >= 0 && l < nb) s += t('fmAt', { x: V(i), y: V(l), c: M.grid[l * nb + i] });
+  }
+  $('fmInfo').textContent = s;
+}
+function saveFloodPng() {
+  drawFlood(); const c = $('flood'); if (!c.width) return;
+  const k = c.width / c.clientWidth, o = document.createElement('canvas'), d = new Date(); o.width = c.width; o.height = c.height + 26 * k;
+  const g = o.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, o.width, o.height); g.drawImage(c, 0, 26 * k);
+  g.fillStyle = '#2A2730'; g.font = `${Math.round(12 * k)}px "Noto Sans JP", sans-serif`; g.textBaseline = 'middle';
+  g.fillText(`${S.mode === 'demo' ? 'DEMO · ' : ''}${t('fmTitle')} · N ${S.run.fm.used} · ${t('fmMin')} ${FM_LIM[$('fmMode').value]} · ${fmtWhen(d.toISOString())}`, 10 * k, 14 * k);
+  o.toBlob(b => { if (b) download(`CosmicRay4ch_map_${S.mode === 'demo' ? 'DEMO_' : ''}${fileStamp(d)}.png`, b); }, 'image/png');
+}
 const LC_COL = [...CH_COLORS, '#2A2730', '#B8860B'];
 let lcPts = [], lcView = null, lcHover = -1;
 function lcPoints() {
@@ -1761,6 +2073,8 @@ function lcPoints() {
   for (const b of L.bins) {
     const s = Math.max(b.i * w, R.t0), e = Math.min((b.i + 1) * w, R.tNow), live = e - s - b.dead;
     if (!(e > s) || live < need) continue;
+    if (R.gapsAbs.some(([g0, g1]) => g1 > s && g0 < e)) continue;       // event lines of this point were lost on the receiving side
+
     pts.push({ s: (s - R.t0) / 1e6, e: (e - R.t0) / 1e6, live: live / 1e6, v: [0, 1, 2, 3, 4, 5].map(k => T.reduce((x, te) => x + b.n[te][k], 0) / (live / 1e6)) });
   }
   return pts;
@@ -1855,6 +2169,39 @@ function pcBeep(hmax) {
   o.connect(gn).connect(audio.destination); o.start(at); o.stop(at + 0.07);
 }
 
+// ---------------------------------------------------------------- measurement memo (user fields + facts from the board), written into saved files
+const MEMO_KEYS = ['head', 'crystal', 'dist', 'cable', 'trim', 'src', 'note'];
+const memoGet = k => { try { return (localStorage.getItem('f4memo_' + k) || '').trim(); } catch (_) { return ''; } };
+function memoAuto() {
+  const R = S.run, A = S.auto, M = S.meas || {}, d = x => x == null || (typeof x === 'number' && !isFinite(x)) ? 'unknown' : x;
+  const rng = (lo, hi, u) => lo == null || hi == null ? 'unknown' : (lo === hi ? lo : lo + '..' + hi) + u;
+  const dac = S.dacSwap == null ? 'unknown' : (S.dacSwap ? 'swapped (0x60 serves CH3/CH4)' : 'as designed') + (S.dacSwapSrc != null ? ' (source code ' + S.dacSwapSrc + ': 0 = not determined, nonzero = probe at boot / default - see firmware header)' : '');
+  const auto = !A ? 'unknown (no AUTOVTH state received)' : `${A.state || '?'} last=${A.last || '?'} reason=${A.reason || '?'} ok_mask=${d(A.okMask)}`;
+  return [
+    `firmware=${S.fw || 'unknown'}`, `dac_map=${dac}`, `auto_vth=${auto}`,
+    ...S.cfg.map((c, i) => `ch${i + 1}_vth_mV=${c.vth} ofs_mV=${c.ofs} thr_counts=${c.thr}`),
+    `trigger=${M.src || 'unknown'} requested=${M.req || 'unknown'} coin_us=${d(M.coin)} mask=${d(M.mask)}`,
+    `temperature_C=${R ? rng(R.tMin, R.tMax, '') : 'unknown'} hv_V=${R ? rng(R.hvMin, R.hvMax, '') : 'unknown'}`,
+    `live_s=${R ? (histInvalid(R).length ? 'unknown (' + histInvalid(R).map(b => b.kind).join('+') + ')' : histLive(R).toFixed(1)) : 'unknown'} event_lines_received=${R ? R.nHist : 'unknown'} board_lost_events=${R && R.lost != null ? R.lost : 'unknown'} (RUN4 counter)`,
+    `receiving_side (this connection): missing_event_numbers=${S.save.rxMissing || 0} gaps=${S.save.rxGaps || 0} broken_lines=${S.save.rxBad || 0} duplicate_lines=${S.save.rxDup || 0} number_went_back=${S.save.rxBack || 0}`,
+    `source=${S.mode === 'demo' ? 'DEMO (simulated, NOT a measurement)' : S.mode === 'usb' ? 'live board' : 'not connected'}`,
+  ];
+}
+function memoLines() {
+  const lines = ['# measurement memo (typed by the user; empty = unknown)'];
+  for (const k of MEMO_KEYS) lines.push(`# memo.${k}=${memoGet(k) || 'unknown'}`);
+  for (const l of memoAuto()) lines.push('# auto.' + l);
+  return lines;
+}
+function memoInit() {
+  for (const k of MEMO_KEYS) {
+    const el = $('memo_' + k); if (!el) continue;
+    el.value = memoGet(k);
+    el.oninput = () => { try { localStorage.setItem('f4memo_' + k, el.value); } catch (_) {} };
+  }
+  const b = $('memoClear'); if (b) b.onclick = () => { for (const k of MEMO_KEYS) { const el = $('memo_' + k); if (el) el.value = ''; try { localStorage.removeItem('f4memo_' + k); } catch (_) {} } };
+}
+
 // ---------------------------------------------------------------- log of the run (same text as the SD card)
 const SAVE_MAX = 500000;                   // lines the page keeps for "Save log"; auto-save is not limited
 function keepLine(line) {
@@ -1878,7 +2225,10 @@ function joinedHeader() {
 function logHead() {
   const L = S.save, h = [];
   if (L.demo) h.push('### DEMO: simulated board (console demo), not a measurement');
+  h.push(...memoLines().map(x => '### ' + x.replace(/^# /, '')));
   if (L.dropped) h.push(...L.setup, `### (console) the ${L.dropped} oldest lines are not in this file (page memory: ${SAVE_MAX} lines)`);
+  if (L.rxMissing || L.rxBad || L.rxDup || L.rxBack)
+    h.push(`### (console) receiving check: ${L.rxMissing || 0} event numbers missing in ${L.rxGaps || 0} gaps, ${L.rxBad || 0} broken lines, ${L.rxDup || 0} duplicate lines, ${L.rxBack || 0} times the number went back without RESET:OK (see the ### GAP / ### BOUNDARY / ### SEGMENT lines; do not take rates across them)`);
   return h;
 }
 const logName = () => `CosmicRay4ch_${S.save.demo ? 'DEMO_' : ''}${fileStamp(new Date())}.txt`;
@@ -1947,6 +2297,19 @@ function buildMaskBoxes() {
     };
     root.appendChild(l);
   }
+}
+function renderRaw() {
+  const R = S.rw4, c = R.cfg, el = $('rawNow'); if (!el) return;
+  [...$('rawMode').children].forEach(b => b.setAttribute('aria-pressed', String(!!c && ((b.dataset.v === 'OFF' && c.mode === 'OFF') || (b.dataset.v === 'ALL' && c.mode === 'ALL') || (b.dataset.v === 'EVERY' && c.mode === 'EVERY')))));
+  // what this page actually received (the board's RAWSTAT4 counts what it sent): RAW4 joined to the events of this run
+  const U = S.run, nEv = U ? U.nEv[0] + U.nEv[1] : 0;
+  const cov = U && (U.rawN || U.rawX || R.bad) ? ' ' + t('covRaw', { m: U.rawN, n: nEv, a: U.rawFirst ?? '-', b: U.rawLast ?? '-', x: U.rawX, bad: R.bad }) : '';
+  if (!c) { el.textContent = cov.trim(); $('rawCap').textContent = ''; return; }
+  const st = R.stat, mode = c.mode === 'EVERY' ? t('rawEveryN', { n: c.n }) : c.mode;
+  el.textContent = (st ? t('rawNow', { m: mode, seen: st.seen, q: st.q, sent: st.sent, dq: st.dq, dh: st.dh, nz: st.nz, nd: st.nd }) : t('rawNow', { m: mode, seen: 0, q: 0, sent: 0, dq: 0, dh: 0, nz: 0, nd: 0 })) + cov;
+  const per = R.n ? Math.round(R.bytes / R.n) : 560, Rn = S.run ? S.run.nEv[0] + S.run.nEv[1] : 0, rs = S.run && S.run.tNow != null && S.run.t0 != null ? (S.run.tNow - S.run.t0) / 1e6 : 0, rate = rs > 10 && Rn > 0 ? Rn / rs : null;   // events/s since the run began (a long-run average, not live)
+  const evs = rate != null ? rate * (c.mode === 'EVERY' && c.n > 1 ? 1 / c.n : 1) : null;
+  $('rawCap').textContent = c.mode === 'OFF' ? '' : t('rawCap', { b: 560, mb: R.n ? per : '-', r: rate != null ? rate.toFixed(1) : '-', kb: evs != null ? (evs * per / 1000).toFixed(1) : '-', mb150: evs != null ? (evs * per * 9000 / 1e6).toFixed(0) : '-' });
 }
 function renderSet(what) {
   const M = S.meas;
@@ -2178,6 +2541,13 @@ class DemoBoard {
     else if (u.startsWith('SET_COIN:')) { const w = Math.trunc(+u.slice(9)); if (w >= 10 && w <= 20000) this.meas.coin = w; this.measLine(); }
     else if (u.startsWith('SET_CH_MASK:')) { const k = Math.trunc(+u.slice(12)); if (k >= 0 && k <= 15) this.meas.mask = k; this.measLine(); }
     else if (u === 'GET_MEAS') this.measLine();
+    else if (u.startsWith('SET_RAW4:') || u === 'GET_RAW4' || u.startsWith('SET_RAW4N:')) {   // demo of build o: RAW4 diagnostics
+      this.rawS = this.rawS || { mode: 'OFF', n: 1, noise: 0, seen: 0, q: 0, sent: 0 };
+      if (u.startsWith('SET_RAW4N:')) this.rawS.noise = Math.max(0, Math.min(3600, Math.trunc(+u.slice(10)) || 0));
+      else if (u.startsWith('SET_RAW4:')) { const a = u.slice(9); if (a === 'OFF' || a === 'ALL') this.rawS.mode = a; else { const k = Math.trunc(+a); if (k >= 2 && k <= 10000) { this.rawS.mode = 'EVERY'; this.rawS.n = k; } } }
+      this.out(`RAWCFG4,${this.rawS.mode},${this.rawS.n},${this.rawS.noise}`);
+      this.out(`RAWSTAT4,${this.rawS.seen},${this.rawS.q},${this.rawS.sent},0,0,0,0,0`);
+    }
     else if (u.startsWith('TEST_PULSE:')) {
       const [a, b] = u.slice(11).split(','), n = Math.trunc(+a), ms = b == null ? 100 : Math.trunc(+b);
       if (n >= 1 && n <= 100000 && ms >= 15 && ms <= 60000) this.test = { left: n, ms, next: performance.now() };
@@ -2189,9 +2559,10 @@ class DemoBoard {
       this.out('AUTOVTH4_BEGIN');
       const res = [171, 159, 90, 100];
       res.forEach((v, k) => setTimeout(() => { this.cfg[k].vth = v; this.out(`AUTOVTH4,${k + 1},${v - 20},${v},OK,1`); this.out(`CFG4,${k + 1},${v}.0,${this.cfg[k].ofs}.0,${this.cfg[k].thr}`); }, 1200 * (k + 1)));
-      setTimeout(() => this.out('AUTOVTH4_END,15,5000,0'), 1200 * 5);
+      setTimeout(() => this.out('AUTOVTH4_END,15,5000,0,all-ok'), 1200 * 5);
     }
-    else if (u === 'AUTO_VTH_STOP') { this.out('AUTOVTH4_END,0,0,1'); }
+    else if (u === 'AUTO_VTH_STOP') { this.out('AUTOVTH4_END,0,0,1,stopped'); }
+    else if (u === 'AUTOVTH_STATE') { this.out('AUTOVTH4_STATE,IDLE,0,0,15,0,OK,all-ok,0,0,5000,1'); }
     else if ((m = u.match(/^(SET|GET)_(SD|OLED|LED|BUZZER|VIB|FIT|AUTOVTH)(?::(ON|OFF))?$/))) {
       if (m[1] === 'SET' && m[3]) { if (m[2] === 'SD') this.setSd(m[3] === 'ON'); else this.sw[m[2]] = m[3] === 'ON'; }
       this.swLine(m[2]);
@@ -2246,6 +2617,7 @@ class DemoBoard {
     if (this.sc.on) { this.dtot += (now - a) * 1000; return; }   // scope time is dead time
     if (now >= this.nextHv) { this.dtot += 12500; this.nextHv = now + 15000; }   // HV read every 15 s
     for (let c = 0; c < 4; c++) { const n = poisson(this.evRate[c] * dtS); for (let k = 0; k < n; k++) evs.push({ t: a + Math.random() * (now - a), m: 1 << c }); }
+    const nb = poisson(6 * dtS); for (let k = 0; k < nb; k++) evs.push({ t: a + Math.random() * (now - a), m: 15, cube: Math.floor(Math.random() * 9) });
     const nc = poisson(this.coinRate * dtS); for (let k = 0; k < nc; k++) evs.push({ t: a + Math.random() * (now - a), m: 12 });
     evs.sort((x, y) => x.t - y.t);
     for (const e of evs) this.event(e);
@@ -2253,10 +2625,15 @@ class DemoBoard {
   event(e) {
     const M = this.meas, h = [0, 0, 0, 0], f = [0, 0, 0, 0], dt = [-1, -1, -1, -1];
     let mask = 0;
+    const cube = e.cube == null ? null : (() => {       // 0-3 along CH1 - CH3, 4-7 along CH2 - CH4, 8 = centre
+      const E = 1100 - 500 * Math.log(Math.random()), r = [.76, .36, -.38, -.74][e.cube % 4], v = [0, 0, 0, 0], i = e.cube < 4 ? 0 : 1;
+      if (e.cube === 8) v.fill(E / 3); else { v[i] = E * (1 + r) / 2; v[i + 2] = E * (1 - r) / 2; }
+      return v.map(x => Math.round(x + gauss() * 65));
+    })();
     for (let c = 0; c < 4; c++) {
       const sat = 4095 - Math.round(this.base(c));
       if (e.test) h[c] = Math.round(900 * this.gain[c] + gauss() * 15);
-      else if (e.m & (1 << c)) h[c] = Math.min(sat, Math.round(this.landau() * this.gain[c]));
+      else if (e.m & (1 << c)) h[c] = Math.min(sat, cube ? cube[c] : Math.round(this.landau() * this.gain[c]));
       else { h[c] = Math.round(gauss() * (this.sd[c] > 10 ? 12 : 3)); continue; }
       const fires = M.cmp ? this.cmpFires(c, h[c] * 0.84) : this.base(c) + h[c] > this.cfg[c].thr;
       if (!(M.mask & (1 << c)) || !fires) continue;
@@ -2273,6 +2650,17 @@ class DemoBoard {
     this.evN++;
     const hmax = Math.max(...trig.map(c => h[c]));
     this.outSd(`${this.evN} ${Math.round((e.t - this.evT0) * 1000)} ${hmax} ${Math.round(this.dtot)} ${this.envTxt()} 0 0 0 0 0 0 ${mask} ${h.join(' ')} ${f.join(' ')} ${dt.join(' ')}`);
+    if (this.rawS && this.rawS.mode !== 'OFF') {   // demo RAW4: 24 rounds x 4 channels of baseline + the pulse shape (DEMO data, not a measurement)
+      this.rawS.seen++;
+      if (this.rawS.mode === 'ALL' || this.rawS.seen % this.rawS.n === 1) {
+        const w = [];
+        for (let r = 0; r < 24; r++) for (let c = 0; c < 4; c++) { const k = r - 12, x = k < 0 ? 0 : (k / 1) * Math.exp(1 - k); w.push(Math.round(100 + gauss() * 2 + (mask >> c & 1 ? h[c] * x : 0))); }
+        const rd = [0, 1, 2, 3].map(c => (mask >> c & 1) ? Math.max(0, Math.round(dt[c] / 48)) : 99);
+        this.outSd(`RAW4,${this.evN},demo0000,0,1,${Math.round((e.t - this.evT0) * 1000)},48000,${mask},${rd.join(',')},${5000 + this.evN},12,11,${w.join(',')}`);
+        this.rawS.q++; this.rawS.sent++;
+      }
+      if (this.evN % 20 === 0) this.out(`RAWSTAT4,${this.rawS.seen},${this.rawS.q},${this.rawS.sent},0,0,0,0,0`);
+    }
     // demo FIT4: about 4 % above the max method with half its scatter, as measured offline (tools/fit_sim.py)
     if (this.sw.FIT) this.outSd(`FIT4,${this.evN},${h.map(x => (x * 1.04 + gauss() * 2).toFixed(1)).join(',')},${[0, 1, 2, 3].map(c => (dt[c] < 0 ? 0 : dt[c]) + 60 + Math.round(gauss() * 10)).join(',')}`);
   }
@@ -2455,11 +2843,13 @@ function startDemo() {
 
 // ---------------------------------------------------------------- wiring
 function init() {
+  setInterval(renderState, 1000);
   S.run = newRun();
   buildChips(); buildChannels(); buildSrc(); buildHists();
   $('btnUsb').onclick = connectUsb;
   $('btnDemo').onclick = startDemo;
   $('btnDisc').onclick = disconnect;
+  memoInit();
   $('btnLang').onclick = () => { lang = lang === 'ja' ? 'en' : 'ja'; try { localStorage.setItem('uiLang', lang); } catch (_) {} applyText(); };
   $('scopeOn').onchange = () => { S.want.on = $('scopeOn').checked; if (S.tab === 'tune') send('SET_SCOPE:' + (S.want.on ? 'ON' : 'OFF')); };
   [...$('trigMode').children].forEach(b => b.onclick = () => { S.want.free = b.dataset.v === 'FREE'; send('SET_SCOPE_TRIG:' + b.dataset.v); if (!S.mode) renderScopeCtl(); });
@@ -2508,6 +2898,13 @@ function init() {
     try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (_) { audio = null; }
   };
   for (const id of ['mNoTest', 'hBin', 'hMult', 'hLog', 'hY', 'hSrc', 'hRefMode', 'lcWin']) $(id).onchange = () => { lcHover = -1; renderMeas(); };
+  for (const id of ['fmWin', 'fmBins', 'fmLog']) $(id).onchange = drawFlood;
+  $('fmMode').onchange = () => { $('fmMin').value = FM_LIM[$('fmMode').value]; drawFlood(); };
+  $('fmMin').onchange = () => { const v = clamp(Math.round(+$('fmMin').value || 0), 0, 16000); $('fmMin').value = v; FM_LIM[$('fmMode').value] = v; drawFlood(); };
+  $('fmClear').onclick = () => { S.run.fm = newFlood(); drawFlood(); };
+  $('fmPng').onclick = saveFloodPng;
+  $('flood').addEventListener('pointermove', e => { const r = $('flood').getBoundingClientRect(); fmHover = [e.clientX - r.left, e.clientY - r.top]; drawFlood(); });
+  $('flood').addEventListener('pointerleave', () => { fmHover = null; drawFlood(); });
   $('hX0').onchange = $('hX1').onchange = () => setZoom(+$('hX0').value, +$('hX1').value);
   $('hXAll').onclick = () => setZoom(0, 4096);
   $('hPeak').onclick = () => { HV.peakMode = !HV.peakMode; $('hPeak').setAttribute('aria-pressed', String(HV.peakMode)); };
@@ -2527,6 +2924,8 @@ function init() {
   });
   $('lc').addEventListener('pointerleave', () => { lcHover = -1; drawLc(); });
   [...$('sTrigSrc').children].forEach(b => { b.onclick = () => send('SET_TRIG_SRC:' + b.dataset.v); });
+  [...$('rawMode').children].forEach(b => { b.onclick = () => { const v = b.dataset.v; send(v === 'EVERY' ? 'SET_RAW4:' + Math.max(2, Math.round(+$('rawN').value || 10)) : 'SET_RAW4:' + v); }; });
+  $('rawNoiseSet').onclick = () => send('SET_RAW4N:' + Math.max(0, Math.min(3600, Math.round(+$('rawNoise').value || 0))));
   $('sCoinSet').onclick = () => { const v = Math.round(+$('sCoin').value); if (v >= 10 && v <= 20000) send('SET_COIN:' + v); else notice(t('badCoin'), true, 'badcoin'); };
   $('sCoin').onkeydown = e => { if (e.key === 'Enter') $('sCoinSet').click(); };
   $('sBeepSet').onclick = () => {

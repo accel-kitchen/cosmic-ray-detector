@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>波形品質の評価 | CosmicRay Recorder 4ch</title>
+<link rel="stylesheet" href="assets/css/console.css">
+<style>
+body{font-size:14px;line-height:1.65}
+header,main{max-width:1230px;margin:auto;padding:20px 24px}
+header,.line,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--rule-strong);justify-content:space-between}
+header b,h1,h2{font-family:var(--f-disp);font-weight:600}
+header b{font-size:19px}h1{font-size:30px}h2{font-size:21px;margin-right:auto}
+p,summary{color:var(--ink-2)}small,footer{color:var(--ink-3)}
+section{padding:20px 0;border-bottom:1px solid var(--rule-strong)}
+label{font-weight:500} select,button,input{padding:6px 10px;background:var(--field);border:1px solid var(--rule-strong);border-radius:5px}
+button,select,summary,input[type=file]{cursor:pointer}
+button:hover,button[aria-pressed=true]{background:var(--ink);color:var(--field)}
+button:disabled{opacity:.4}
+.line,details,nav{margin:12px 0}
+#file{width:min(100%,380px);padding:10px}
+#status{font-weight:500;color:var(--signal-ink)} #status.warn{color:var(--coral-2)}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums}
+td,th{border-bottom:1px solid var(--rule);text-align:right;padding:6px 9px}th{background:var(--paper-2);font-weight:500}
+#summary td:last-child{font-family:var(--f-num);font-size:13px}
+#summary tr:nth-child(3n) td{border-bottom-color:var(--rule-strong)}
+#summary tr.active{background:var(--signal-pale)}
+#warning{color:var(--coral-2);font-weight:500}
+td:first-child,th:first-child{text-align:left}td:last-child{text-align:left}
+svg{display:block;width:100%;height:auto;color:var(--ink-3);background:var(--field)}
+#traces{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:12px 0}
+figure{min-width:0}figcaption{font-variant-numeric:tabular-nums;font-size:13px;margin:0 0 4px}
+#hist{margin:12px 0}#event{width:9em}#part{max-width:100%}
+footer{padding:24px 0}details{overflow-wrap:anywhere}
+@media(max-width:720px){#traces{grid-template-columns:1fr}header,main{padding:12px}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<header><b>CosmicRay Recorder　4ch</b><a href="fourch.html" target="_blank" rel="noopener">計測画面を開く ↗</a></header>
+<main>
+<h1>波形品質の評価</h1>
+<p>PC に保存した FMT:4 ログを読み込みます。計数中の基板には接続しません。</p>
+<div class="line"><input type="file" id="file" aria-label="保存ログを選ぶ" accept=".txt,.log,.dat"><output id="status" aria-live="polite">コンソール保存・PC 時刻付きの両形式に対応</output></div>
+<div id="report" hidden>
+<section>
+<div class="line"><label for="part">解析区間</label><select id="part"></select>
+<label for="source">対象</label><select id="source"><option>通常（TEST 窓外）</option><option>TEST 窓内</option></select></div>
+<p id="coverage"></p><details><summary>FIT4 と RAW4 があるイベント番号の範囲</summary><p id="ranges"></p></details>
+<small>設定や欠番の境界で区切り、選択中の区間だけを集計します。時間当たりの率や参照差引きには使えません。</small>
+</section>
+<section>
+<div class="line"><h2>波高と採用率</h2><button id="csv">集計 CSV</button><button id="rows">イベント別 CSV</button></div>
+<p>発火した CH を集計します。幅は (P84 − P16) / 2 で、ピークのエネルギー分解能とは異なります。</p>
+<nav aria-label="表示するチャンネル"><label for="ch">波高分布</label><select id="ch"><option>CH1</option><option>CH2</option><option>CH3</option><option>CH4</option></select>
+<span id="levels"></span><span id="n"></span></nav>
+<p id="warning"></p><div id="hist"></div>
+<div class="scroll"><table><thead><tr><th>CH</th><th>条件</th><th>採用 / 全件</th><th>採用率</th><th>中央値 H</th><th>幅</th><th>同時残存 / 全同時</th><th>波高帯別の採用数 / 母数</th></tr></thead><tbody id="summary"></tbody></table></div>
+<small>波高帯は左から 200 未満、200–399、400–799、800–1599、1600–3199、3200 以上。発火した全 CH が条件を通った同時イベントを残存とします。</small>
+<details open><summary>選別条件（比較用の仮設定）</summary><p id="rules"></p>
+<p>標準は既存フラグだけで評価します。厳選の採用数には波形未取得・評価不能を含めません。全件に戻すと元の分布を確認できます。表示の切替で元データは変わりません。</p></details>
+</section>
+<section>
+<h2>イベントの確認</h2>
+<div class="line"><button id="prev">前へ</button><label for="event">イベント番号</label><input type="number" id="event" min="1" step="1"><button id="next">次へ</button><output id="info"></output></div>
+<div id="traces"></div>
+<div class="scroll"><table><thead><tr><th>CH</th><th>H</th><th>F</th><th>前回から µs</th><th>基線</th><th>基線 σ</th><th>傾き / 周回</th><th>残差 RMS</th><th>厳選の判定理由</th></tr></thead><tbody id="detail"></tbody></table></div>
+<p>横軸は周回（48 µs/周回）、縦軸は ADC 値。縦線は各 CH の発火位置、破線は基線です。周回内の標本時刻は CH 順に 12 µs ずれます。</p>
+<details><summary>指標と欠測の扱い</summary><p>F はファームのフラグです。1 は重なり、2 は飽和、4 は別トリガーとの一致、8 は TEST 窓内を示します。前回からの時間は同じ区間内の同じ CH の記録上の発火間隔です。</p>
+<p>基線と母標準偏差、直線の傾きは発火の 11〜2 周回前の 10 点で求めます。残差 RMS は最大点の 3 周回前〜5 周回後の 9 点に対する PC 再フィット値です。探索端は ±60 µs、飽和疑いは 4080 以上です。テンプレート番号の照合ができない場合は再フィットしません。空欄と「—」は評価不能です。</p></details>
+</section>
+</div>
+<footer>4ch · PC 内での解析のみ　測定ログは外部へ送信しません。</footer>
+</main>
+<script src="assets/js/fourch-templates.js"></script>
+<script src="assets/js/fourch-quality.js"></script>
+<script src="assets/js/fourch-quality-view.js"></script>
+</body></html>

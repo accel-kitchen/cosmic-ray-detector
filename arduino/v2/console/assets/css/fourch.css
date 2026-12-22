@@ -16,6 +16,8 @@ body.fourch { background: var(--paper); }
 .f4-dot.demo { background: #E0B04B; }
 .f4-meta { display: flex; gap: 14px; font-size: 12.5px; color: var(--ink-3); }
 .f4-meta .num { color: var(--ink); }
+.f4-state { font-size: 12.5px; color: var(--ink-2); max-width: 46vw; line-height: 1.3; }
+.f4-state.warn { color: #9A5B00; }
 .f4-spacer { flex: 1; }
 .f4-top .btn { height: 32px; }
 .btn-line { border-color: var(--rule-strong); }
@@ -163,7 +165,9 @@ body.fourch { background: var(--paper); }
 .f4-hbar select { height: 28px; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--field); padding: 0 6px; }
 .f4-hbar .f4-toggle[aria-pressed=true] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 #hRefInfo { font-family: var(--f-num); }
-.f4-hist canvas, .f4-lc-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.f4-flood { position: relative; width: 100%; max-width: 640px; aspect-ratio: 1.12; margin: 0 auto; background: var(--paper); border-radius: var(--r); }
+.f4-boxhead input[type=number] { width: 72px; }
+.f4-hist canvas, .f4-lc-wrap canvas, .f4-flood canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .f4-lc-wrap { position: relative; height: 260px; background: var(--paper); border-radius: var(--r); }
 #lcHover { font-family: var(--f-num); min-height: 1.4em; }
 .f4-bars { display: grid; gap: 4px; }
@@ -207,3 +211,5 @@ body.fourch { background: var(--paper); }
 .f4-auto { margin-top: 10px; flex-wrap: wrap; }
 .f4-ctl-row select { height: 28px; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--paper); padding: 0 6px; }
 .f4-ctl-row input[type=range] { max-width: 220px; }
+
+.f4-memo { flex: 1 1 18rem; min-width: 12rem; max-width: 36rem; }
