@@ -248,12 +248,41 @@ function renderMeasureNote() {
       else key = 'meas.paused';
     } else if (state.isConnected && state.stats.n === 0) key = 'meas.waiting';
     else if (!state.isConnected) key = demoDataOnScreen() ? 'meas.disconnectedDemo' : 'meas.disconnected';
+    else {
+      const quiet = quietSeconds();
+      if (quiet) { key = 'meas.silent'; params = { s: quiet }; icon = 'alert'; }
+    }
   }
   el.hidden = !key;
   if (!key) return;
   $('measNoteText').textContent = t(key, params);
   $('measNoteIcon').querySelector('use').setAttribute('href', '#i-' + icon);
-  el.dataset.kind = icon === 'pause' ? 'paused' : 'info';
+  el.dataset.kind = icon === 'pause' ? 'paused' : icon === 'alert' ? 'warn' : 'info';
+}
+
+// 信号が止まっていそうなら、その秒数（10 秒きざみ）。そうでなければ 0。
+// 同時計数などは数分あくのが普通なので、しきいは「これまでの平均の間隔の 10 倍、最低 60 秒」。
+function quietSeconds() {
+  if (!state.isConnected || state.paused || scope.active || state.pwmCalibrating || sdx.busy || state.stats.n === 0) return 0;
+  const quiet = (Date.now() - Math.max(state.lastEventAt, state.connectedAtMs || 0)) / 1000;
+  const rate = rateSummary().rate;
+  const limit = Math.max(60, rate > 0 ? 10 / rate : 60);
+  return quiet < limit ? 0 : Math.floor(quiet / 10) * 10;
+}
+
+// まだ保存していない件数（保存ボタンの下に出す）
+function renderUnsaved() {
+  const n = unsavedCount();
+  const el = $('unsavedNote');
+  el.hidden = n === 0;
+  if (n) el.textContent = t('file.unsaved', { n: n.toLocaleString(uiLocale()) });
+}
+
+// 新しいイベントが来ないあいだも変わる表示
+function quietTick() {
+  if (scope.active) state.lastEventAt = Date.now();   // オシロ中は基板が数えていない
+  renderMeasureNote();
+  renderUnsaved();
 }
 
 // Pulse the live dot when events arrive (at most a few times a second).
@@ -310,9 +339,13 @@ function renderConnectAvailability() {
   $('btnConnectBLE').disabled = noBle;
   $('btnQuickBLE').disabled = noBle;
   $('usbNA').hidden = !noSerial;
-  $('usbNA').textContent = t('warn.noSerial') + ' ' + t('warn.useChrome') + ' ' + t('warn.usbAlt');
+  // 両方とも使えないときに「代わりに Bluetooth で」「代わりに USB で」と勧め合わないように
+  const none = noSerial && noBle;
+  $('usbNA').textContent = none ? t('warn.noneAvailable')
+    : t('warn.noSerial') + ' ' + t('warn.useChrome') + ' ' + t('warn.usbAlt');
   $('bleNA').hidden = !noBle;
-  $('bleNA').textContent = t('warn.noBle') + ' ' + t('warn.useChrome') + ' ' + t('warn.bleAlt');
+  $('bleNA').textContent = none ? t('conn.na')
+    : t('warn.noBle') + ' ' + t('warn.useChrome') + ' ' + t('warn.bleAlt');
   $('btnQuickUSB').title = noSerial ? $('usbNA').textContent : '';
   $('btnQuickBLE').title = noBle ? $('bleNA').textContent : '';
 }
@@ -794,8 +827,8 @@ function updateStats() {
 
   $('statRate').textContent = r.rate.toFixed(3);
   $('statRateErr').textContent = r.rateStd.toFixed(3);
-  $('ds_rate').textContent = r.rate.toFixed(4) + ' cps';
-  $('ds_rateStd').textContent = r.rateStd.toFixed(4) + ' cps';
+  $('ds_rate').textContent = r.rate.toFixed(4) + ' ' + t('unit.cps');
+  $('ds_rateStd').textContent = r.rateStd.toFixed(4) + ' ' + t('unit.cps');
   $('ds_devCounts').textContent = r.counts;
   $('ds_liveTime').textContent = formatTime(Math.max(0, r.liveUs) / 1000) + ` (${(r.liveUs / 1e6).toFixed(1)} s)`;
 
@@ -856,8 +889,8 @@ function renderCoinc(c) {
   $('coincErr').textContent = c.rateStd.toFixed(digits);
   const accTitle = t('coinc.accTitle', { acc: perHour(c.accidental), w: c.windowUs, k: c.inputs });
   $('coincAux').title = t('coinc.auxTitle', { n: c.count, h: perHour(c.rate) }) + '\n' + accTitle;
-  $('ds_coinc').textContent = `${c.rate.toFixed(4)} ± ${c.rateStd.toFixed(4)} cps (${t('coinc.perHour', { h: perHour(c.rate) })}, ${c.count})`;
-  $('ds_coincAcc').textContent = `${c.accidental.toPrecision(2)} cps (${t('coinc.perHour', { h: perHour(c.accidental) })})`;
+  $('ds_coinc').textContent = `${c.rate.toFixed(4)} ± ${c.rateStd.toFixed(4)} ${t('unit.cps')} (${t('coinc.perHour', { h: perHour(c.rate) })}, ${t('coinc.count', { n: c.count })})`;
+  $('ds_coincAcc').textContent = `${c.accidental.toPrecision(2)} ${t('unit.cps')} (${t('coinc.perHour', { h: perHour(c.accidental) })})`;
   $('ds_coincAcc').title = accTitle;
 }
 
@@ -1361,7 +1394,7 @@ function closeDrawer() {
 }
 
 // ========== Confirmation dialog ==========
-function askConfirm({ title, body, ok, danger, skipKey }) {
+function askConfirm({ title, body, ok, danger, skipKey, alt }) {
   const dlg = $('dlg');
   if (typeof dlg.showModal !== 'function') return Promise.resolve(window.confirm(title + '\n\n' + body));
   return new Promise(resolve => {
@@ -1371,6 +1404,8 @@ function askConfirm({ title, body, ok, danger, skipKey }) {
     $('dlgOk').className = 'btn btn-primary' + (danger ? ' dlg-ok-danger' : '');
     $('dlgSkipWrap').hidden = !skipKey;
     $('dlgSkip').checked = false;
+    $('dlgAlt').hidden = !alt;
+    $('dlgAlt').textContent = alt ? alt.label : '';
     dlg.returnValue = '';
     // Resolve from the buttons themselves: Chrome delays the dialog's 'close'
     // event while the page is in the background, which left the answer pending.
@@ -1380,6 +1415,7 @@ function askConfirm({ title, body, ok, danger, skipKey }) {
       done = true;
       $('dlgOk').removeEventListener('click', onOk);
       $('dlgCancel').removeEventListener('click', onCancel);
+      $('dlgAlt').removeEventListener('click', onAlt);
       dlg.removeEventListener('close', onClose);
       if (dlg.open) dlg.close(yes ? 'ok' : 'cancel');
       if (yes && skipKey && $('dlgSkip').checked) lsSet(skipKey, '1');
@@ -1388,11 +1424,27 @@ function askConfirm({ title, body, ok, danger, skipKey }) {
     const onOk = e => { e.preventDefault(); finish(true); };
     const onCancel = e => { e.preventDefault(); finish(false); };
     const onClose = () => finish(dlg.returnValue === 'ok');   // Esc and anything else
+    // 2 つ目の操作はクリックの中でそのまま呼ぶ（保存先の画面はユーザーの操作からしか開けない）
+    const onAlt = e => { e.preventDefault(); finish(false); if (alt) alt.onClick(); };
     $('dlgOk').addEventListener('click', onOk);
     $('dlgCancel').addEventListener('click', onCancel);
+    $('dlgAlt').addEventListener('click', onAlt);
     dlg.addEventListener('close', onClose);
     dlg.showModal();
     (danger ? $('dlgCancel') : $('dlgOk')).focus();
+  });
+}
+
+// 「保存してから消去」。書き終えたと分かるときだけ消す。ダウンロードは確かめられないので消さない
+function saveThenClear(format) {
+  const n = state.events.length;
+  Promise.resolve(format === 'dat' ? exportDat() : exportCsv()).then(result => {
+    if (result === 'file') {
+      clearAllData();
+      showNotice('notice.savedCleared', { n: n.toLocaleString(uiLocale()) });
+    } else if (result === 'download') {
+      showNotice('notice.notCleared');
+    }
   });
 }
 
@@ -1744,6 +1796,7 @@ Bus.on('export', d => {
   }
   el.className = 'hint';
   if (d.finished) {
+    renderUnsaved();
     // ダウンロードは「始めた」だけ。保存できたかどうかはブラウザ側のことなので、書き出した、とは言わない
     el.textContent = t(d.via === 'download' ? 'export.downloaded' : 'export.saved', { n: d.total.toLocaleString(uiLocale()) });
     clearTimeout(exportHideTimer);
@@ -1777,6 +1830,7 @@ Bus.on('cleared', () => {
   renderDemoBand();
   renderView();
   redrawCharts();
+  renderUnsaved();
 });
 
 // ========== Controls ==========
@@ -1876,10 +1930,18 @@ function bindControls() {
     if (state.events.length > 0 || state.isConnected) {
       const demoData = demoDataOnScreen();
       const real = state.isConnected && state.connectionType !== 'demo';
+      const unsaved = demoData ? 0 : unsavedCount();
+      const memo = String(settings.fileComment || '').trim();
+      let body = t(demoData ? 'confirm.clearDemo' : real ? 'confirm.clear' : 'confirm.clearOff');
+      if (unsaved) body += '\n\n' + t('confirm.unsaved', { n: unsaved.toLocaleString(uiLocale()) });
+      if (memo) body += '\n\n' + t('confirm.memoStays', { memo: memo.length > 40 ? memo.slice(0, 40) + '…' : memo });
+      // OWAN の CSV にはメモが入らないので、メモがあるときは DAT で保存する
+      const fmt = modelProfile.fmtV1 && memo ? 'dat' : 'csv';
       const ok = await askConfirm({
         title: t(demoData ? 'confirm.clearDemoTitle' : 'confirm.clearTitle'),
-        body: t(demoData ? 'confirm.clearDemo' : real ? 'confirm.clear' : 'confirm.clearOff'),
+        body,
         ok: t('confirm.clearOk'), danger: true,
+        alt: unsaved ? { label: t(fmt === 'dat' ? 'confirm.saveThenClearDat' : 'confirm.saveThenClearCsv'), onClick: () => saveThenClear(fmt) } : null,
       });
       if (!ok) return;
     }
@@ -1952,7 +2014,15 @@ function bindControls() {
     };
     reader.readAsText(file);
   });
-  $('timerMode').addEventListener('change', renderTimer);
+  // 「分」と「件数」で値を持ち分ける（分の 10 が、そのまま 10 件にならないように）
+  const timerAmounts = { elapsed: '10', live: '10', counts: '100' };
+  let timerModeShown = $('timerMode').value;
+  $('timerMode').addEventListener('change', () => {
+    timerAmounts[timerModeShown] = $('timerAmount').value;
+    timerModeShown = $('timerMode').value;
+    $('timerAmount').value = timerAmounts[timerModeShown];
+    renderTimer();
+  });
   $('btnSdList').addEventListener('click', sdListFiles);
 
   // --- thresholds and trigger
@@ -2480,6 +2550,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { syncHeights(); redrawCharts(); });
 
   setInterval(updateUIBatch, UI_UPDATE_INTERVAL);
+  setInterval(quietTick, 1000);
   setInterval(updateStatsBatch, STATS_UPDATE_INTERVAL);
   // Keeps the "not yet written" count in the auto-save status current (N-15).
   setInterval(() => { if (state.autoSave.enabled) updateAutoSaveUI(); }, 1000);

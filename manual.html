@@ -259,7 +259,8 @@ python -m http.server 8000</code></pre>
     <ul>
       <li><strong>つないだ直後（まだ 0 件）</strong> — 「接続しました。最初の信号を待っています」。宇宙線はときどきしか届かないので、数十秒かかることもあります。</li>
       <li><strong>記録を一時停止したとき</strong> — 「この画面への記録は停止中です。検出器は数え続けています」。<span class="ui">記録を再開</span> で続けます。</li>
-      <li><strong>終了条件に達したとき</strong> — 「終了条件（◯ 件など）に届いたので、この画面への記録を止めました。検出器は数え続けています。保存するか、「記録を再開」を押して続けられます。終了は、保存が済んだという意味ではありません」。画面の上にも「終了条件（◯ 件など）に届いたので、記録を一時停止しました。」と短い知らせが出ます。止まったままで新しい終了条件を設定したときも、記録が再開し、前の知らせは消えます。</li>
+      <li><strong>終了条件に達したとき</strong> — 「終了条件（◯ 件など）に届いたので、この画面への記録を止めました。検出器は数え続けています。保存するか、「記録を再開」を押して続けられます。終了は、保存が済んだという意味ではありません」。画面の上にも「終了条件（◯ 件など）に届いたので、記録を一時停止しました。」と短い知らせが出ます。止まったままで新しい終了条件を設定したときも、<span class="ui">データを消去して最初から</span> を確定したときも、記録が再開し、前の知らせは消えます（自分で <span class="ui">記録を一時停止</span> を押して止めていた場合は、消去しても止まったままです）。</li>
+      <li><strong>信号がしばらく届かないとき</strong> — 「◯ 秒以上、新しい信号が届いていません。ケーブルと、検出器の表示を確かめてください」。60 秒（計数がまれな測定では、それまでの平均の間隔の 10 倍）を超えると出て、次の信号で消えます。</li>
       <li><strong>切断したあと</strong> — 「切断しました。ここまでの記録を保存できます」。画面のデータは残るので、右の欄からそのまま保存できます。</li>
     </ul>
 
@@ -317,16 +318,16 @@ python -m http.server 8000</code></pre>
     <p><strong>「記録する」と「保存する」は別です。</strong>画面に記録していても、保存しなければファイルは残りません（ページを閉じると消えます）。保存は計測画面の右の欄の<strong>一番上</strong>にまとまっています。</p>
     <div class="side">
       <figure class="shot">
-        <a class="shot-frame" href="assets/img/manual/save.webp?v=20261230" target="_blank" rel="noopener">
-          <img src="assets/img/manual/save.webp?v=20261230" width="300" height="910" alt="右の欄。保存の見出し、CSV と DAT の保存ボタン、自動保存、形式、メモ、記録の終了条件、データの消去" loading="lazy">
+        <a class="shot-frame" href="assets/img/manual/save.webp?v=20261231" target="_blank" rel="noopener">
+          <img src="assets/img/manual/save.webp?v=20261231" width="300" height="910" alt="右の欄。保存の見出し、CSV と DAT の保存ボタン、自動保存、形式、メモ、記録の終了条件、データの消去" loading="lazy">
         <span class="pin" style="left:54.4%;top:1.3%">1</span>
         <span class="pin" style="left:5%;top:6.6%">2</span>
         <span class="pin" style="left:5%;top:11.4%">3</span>
-        <span class="pin" style="left:5%;top:35.1%">4</span>
-        <span class="pin" style="left:34.7%;top:40.1%">5</span>
-        <span class="pin" style="left:5%;top:48%">6</span>
-        <span class="pin" style="left:5%;top:68.4%">7</span>
-        <span class="pin" style="left:5%;top:87.3%">8</span>
+        <span class="pin" style="left:5%;top:38.3%">4</span>
+        <span class="pin" style="left:34.7%;top:43.3%">5</span>
+        <span class="pin" style="left:5%;top:51.2%">6</span>
+        <span class="pin" style="left:5%;top:71.6%">7</span>
+        <span class="pin" style="left:5%;top:88.1%">8</span>
         </a>
       </figure>
       <div>
@@ -339,18 +340,19 @@ python -m http.server 8000</code></pre>
           <li><span class="n">5</span><span><b>形式</b> — <code>.dat</code>・<code>.csv</code>・両方（自動保存の形式）</span></li>
           <li><span class="n">6</span><span><b>メモ</b> — 場所・向き・条件など。ファイルの先頭に <code>#</code> 付きで入る（お椀の CSV を除く。お椀の CSV は列名の行だけで、画面の保存ボタンの近くにもそう書いてある）</span></li>
           <li><span class="n">7</span><span><b>記録の終了条件・パソコンの音</b> — 件数や時間で止める、音を鳴らす</span></li>
-          <li><span class="n">8</span><span><b>データの消去</b> — 保存ボタンとは別の見出し。確認が出る。検出器につないでいるときは <code>RESET</code> も送り、番号と時間を 0 に。保存済みのファイルは消えない</span></li>
+          <li><span class="n">8</span><span><b>データの消去</b> — 保存ボタンとは別の見出し。確認が出る。保存していない記録があると件数が出て、<span class="ui">CSV で保存してから消去</span> も選べる。検出器につないでいるときは <code>RESET</code> も送り、番号と時間を 0 に。保存済みのファイルは消えない。メモは残るので、条件が変わるときは書き直す</span></li>
         </ol>
       </div>
     </div>
     <div class="note"><svg class="i"><use href="#i-info"/></svg><div>
       <p>ブラウザの設定や環境によっては、<span class="ui">保存</span> を押すとファイルが保存先を聞かずにダウンロードされます。そのときは「◯ 件のダウンロードを始めました。保存されたかは、ブラウザのダウンロード一覧で確認してください」と出ます。保存先はブラウザのダウンロードフォルダです。デモのときは、ファイル名の先頭に <code>DEMO_</code> が付き、ファイルの中にも合成データだと書かれます。</p>
     </div></div>
+    <p><strong>まだ保存していない件数</strong>は、保存ボタンの下に「まだ保存していない記録: ◯ 件」と出ます。実機の記録が残ったままタブを閉じたり再読み込みしたりしようとすると、ブラウザが確認します（デモの合成データだけのときは確認しません）。<span class="ui">CSV で保存してから消去</span> は、保存先を選んで書き終えたときに消去します。ダウンロードになる環境では、書けたかを確かめられないので消去しません。</p>
     <h3>自動保存（おすすめ）</h3>
     <ol class="steps-list">
       <li><span class="ui">これからの記録を自動保存</span> を押して、保存先のフォルダを選びます。選んだあとに届いた分から保存され、状態の表示が「自動保存オン」に変わります。ブラウザが書き込みの許可を聞いてきたら <span class="ui">ファイルの編集を許可</span> を選びます。</li>
       <li>届いたデータが <code>&lt;検出器の名前&gt;_&lt;日付&gt;.dat</code> に書き足されていきます。日付が変わると新しいファイルになります。ファイルがとても大きくなったときは <code>_02</code>、<code>_03</code>… に分けます。</li>
-      <li>欄に、書き込み済みの件数と、まだ書き込んでいない件数が出ます。書き込めなくなったときは、状態が「書き込みエラー」になり、画面の上にも知らせが出ます。そのときは <span class="ui">ここまでを CSV で保存</span> で手動保存できます。まだ書き込んでいないデータがあるときにタブを閉じようとすると、ブラウザが確認します。</li>
+      <li>欄に、書き込み済みの件数と、まだ書き込んでいない件数が出ます。書き込めなくなったときは、状態が「書き込みエラー」になり、画面の上にも知らせが出ます。そのときは <span class="ui">ここまでを CSV で保存</span> で手動保存できます。まだ書き込んでいないデータや、自動保存をオンにする前の未保存の記録があるときにタブを閉じようとすると、ブラウザが確認します。</li>
     </ol>
     <figure class="fig">
       <svg class="dg" viewBox="0 0 780 120" role="img" aria-label="自動保存は日付ごとにファイルが分かれる">

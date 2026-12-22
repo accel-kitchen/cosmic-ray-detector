@@ -688,6 +688,9 @@ body[data-model="v1"] .v1-csv-note { display: block; font-weight: 700; color: va
 .meas-note .i { width: 16px; height: 16px; margin-top: 3px; color: var(--signal-ink); }
 .meas-note[data-kind="paused"] { border-left-color: var(--ink-3); background: var(--paper-2); }
 .meas-note[data-kind="paused"] .i { color: var(--ink-2); }
+.meas-note[data-kind="warn"] { border-left-color: var(--coral); background: var(--coral-pale); }
+.meas-note[data-kind="warn"] .i { color: var(--coral-2); }
+.unsaved-note { font-weight: 700; color: var(--ink-2); }
 .meas-links { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-left: auto; }
 .meas-links .link-btn { margin-top: 0; font-size: 13px; }
 
@@ -833,7 +836,7 @@ body[data-view="scope"] #btnCloseScope { display: inline-flex; }
 .dlg-title { font-size: 18px; font-weight: 700; margin-bottom: 10px; }
 .dlg-body { font-size: 14px; color: var(--ink-2); white-space: pre-line; line-height: 1.7; }
 .dlg .check { margin-top: 16px; }
-.dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.dlg-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 .dlg-ok-danger { background: var(--coral-2); }
 .dlg-ok-danger:hover:not(:disabled) { background: #8f3d2c; }
 
@@ -869,6 +872,18 @@ body[data-view="scope"] #btnCloseScope { display: inline-flex; }
 
 @media (max-width: 1100px) {
   .topbar-row { flex-wrap: wrap; row-gap: 6px; }
+}
+
+/* 英語はヘッダーの語が長く、1280〜1500px で 2 段になる。機器名と型番を省き、間を詰める */
+@media (min-width: 1101px) and (max-width: 1500px) {
+  html[lang="en"] .console-row { gap: 8px; padding-inline: 14px; }
+  html[lang="en"] .console-row .status { padding-left: 10px; }
+  html[lang="en"] .console-row .status-device { display: none; }
+}
+@media (min-width: 1101px) and (max-width: 1340px) {
+  html[lang="en"] .console-row .brand-ver { display: none; }
+  html[lang="en"] .console-row .top-right { gap: 0; }
+  html[lang="en"] .console-row .top-right .btn, html[lang="en"] .console-row .top-actions .btn { padding-inline: 7px; }
 }
 
 /* 機種のカード: 3 列では細くなる幅から 2 列 */

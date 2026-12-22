@@ -128,6 +128,8 @@
       reconnecting: page.reconnecting(),
       paused: page.paused(),
       events: ev.length,
+      // まだ保存していない件数（終了の確認に使う）。デモの合成データと、数えていないページ (v1.html) は 0
+      unsaved: typeof unsavedCount === 'function' && !(last && last.demo) ? unsavedCount() : 0,
       boardCount: last && Number.isFinite(last.count) ? last.count : null,
       // 基板が名乗ったか（GET_VER の答えや起動行の機種名）。アプリはこれを見てから機器を覚える。
       board,

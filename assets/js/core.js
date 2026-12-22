@@ -310,6 +310,8 @@ const state = {
   isConnected: false,
   paused: false,          // web-side logging pause (Stop/Resume); device keeps measuring
   events: [],
+  unsaved: 0,             // 記録したうち、まだどのファイルにも書いていないイベントの数
+  lastEventAt: 0,         // 最後にイベントを受けた PC 時刻。信号が止まったことに気づくため
   rateHistory: [],
   sessionStart: null,
   rawLines: [],
@@ -1466,6 +1468,8 @@ function parseV21Info(line) {
 function processLine(line) {
   if (!line) return;
   state.lastRxMs = Date.now();   // the board is talking (see refreshDeviceState)
+  // 較正中は計数が止まる。進行の行（掃引は「mV,レート」）が届いている間は、無音の時間を数え直す
+  if (/^(?:### )?(?:AUTO_|CALIBRATE)|^\d+(?:\.\d+)?,\d+$/.test(line)) state.lastEventAt = Date.now();
 
   // SD のログの吸い出し（SDFILE: / SDLIST: / SDDATA: / SDERR:）。SDDATA の行は数 KB あるので、
   // 受信ログには頭だけを残す（sdTransferLine の中で）。"SD:ON" や "SD: init OK" はここを素通りする。
@@ -1839,11 +1843,14 @@ function processLine(line) {
   event.wall_us = uploadClockUs(event);
   rateTrack(event);
 
+  event.saved = false;
   state.events.push(event);
+  state.unsaved++;
+  state.lastEventAt = Date.now();
 
   if (state.events.length > MAX_EVENTS + EVENTS_TRIM_CHUNK) {
     const drop = state.events.length - MAX_EVENTS;
-    state.events.splice(0, drop);
+    state.events.splice(0, drop).forEach(markSaved);   // 捨てた行はもう保存できないので、未保存の数から外す
     lastTableLength = Math.max(0, lastTableLength - drop);
   }
   if (state.events.length > MAX_EVENTS) showMemWarning();
@@ -2714,6 +2721,7 @@ async function flushAutoSaveFormat(fmt, dir, base) {
       await appendToFile(dir, name, parts.join(''), buildFileHeader(fmt, isDemo));
       as.written[fmt] += nEvents;
       as.lastFile[fmt] = name;
+      for (let k = i; k < j; k++) markSaved(batch[k]);
       i = j;
     }
   } catch (e) {
@@ -2787,6 +2795,22 @@ async function flushAutoSave(opts) {
 function autoSavePendingCount() {
   const q = state.autoSave.queues;
   return Math.max(q.dat.length, q.csv.length);
+}
+
+// ---------- 未保存の数 ----------
+// 「保存した」= 手動の保存（書き終えた、またはダウンロードを始めた）か、自動保存が書いた行。
+function markSaved(ev) {
+  if (ev.kind !== 'gps' && ev.saved === false) { ev.saved = true; state.unsaved--; }
+}
+
+// このままページを離れると失われる件数。自動保存が順に書いている分は数えない。
+function unsavedCount() {
+  const as = state.autoSave;
+  if (!as.enabled || !as.dirHandle || as.lastError) return state.unsaved;
+  const q = as.queues.dat.length >= as.queues.csv.length ? as.queues.dat : as.queues.csv;
+  let queued = 0;
+  for (const ev of q) if (ev.kind !== 'gps' && ev.saved === false) queued++;
+  return Math.max(0, state.unsaved - queued);
 }
 
 // End of a measurement session: the next one picks its own file prefix.
@@ -3354,6 +3378,7 @@ function uploadResend() {
 }
 
 function setLoggingPaused(paused) {
+  if (state.paused && !paused) state.lastEventAt = Date.now();
   state.paused = !!paused && state.isConnected;
   Bus.emit('paused');
   if (state.isConnected) Bus.emit('status');
@@ -3431,6 +3456,7 @@ function updateRateChart() {
     if (ev.timestamp_us <= start) break;
   }
   if (!a) return;   // only one event in this segment so far
+  if (a.timestamp_us > start) return;   // まだ RATE_WINDOW_US ぶんたまっていない（少ない件数の点は大きく跳ねる）
 
   const counts = now.count - a.count;
   const liveUs = (now.timestamp_us - a.timestamp_us) - (now.deadtime_us - a.deadtime_us);
@@ -3458,8 +3484,8 @@ function renderMemWarning() {
 const EXPORT_CHUNK = 20000;   // events per write / UI-yield while exporting
 let exporting = false;
 
-function exportDat() { exportData('dat'); }
-function exportCsv() { exportData('csv'); }
+function exportDat() { return exportData('dat'); }
+function exportCsv() { return exportData('csv'); }
 
 function mergeGpsLog(evs, log) {
   if (!log.length) return evs.slice();
@@ -3485,7 +3511,8 @@ function updateExportStatus(done, total, finished, via) {
 }
 
 async function exportData(format) {
-  if (exporting || state.events.length === 0) return;
+  if (exporting || state.events.length === 0) return null;
+  let result = 'error';
   exporting = true;
   setExportBusy(true);
 
@@ -3522,7 +3549,7 @@ async function exportData(format) {
         });
         writable = await handle.createWritable();
       } catch (e) {
-        if (e && e.name === 'AbortError') return;   // user cancelled; finally restores UI
+        if (e && e.name === 'AbortError') { result = 'cancel'; return result; }   // user cancelled; finally restores UI
         console.warn('showSaveFilePicker unavailable, falling back to download:', e);
         writable = null;
       }
@@ -3554,7 +3581,10 @@ async function exportData(format) {
       }
       downloadBlob(filename, new Blob(parts, { type: mime }));
     }
-    updateExportStatus(total, total, true, via);
+    events.forEach(markSaved);
+    result = via;
+    const nData = events.reduce((n, ev) => n + (ev.kind === 'gps' ? 0 : 1), 0);   // '###' の行は件数に入れない
+    updateExportStatus(nData, nData, true, via);
   } catch (e) {
     console.error('Export error:', e);
     Bus.emit('export', { error: String(e && e.message ? e.message : e) });
@@ -3562,6 +3592,7 @@ async function exportData(format) {
     exporting = false;
     setExportBusy(false);
   }
+  return result;   // 'file' | 'download' | 'error'（取り消しは上で 'cancel'）
 }
 
 function downloadBlob(filename, blob) {
@@ -4215,6 +4246,12 @@ window.addEventListener('beforeunload', (e) => {
   const as = state.autoSave;
   if (as.enabled && as.dirHandle && autoSavePendingCount() > 0) {
     flushAutoSave({ force: true }).catch(() => {});
+    e.preventDefault();
+    e.returnValue = '';
+  }
+  // 自動保存を使っていなくても、保存していない実機の記録があれば、離れる前に確かめる（デモの合成データは確かめない）
+  const last = state.events[state.events.length - 1];
+  if (last && !last.demo && unsavedCount() > 0) {
     e.preventDefault();
     e.returnValue = '';
   }
@@ -5588,6 +5625,12 @@ function demoFmtRate(r) {
 // Clears the page AND resets the board's counter (RESET). The screen asks first.
 function clearAllData() {
   if (state.isConnected) sendCommand('RESET');
+  // 終了条件で止まっていたのなら、消去は「次の測定を始める」。手動の一時停止はそのままにする
+  const stoppedByCondition = state.paused && !!measTimer.done;
+  state.events.forEach(markSaved);   // 書き込み中の保存が、消去後の数を減らさないように
+  state.unsaved = 0;
+  state.lastEventAt = Date.now();
+  state.sessionStart = state.isConnected ? new Date() : null;   // 次に保存するファイル名が前と同じにならないように
   state.events = [];
   state.gpsLog = [];
   state.gpsRec = { pps: 0, pos: 0, lastPpsUtc: null, lastPpsAt: 0, clockDiffMs: null };
@@ -5603,6 +5646,7 @@ function clearAllData() {
   statsDirty = false;
   memWarned = false;
   rebuildHistogram();
+  if (stoppedByCondition) setLoggingPaused(false);
   Bus.emit('cleared');
 }
 
