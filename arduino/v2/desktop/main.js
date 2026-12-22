@@ -107,6 +107,8 @@ const STR = {
     quitConfirm: '記録を止めて終了しますか？',
     quitConfirmDetail: '検出器との接続を切ってから終了します。基板は数え続けます（SD カードがあればそこにも記録されます）。',
     quitYes: '終了する',
+    quitUnsavedTitle: '保存していない記録があります。終了しますか？',
+    quitUnsaved: 'まだ保存していない記録が {n} 件あります。終了すると失われます。残すには「キャンセル」して、画面の「保存」から書き出してください。',
   },
   en: {
     show: 'Show window',
@@ -141,6 +143,8 @@ const STR = {
     quitConfirm: 'Stop recording and quit?',
     quitConfirmDetail: 'The app disconnects from the detector first. The board keeps counting (and keeps logging to its SD card, if any).',
     quitYes: 'Quit',
+    quitUnsavedTitle: 'Some events are not saved. Quit anyway?',
+    quitUnsaved: 'Unsaved events: {n}. They will be lost. To keep them, choose Cancel and save from the window.',
   },
 };
 let lang = 'ja';
@@ -771,11 +775,18 @@ function withTimeout(p, ms) {
 async function gracefulQuit({ confirm } = {}) {
   if (quitting) return;
   const s = lastStatus;
-  if (confirm && s && s.connected && s.type !== 'demo') {
+  const live = !!(s && s.connected && s.type !== 'demo');   // 実機につないでいる
+  const unsaved = (s && s.unsaved) || 0;                    // 終了すると失われる記録
+  if (confirm && (live || unsaved)) {
+    // 隠れているウィンドウは出して見せる（トレイから終了するとき、保存する先が分かるように）
+    if (unsaved && win && !win.isDestroyed()) win.show();
     const parent = win && !win.isDestroyed() && win.isVisible() ? win : undefined;
+    const lost = unsaved ? T('quitUnsaved').replace('{n}', unsaved.toLocaleString()) : '';
     const r = await dialog.showMessageBox(parent, {
-      type: 'question', title: 'CosmicRay Console', message: T('quitConfirm'), detail: T('quitConfirmDetail'),
-      buttons: [T('quitYes'), T('cancel')], defaultId: 0, cancelId: 1, noLink: true,
+      type: unsaved ? 'warning' : 'question', title: 'CosmicRay Console',
+      message: T(unsaved ? 'quitUnsavedTitle' : 'quitConfirm'),
+      detail: [lost, live ? T('quitConfirmDetail') : ''].filter(Boolean).join('\n\n'),
+      buttons: [T('quitYes'), T('cancel')], defaultId: unsaved ? 1 : 0, cancelId: 1, noLink: true,
     });
     if (r.response !== 0) return;
   }

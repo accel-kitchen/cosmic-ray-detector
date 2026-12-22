@@ -251,19 +251,6 @@
       }
     }
 
-    // The value, big in the middle of the face: heavy digits in the zone colour, a small unit under them
-    const vfs = Math.max(34, R * 0.34);
-    const vy = py - R * 0.50;
-    const vcol = !m.conn ? C.ink4 : m.zone === 'hot' ? C.coral2 : m.zone === 'warm' ? '#A9751A' : '#1F6B7C';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = `500 ${vfs}px "IBM Plex Mono", Consolas, monospace`;
-    ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1.5, vfs * 0.035);
-    ctx.fillStyle = vcol; ctx.strokeStyle = vcol;
-    ctx.strokeText(m.text, px, vy);       // thickens the strokes
-    ctx.fillText(m.text, px, vy);
-    ctx.fillStyle = C.ink3;
-    ctx.font = `700 ${Math.max(13, R * 0.075)}px "Noto Sans JP", sans-serif`;
-    ctx.fillText(t('unit.cps'), px, vy + vfs * 0.68);
     ctx.font = `500 ${Math.max(11, R * 0.032)}px "IBM Plex Mono", Consolas, monospace`;
     ctx.fillStyle = m.rangeFlash > 0 ? C.coral2 : C.ink3;
     ctx.textAlign = 'left';
@@ -311,6 +298,23 @@
     ctx.fillStyle = cg; ctx.fill();
     ctx.beginPath(); ctx.arc(px, py, cap * 0.32, 0, Math.PI * 2);
     ctx.fillStyle = C.ink4; ctx.fill();
+
+    // The value, big in the middle of the face: heavy digits in the zone colour, a small unit under them.
+    // Drawn after the needle with a halo, so the needle passes behind the digits.
+    const vfs = Math.max(34, R * 0.34);
+    const vy = py - R * 0.50;
+    const vcol = !m.conn ? C.ink4 : m.zone === 'hot' ? C.coral2 : m.zone === 'warm' ? '#A9751A' : '#1F6B7C';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `500 ${vfs}px "IBM Plex Mono", Consolas, monospace`;
+    ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1.5, vfs * 0.035);
+    ctx.fillStyle = vcol; ctx.strokeStyle = vcol;
+    ctx.strokeStyle = C.field; ctx.lineWidth = vfs * 0.13; ctx.strokeText(m.text, px, vy);   // halo
+    ctx.strokeStyle = vcol; ctx.lineWidth = Math.max(1.5, vfs * 0.035);
+    ctx.strokeText(m.text, px, vy);       // thickens the strokes
+    ctx.fillText(m.text, px, vy);
+    ctx.fillStyle = C.ink3;
+    ctx.font = `700 ${Math.max(13, R * 0.075)}px "Noto Sans JP", sans-serif`;
+    ctx.fillText(t('unit.cps'), px, vy + vfs * 0.68);
   }
 
   // ---------- Loop ----------
