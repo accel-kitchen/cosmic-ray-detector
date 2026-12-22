@@ -919,6 +919,11 @@ df = pd.read_csv(path, sep='\t', comment='#', header=None, names=cols)</code></p
     <div class="cmd"><div class="syntax">SET_SD / SET_EXT / SET_OLED / SET_LED / SET_BUZZER / SET_VIB / SET_GPS :ON|OFF</div>
       <p>microSD・外部検出器・OLED・検出表示 LED（<code>SET_LED</code>。v2 と OTAMA のファームだけ。2026-12-14b から）・ブザー・振動をオン / オフします（初期値は microSD・外部検出器・OLED・LED・振動が ON、ブザーと GPS が OFF。ブザーの初期値 OFF は 2026-11-20b のファームから。それより前に保存した設定はそのまま残ります）。GPS を ON にすると UART1 の NMEA 受信と 1PPS の計時を始め、Console の「検出器の機能」に測位の状態が出ます。ON の間、10 秒ごとの <code>### PPS &lt;Time[us]&gt; &lt;UTC unix 秒&gt;</code> と、位置の <code>### GPS fix=… lat=… lon=…</code> が SD と測定データ (.dat / .csv) に <code>#</code> 行として入ります（USB 接続のとき。BLE には流しません）。読むときは <code>GET_SD</code> などで、応答は <code>SD:ON</code>、<code>BUZZER:OFF</code> の形です。</p></div>
 
+    <div class="cmd"><div class="syntax">SET_FACE:ON|OFF / GET_FACE</div>
+      <p>OLED の画面を顔（ON）と数値（OFF、初期値）で切り替えます。応答は <code>FACE:ON</code> / <code>FACE:OFF</code>。v2 のファーム 2026-12-22c から。<a href="#face">OLED の顔表示</a>。</p></div>
+    <div class="cmd"><div class="syntax">SET_FACE_COSMIC:&lt;0〜4095&gt; / GET_FACE_COSMIC</div>
+      <p>顔の画面で「宇宙線らしい」顔にする波高の境目です（初期値 2000）。応答は <code>FACE_COSMIC:2000</code>。表示だけに使い、記録には影響しません。</p></div>
+
     <h3>システム</h3>
     <div class="cmd"><div class="syntax">GET_BLENAME / SET_BLENAME:&lt;name&gt;</div>
       <p>Bluetooth の名前を読む / 変えます。応答は <code>BLENAME:&lt;name&gt;</code>。<strong>再起動すると反映</strong>されます。このアプリは 19 文字までに制限しています。</p></div>
@@ -1080,6 +1085,18 @@ Rate: 0.41+/-0.04
 Thr:30 Duty:7
 Temp:24.3C</pre>
     <p><strong>Cnt</strong> は累計のイベント数、<strong>T</strong> は経過時間、<strong>Rate</strong> は平均レートと統計誤差、<strong>Thr / Duty</strong> は信号しきい値と PWM duty、<strong>Temp</strong> は温度です。</p>
+
+    <h3 id="face">OLED の顔表示（v2）</h3>
+    <p>OLED は数値の画面のほかに、宇宙線などが来ると表情が変わる<strong>顔の画面</strong>に切り替えられます（ファーム 2026-12-22c から）。切り替えるには、ケースの穴の奥の <code>RESET</code> ボタンを一度押します。このボタンを押しても再起動はせず、計数は続きます（電源を入れるときは押さないでください。書き込みモードで起動します）。コマンドの <code>SET_FACE:ON</code> / <code>OFF</code> でも切り替えられます。初期値は数値の画面で、選んだ画面は次の起動でも残ります。</p>
+    <table>
+      <tr><th>起きたこと</th><th>顔</th><th>下の文字</th></tr>
+      <tr><td>波高が小さい検出</td><td>にっこり（3 回に 1 回はウインク）</td><td><code>GAMMA?</code></td></tr>
+      <tr><td>波高が大きい検出（2000 以上）</td><td>星の目ときらきら</td><td><code>COSMIC RAY?</code></td></tr>
+      <tr><td>外部検出器と同時</td><td>ハートの目</td><td><code>COINCIDENCE!</code></td></tr>
+      <tr><td>100 件の区切り（30 秒に 1 回まで）</td><td>紙吹雪</td><td><code>200 COUNTS!</code> など</td></tr>
+      <tr><td>30 秒なにも来ない</td><td>眠る</td><td>—</td></tr>
+    </table>
+    <p>宇宙線とガンマ線の区別は<strong>波高だけで分けた目安</strong>で、1 台の検出器では粒子の種類は確かめられません。そのため画面の文字にも「?」を付けています。境目は <code>SET_FACE_COSMIC:&lt;0〜4095&gt;</code> で変えられます（初期値 2000）。顔の画面でも記録される値は同じです。</p>
 
     <p><a class="toplink" href="#"><svg class="i"><use href="#i-up"/></svg>ページの先頭へ</a></p>
   </article>
