@@ -5402,7 +5402,7 @@ function demoUtcBase() {
 }
 
 // デモの v2 基板が名乗る版。ファーム（FW_VERSION / FW_BUILD）と同じ値にしておく。
-const DEMO_FW = { fw: '2.0.0', build: '2026-12-14b' };
+const DEMO_FW = { fw: '2.0.0', build: '2026-12-22c' };
 const DEMO_FW_OTAMA = { fw: '2.0.0', build: '2026-11-29-ring' };   // リング版の BUILD は本体の版 + "-ring"
 
 // デモの microSD の中身（SD_LIST / SD_READ 用）。LOG0001 は前の測定の合成ログ、LOG0002 は今の測定で

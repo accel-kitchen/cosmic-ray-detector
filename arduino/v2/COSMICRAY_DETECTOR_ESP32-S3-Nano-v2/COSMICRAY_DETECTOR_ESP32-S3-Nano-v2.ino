@@ -39,6 +39,7 @@
 #include "esp_err.h"
 #include "esp_timer.h"               // GPS の PPS エッジを割り込み内で 64 ビット µs で刻む
 #include "esp32-hal-periman.h"       // ADC1 の所有権を oneshot から DMA へ渡すため
+#include "face.h"                    // OLED の顔画面（描画と表情の切り替わり）
 
 // オシロスコープモードで esp_adc/adc_continuous.h を使うため 3.x を要求する。
 // これが無いと 2.x では意味の分かりにくいエラーになる。
@@ -55,7 +56,7 @@
 // コンソールはこの 2 つを比べて、基板のファームが古ければ知らせる。
 static constexpr const char* FW_VERSION = "2.0.0";
 static constexpr const char* FW_BOARD   = "v2";
-static constexpr const char* FW_BUILD   = "2026-12-19b";
+static constexpr const char* FW_BUILD   = "2026-12-22c";
 
 // ==========================================
 //   設定
@@ -72,6 +73,9 @@ const int COIN_OUT_PIN = 10;  // D7
 const int DIG_IN_PINS[3] = { 9, 8, 7 };    // D6, D5, D4
 const int ANA_IN_PINS[3] = { 2, 3, 13 };   // A1, A2, A6
 const int LED_PIN      = 6;   // D3 (検出表示LED)
+// ケースの「RESET」の穴のボタン (RESET1)。基板の配線は Nano ESP32 の B1 = GPIO0 で、リセットではなく
+// 読めるボタンになる。OLED のデータ画面と顔画面を切り替える。押したまま電源を入れると書き込みモードになる。
+const int BUTTON_PIN   = 0;
 // 振動モーター (A7)。D13 は microSD の SCK なので使えない ── モーターを載せると
 // SPI 波形が潰れて SD ログが壊れ、逆に SD アクセスのたびにモーターが唸る。
 // v2 基板で未接続なヘッダピンは A3(GPIO4) と A7(GPIO14) の 2 本だけだった。
@@ -138,6 +142,15 @@ static constexpr int LEGACY_ADC_BITS = 10;
 static constexpr int LEGACY_ADC_MAX  = (1 << LEGACY_ADC_BITS) - 1;  // 1023
 // Display refresh interval.
 static constexpr unsigned long DISPLAY_INTERVAL_MS = 2000;
+// 画面と BME280 は core 0 の別タスクが受け持つ（下の「画面タスク」）。loop() は core 1。
+static constexpr BaseType_t SCREEN_TASK_CORE = 0;
+static constexpr uint32_t SCREEN_TASK_PERIOD_MS = 10;
+static constexpr uint32_t SCREEN_PUBLISH_MS = 20;     // loop() が値を渡し、ボタンを見る間隔
+static constexpr uint32_t FACE_MIN_REDRAW_MS = 100;   // 表情が同じで数字だけ変わるときの描き直し間隔
+// 1 にすると休まず描き直す。画面の通信や電流が計数にノイズを乗せないか、実機で確かめる用。
+#ifndef SCREEN_STRESS_TEST
+#define SCREEN_STRESS_TEST 0
+#endif
 
 
 // センサ読み出し間隔 (ms) とトリガーリセットパルス幅 (us)
@@ -182,6 +195,18 @@ static constexpr unsigned long LED_BLINK_MS = 20;
 unsigned int vibMinMs = 20;    // 波高=しきい値時 ("こつっ")
 unsigned int vibMaxMs = 120;   // 波高=ADC最大時 ("ぶるっ")
 static constexpr unsigned int VIB_MS_LIMIT = 500;  // 設定上限
+
+// loop() が画面タスクへ渡す値の写し（下の「画面タスク」）。
+// Arduino が自動で足すプロトタイプより前に型が要るので、ここで定義する。
+struct ScreenSnap {
+  unsigned long count;
+  uint64_t startUs;
+  uint64_t deadUs;
+  int threshold;
+  int duty;
+  bool oled;
+  bool face;
+};
 
 enum TriggerMode : uint8_t {
   TRIGGER_MODE_DIGITAL_ONLY = 0,
@@ -231,8 +256,7 @@ unsigned long count = 0UL;
 static bool     pcTimeSet = false;
 static uint64_t pcTimeAnchorUs = 0;   // 受け取った瞬間の micros64() (start_time_us と同じ時計)
 static uint64_t pcTimeAnchorMs = 0;   // その瞬間の UTC (unix ミリ秒)
-unsigned long lastDisplayMs = 0;
-
+// BME280 の値は画面タスクが書き、loop() がイベント行に使う（32 ビットなので読み書きは割れない）。
 float temperatureC = NAN;
 float humidityPct = NAN;
 float pressureHPa = NAN;
@@ -243,12 +267,18 @@ bool analogArmed = true;
 bool sdEnabled   = true;
 bool extEnabled  = true;
 bool oledEnabled = true;
+bool faceEnabled = false;  // OLED に顔を出す。SET_FACE かボタンで切り替え、保存する。既定はデータ画面
+bool oledReady   = false;  // display.begin() が通った
+// 顔画面: 波高がこれ以上なら「宇宙線らしい」顔、未満なら「ガンマ線らしい」顔。目安であって粒子の判定ではない。
+// 増幅の具合で変わるので SET_FACE_COSMIC:<0..4095> で直せる。保存する。
+static constexpr int FACE_COSMIC_ADC_DEFAULT = 2000;
+int faceCosmicAdc = FACE_COSMIC_ADC_DEFAULT;
+static uint32_t faceEvents = 0;   // loop() が face::EV_* を立て、画面タスクが取り出して 0 に戻す
 bool ledEnabled  = true;   // 検出表示 LED（D3）。SET_LED:OFF で光らせない。保存する
 bool buzzerEnabled = false;   // 初期値は OFF（音は鳴らさない）。SET_BUZZER:ON で鳴らす。保存した値があればそちらを使う
 bool vibEnabled = true;
 bool gpsHeaderPending = false;
 bool gpsEnabled = false;   // GPS モジュール (UART1 + 1PPS)。既定は OFF、Console のスイッチ / SET_GPS:ON で有効にする
-unsigned long lastTempReadMs = 0;
 unsigned long ledOffMs = 0;
 unsigned long vibOffMs = 0;
 unsigned long coinOffUs = 0;
@@ -363,7 +393,7 @@ static bool triggerIsrAttached = false;  // tracks whether the TRIGGER_IN ISR is
 //            SET_TIME を受けたとき・RESET のあと・SD を入れ直したときに出す。精度は USB で数十 ms 程度。
 // イベント時刻 (Time[us]) は、DIGITAL / DUAL ではトリガ ISR が最初のエッジで取った時刻、
 // ANALOG_ONLY ではしきい値超えを見つけた直後の時刻。COIN の待ち・追加の ADC・ブザー・
-// リセットパルスの分は含めない。ANALOG_ONLY はループで拾うので、OLED / SD / BLE で
+// リセットパルスの分は含めない。ANALOG_ONLY はループで拾うので、SD / BLE で
 // ループが止まった分の遅れは残る。
 static portMUX_TYPE ppsMux = portMUX_INITIALIZER_UNLOCKED;
 static volatile uint64_t ppsTimeUs = 0;   // 直近の PPS エッジ (esp_timer の µs)
@@ -452,6 +482,8 @@ void printTriggerMode();
 void printSdStatus();
 void printExtStatus();
 void printOledStatus();
+void printFaceStatus();
+void printFaceCosmic();
 void printVibStatus();
 void printVibMs();
 void printBleName();
@@ -463,7 +495,6 @@ void sdList();
 void sdRead(const char* arg);
 void printAutoMargin();
 void applySdEnable();
-void applyOledEnable();
 void calibrateThreshold(int samples, int sigOffset);
 void applyThresholdPwm();
 void applyTriggerMode();
@@ -471,7 +502,9 @@ uint32_t measureCompRate(uint32_t windowMs);
 int autoPwm(uint32_t targetRate);
 void printPwm();
 void updateBme();
-void updateDisplay();
+void publishScreen();
+void pollButton();
+void screenTask(void*);
 void OpeningScreen();
 void initBLE();
 void IRAM_ATTR onTriggerISR();
@@ -683,6 +716,7 @@ void printBootHeader() {
   printSdStatus();
   printExtStatus();
   printOledStatus();
+  printFaceStatus();
   printVibStatus();
   printGpsEnabled();
   if (gpsEnabled) printGpsHeader();
@@ -831,10 +865,28 @@ void executeCommand(const char* cmd) {
       oledEnabled = false;
     }
     saveThresholds();
-    applyOledEnable();
-    printOledStatus();
+    printOledStatus();   // 画面の消去・再表示は画面タスクが行う
   } else if (strcmp(cmd, "GET_OLED") == 0) {
     printOledStatus();
+  } else if (strncmp(cmd, "SET_FACE:", 9) == 0) {
+    if (strcmp(cmd + 9, "ON") == 0) {
+      faceEnabled = true;
+    } else if (strcmp(cmd + 9, "OFF") == 0) {
+      faceEnabled = false;
+    }
+    saveThresholds();
+    printFaceStatus();
+  } else if (strcmp(cmd, "GET_FACE") == 0) {
+    printFaceStatus();
+  } else if (strncmp(cmd, "SET_FACE_COSMIC:", 16) == 0) {
+    int v;
+    if (sscanf(cmd + 16, "%d", &v) == 1 && v >= 0 && v <= ADC_MAX) {
+      faceCosmicAdc = v;
+      saveThresholds();
+    }
+    printFaceCosmic();
+  } else if (strcmp(cmd, "GET_FACE_COSMIC") == 0) {
+    printFaceCosmic();
   } else if (strncmp(cmd, "SET_LED:", 8) == 0) {
     // 検出表示 LED（D3）。OFF にしたら、点いている分もすぐ消す。
     if (strcmp(cmd + 8, "ON") == 0) {
@@ -1184,6 +1236,9 @@ void loadThresholds() {
   sdEnabled   = prefs.getUChar("sd_en",   1) != 0;
   extEnabled  = prefs.getUChar("ext_en",  1) != 0;
   oledEnabled = prefs.getUChar("oled_en", 1) != 0;
+  faceEnabled = prefs.getUChar("face_en", 0) != 0;
+  faceCosmicAdc = prefs.getInt("face_cosmic", FACE_COSMIC_ADC_DEFAULT);
+  if (faceCosmicAdc < 0 || faceCosmicAdc > ADC_MAX) faceCosmicAdc = FACE_COSMIC_ADC_DEFAULT;
   ledEnabled  = prefs.getUChar("led_en",  1) != 0;
   buzzerEnabled = prefs.getUChar("buzz_en", 0) != 0;   // 保存が無ければ OFF（2026-11-20b から）
   vibEnabled  = prefs.getUChar("vib_en",  1) != 0;
@@ -1226,6 +1281,8 @@ void saveThresholds() {
   prefs.putUChar("sd_en",   sdEnabled   ? 1 : 0);
   prefs.putUChar("ext_en",  extEnabled  ? 1 : 0);
   prefs.putUChar("oled_en", oledEnabled ? 1 : 0);
+  prefs.putUChar("face_en", faceEnabled ? 1 : 0);
+  prefs.putInt("face_cosmic", faceCosmicAdc);
   prefs.putUChar("led_en",  ledEnabled  ? 1 : 0);
   prefs.putUChar("buzz_en", buzzerEnabled ? 1 : 0);
   prefs.putUChar("vib_en",  vibEnabled  ? 1 : 0);
@@ -1267,6 +1324,16 @@ void printExtStatus() {
 
 void printOledStatus() {
   dualPrintln(oledEnabled ? "OLED:ON" : "OLED:OFF");
+}
+
+void printFaceStatus() {
+  dualPrintln(faceEnabled ? "FACE:ON" : "FACE:OFF");
+}
+
+void printFaceCosmic() {
+  char buf[32];
+  snprintf(buf, sizeof(buf), "FACE_COSMIC:%d", faceCosmicAdc);
+  dualPrintln(buf);
 }
 
 void printLedStatus() {
@@ -1326,14 +1393,6 @@ void applySdEnable() {
   } else if (!sdReady) {
     initSdLogging();
     if (sdReady) logPcTime();   // 新しいログファイルにも時刻の手がかりを残す
-  }
-}
-
-void applyOledEnable() {
-  if (OLED != 1) return;
-  if (!oledEnabled) {
-    display.clearDisplay();
-    display.display();
   }
 }
 
@@ -1530,7 +1589,7 @@ int scaleAdcValue(int value, int fromBits, int toBits) {
 // Trigger ISR
 // ==========================================
 void IRAM_ATTR onTriggerISR() {
-  // 最初のエッジの時刻だけ残す (フラグが立っている間は上書きしない)。ループが OLED / SD / BLE で遅れても、
+  // 最初のエッジの時刻だけ残す (フラグが立っている間は上書きしない)。ループが SD / BLE で遅れても、
   // イベント時刻は検出器が反応した瞬間に近い値になる。
   if (!triggerFlag) trigEdgeUs = (uint64_t)esp_timer_get_time();
   triggerFlag = true;
@@ -1576,7 +1635,7 @@ void initBLE() {
 // ==========================================
 // 64-bit microsecond counter (Arduino micros() + software wrap tracking).
 // Must be called at least once per ~71 minutes to catch the 32-bit wrap.
-// In this sketch it is called from handleTriggerEvent() and updateDisplay().
+// In this sketch loop() calls it on every pass. Not safe to call from the screen task.
 // ==========================================
 uint64_t micros64() {
   static uint64_t extended = 0;
@@ -1936,6 +1995,7 @@ void setup() {
   digitalWrite(LED_PIN, LOW);
   pinMode(VIB_PIN, OUTPUT);
   digitalWrite(VIB_PIN, LOW);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
 
   for (int i = 0; i < 3; i++) {
     pinMode(DIG_IN_PINS[i], INPUT);
@@ -1954,6 +2014,7 @@ void setup() {
 
   if (OLED == 1) {
     if (display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
+      oledReady = true;
       display.setRotation(2);  // 実機の取り付け向きに合わせる（旧 1 は 90 度回っていた）
       OpeningScreen();
       delay(2000);
@@ -1975,10 +2036,16 @@ void setup() {
   applyTriggerMode();
   printBootHeader();
 
-  if (OLED == 1) updateDisplay();
   delay(900);
   start_time_us = micros64();
-  lastDisplayMs = millis();
+
+  // ここから先、I2C（OLED と BME280）を使うのは画面タスクだけ。一度閉じてタスク側で開き直すと、
+  // I2C の割り込みもタスクのコアに付き、検出ループの邪魔をしない。
+  publishScreen();
+  Wire.end();
+  if (xTaskCreatePinnedToCore(screenTask, "screen", 8192, nullptr, 1, nullptr, SCREEN_TASK_CORE) != pdPASS) {
+    Serial.println(F("Screen task: failed to start"));
+  }
 }
 
 // ==========================================
@@ -2013,11 +2080,6 @@ void loop() {
   if (SCOPE_IDLE_TIMEOUT_MS > 0 && scopeOn && (millis() - lastCommandMs) >= SCOPE_IDLE_TIMEOUT_MS) {
     dualPrintln("### SCOPE: no command for 60 s, turning the scope OFF to resume counting.");
     scopeSetOn(false);
-  }
-
-  if (bmeReady && (lastTempReadMs == 0 || now - lastTempReadMs >= TEMP_READ_INTERVAL_MS)) {
-    lastTempReadMs = now;
-    updateBme();
   }
 
   // 切断から 500 ms 置いて広告を再開する。以前は delay(500) で待っていたが、その間は
@@ -2057,11 +2119,11 @@ void loop() {
     triggerFlag = false;
   }
 
-  if (OLED == 1 && oledEnabled) {
-    if (now - lastDisplayMs >= DISPLAY_INTERVAL_MS) {
-      lastDisplayMs = now;
-      updateDisplay();
-    }
+  static unsigned long lastPublishMs = 0;
+  if (now - lastPublishMs >= SCREEN_PUBLISH_MS) {
+    lastPublishMs = now;
+    pollButton();
+    publishScreen();
   }
 }
 
@@ -2612,6 +2674,12 @@ void handleTriggerEvent(bool fromDigitalTrigger, uint64_t tEdgeUs) {
 
   count++;
 
+  // 顔画面へ何が来たかを知らせる（ビットを立てるだけなので、検出は待たない）。
+  uint32_t faceBits = adc >= faceCosmicAdc ? face::EV_COSMIC : face::EV_GAMMA;
+  if (dig[0] || dig[1] || dig[2]) faceBits |= face::EV_COIN;
+  if (count % face::PARTY_EVERY == 0) faceBits |= face::EV_PARTY;
+  __atomic_fetch_or(&faceEvents, faceBits, __ATOMIC_RELAXED);
+
   if (ledEnabled) {
     digitalWrite(LED_PIN, HIGH);
     ledOffMs = millis() + LED_BLINK_MS;
@@ -2640,34 +2708,67 @@ void handleTriggerEvent(bool fromDigitalTrigger, uint64_t tEdgeUs) {
 }
 
 // ==========================================
-// Display update
+// 画面タスク (core 0)
 // ==========================================
-void updateDisplay() {
-  unsigned long OLED_t1 = micros();
+// OLED の全面転送は 400 kHz の I2C で約 24 ms かかる。以前は loop() の中で描いていて、その間は
+// 検出が止まっていた。今は core 0 のタスクが描くので、画面を書き換えても検出ループは止まらない。
+// loop() は測定の値を 20 ms ごとに screenSnap へ写し、タスクはその写しだけを読む。
+// タスクから dualPrint・micros64()・total_deadtime_us を使ってはいけない（loop() 専用）。
+static portMUX_TYPE screenMux = portMUX_INITIALIZER_UNLOCKED;
+static ScreenSnap screenSnap = {};
 
-  if (bmeReady) {
-    updateBme();
+void publishScreen() {
+  const ScreenSnap s = { count, start_time_us, total_deadtime_us, SIGNAL_THRESHOLD, pwmDuty,
+                         oledEnabled, faceEnabled };
+  portENTER_CRITICAL(&screenMux);
+  screenSnap = s;
+  portEXIT_CRITICAL(&screenMux);
+}
+
+static ScreenSnap readScreenSnap() {
+  portENTER_CRITICAL(&screenMux);
+  const ScreenSnap s = screenSnap;
+  portEXIT_CRITICAL(&screenMux);
+  return s;
+}
+
+// ボタン: 20 ms 間隔で 2 回続けて同じ値なら確定し、押した瞬間だけ反応する。
+// OLED が OFF の間は何も見えないので切り替えない。
+void pollButton() {
+  static bool prevRaw = digitalRead(BUTTON_PIN);
+  static bool stable = prevRaw;
+  const bool raw = digitalRead(BUTTON_PIN);
+  if (raw == prevRaw && raw != stable) {
+    stable = raw;
+    // runCommand() を通すので、保存にかかる時間はデッドタイムに入り、FACE:ON/OFF がログに出る。
+    if (stable == LOW && oledEnabled) runCommand(faceEnabled ? "SET_FACE:OFF" : "SET_FACE:ON");
   }
+  prevRaw = raw;
+}
 
-  uint64_t total_time_us = (micros64() - start_time_us) - total_deadtime_us;
+// データ画面
+static void drawDataScreen(const ScreenSnap& s) {
+  const uint64_t elapsed_us = (uint64_t)esp_timer_get_time() - s.startUs;
+  const uint64_t total_time_us = elapsed_us > s.deadUs ? elapsed_us - s.deadUs : 0ULL;
 
   float count_average = 0.0f;
   float count_std = 0.0f;
-  if (count > 0 && total_time_us > 0) {
+  if (s.count > 0 && total_time_us >= 1000ULL) {
     float total_time_s = (float)(total_time_us / 1000ULL) / 1000.0f;
-    count_average = count / total_time_s;
-    count_std = sqrt((float)count) / total_time_s;
+    count_average = s.count / total_time_s;
+    count_std = sqrt((float)s.count) / total_time_s;
   }
 
-  display.setCursor(0, 0);
   display.clearDisplay();
+  display.setTextSize(1);
+  display.setTextColor(SSD1306_WHITE);
+  display.setCursor(0, 0);
   display.println(F("Accel Kitchen v2"));
 
   display.print(F("Cnt:"));
-  display.print(count);
+  display.print(s.count);
   display.print(F(" T:"));
 
-  uint64_t elapsed_us = micros64() - start_time_us;
   uint32_t hours = (uint32_t)(elapsed_us / 3600000000ULL);
   int minutes = (int)((elapsed_us / 60000000ULL) % 60ULL);
   int seconds = (int)((elapsed_us / 1000000ULL) % 60ULL);
@@ -2683,9 +2784,9 @@ void updateDisplay() {
   display.println(count_std, 2);
 
   display.print(F("Thr:"));
-  display.print(SIGNAL_THRESHOLD);
+  display.print(s.threshold);
   display.print(F(" Duty:"));
-  display.println(pwmDuty);
+  display.println(s.duty);
 
   if (!isnan(temperatureC)) {
     display.print(F("T:"));
@@ -2697,9 +2798,73 @@ void updateDisplay() {
     display.print(F("hPa"));
   }
   display.display();
+}
 
-  // オシロ中は滞在時間ごとデッドタイムに入るので、ここで足すと二重になる。
-  if (!scopeOn) total_deadtime_us += micros() - OLED_t1 + 73UL;
+void screenTask(void*) {
+  Wire.begin(11, 12);
+
+  enum Screen : uint8_t { SCREEN_NONE, SCREEN_BLANK, SCREEN_DATA, SCREEN_FACE };
+  Screen shown = SCREEN_NONE;
+  face::Mood mood;
+  mood.reset(millis(), readScreenSnap().count);
+  uint32_t lastBmeMs = millis();
+  uint32_t lastDataMs = 0;
+  uint32_t lastFaceMs = 0;
+  face::Kind drawnKind = face::NORMAL;
+  unsigned long drawnCount = 0;
+  uint32_t drawnSec = 0;
+
+  for (;;) {
+    vTaskDelay(pdMS_TO_TICKS(SCREEN_TASK_PERIOD_MS));
+    const uint32_t now = millis();
+    if (bmeReady && now - lastBmeMs >= TEMP_READ_INTERVAL_MS) {
+      lastBmeMs = now;
+      updateBme();
+    }
+
+    const ScreenSnap s = readScreenSnap();
+    const uint32_t events = __atomic_exchange_n(&faceEvents, 0u, __ATOMIC_RELAXED);
+    face::Kind kind = mood.update(now, s.count, events, esp_random());
+    if (!oledReady) continue;
+
+    const Screen want = !s.oled ? SCREEN_BLANK : (s.face ? SCREEN_FACE : SCREEN_DATA);
+    const bool switched = want != shown;
+    shown = want;
+
+#if SCREEN_STRESS_TEST
+    if (want != SCREEN_BLANK) {
+      static uint32_t frame = 0;
+      display.clearDisplay();
+      face::draw(display, (++frame & 1) ? face::COSMIC : face::NORMAL, s.count, frame);
+      display.display();
+      continue;
+    }
+#endif
+
+    if (want == SCREEN_BLANK) {
+      if (switched) {
+        display.clearDisplay();
+        display.display();
+      }
+    } else if (want == SCREEN_DATA) {
+      if (switched || now - lastDataMs >= DISPLAY_INTERVAL_MS) {
+        lastDataMs = now;
+        drawDataScreen(s);
+      }
+    } else {
+      const uint32_t sec = (uint32_t)(((uint64_t)esp_timer_get_time() - s.startUs) / 1000000ULL);
+      const bool numbersChanged = s.count != drawnCount || sec != drawnSec;
+      if (switched || kind != drawnKind || (numbersChanged && now - lastFaceMs >= FACE_MIN_REDRAW_MS)) {
+        lastFaceMs = now;
+        drawnKind = kind;
+        drawnCount = s.count;
+        drawnSec = sec;
+        display.clearDisplay();
+        face::draw(display, kind, s.count, sec);
+        display.display();
+      }
+    }
+  }
 }
 
 // ==========================================

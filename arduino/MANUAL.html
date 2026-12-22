@@ -352,6 +352,18 @@ Temp:24.3C
   <li><strong>Temp:</strong> BME280 の温度 [°C]</li>
 </ul>
 
+<h3>6.3 顔の画面 (v2)</h3>
+<p>ケースの穴の奥の <code>RESET</code> ボタン (再起動はしません) か <code>SET_FACE:ON</code> で、数値の画面と顔の画面を切り替えます
+(ファーム 2026-12-22c 以降。初期値は数値の画面で、選んだ方は保存されます)。</p>
+<ul>
+  <li><strong>波高が小さい:</strong> にっこり / ウインク (<code>GAMMA?</code>)</li>
+  <li><strong>波高が大きい (初期値 2000 以上):</strong> 星の目 (<code>COSMIC RAY?</code>)</li>
+  <li><strong>外部検出器と同時:</strong> ハートの目</li>
+  <li><strong>100 件ごと:</strong> 紙吹雪 (30 秒に 1 回まで)</li>
+  <li><strong>30 秒なにも来ない:</strong> 眠る</li>
+</ul>
+<p>宇宙線とガンマ線の区別は波高だけで分けた目安で、粒子の種類を判定するものではありません。</p>
+
 <h2 id="logformat">7. ログ出力フォーマット</h2>
 <p>トリガーイベントが発生するごとに、シリアル + BLE の両方に 1 行ログが出力されます。</p>
 <pre>
@@ -531,6 +543,12 @@ Temp:24.3C
   <p>状態取得は <code>GET_SD</code> / <code>GET_EXT</code> / <code>GET_OLED</code> / <code>GET_BUZZER</code> / <code>GET_VIB</code>。
   応答は <code>SD:ON</code> / <code>BUZZER:OFF</code> / <code>VIB:ON</code> のような形式で返ります。</p>
   <p>ダッシュボードの「機能スイッチ」パネルからも同じ操作ができます。</p>
+</div>
+
+<div class="cmd-card">
+  <div class="syntax">SET_FACE:ON|OFF / GET_FACE / SET_FACE_COSMIC:&lt;0-4095&gt; / GET_FACE_COSMIC</div>
+  <p>顔の画面の切り替えと、「宇宙線らしい」顔にする波高の境目 (初期値 2000) です。
+  応答は <code>FACE:ON</code> / <code>FACE_COSMIC:2000</code>。詳しくは 6.3。</p>
 </div>
 
 <h3>8.7 システム</h3>
