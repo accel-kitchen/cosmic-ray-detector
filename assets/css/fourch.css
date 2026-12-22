@@ -224,3 +224,39 @@ body.fourch { background: var(--paper); }
 .f4-ctl-row input[type=range] { max-width: 220px; }
 
 .f4-memo { flex: 1 1 18rem; min-width: 12rem; max-width: 36rem; }
+
+/* ---- demo mark, alarm, long recording (2026-12-23) ---- */
+.f4-demobar { flex: 1 0 100%; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 14px; margin: 0 -20px -10px; padding: 6px 20px; font-size: 13.5px; color: var(--ink);
+  background: repeating-linear-gradient(-45deg, #F3C74A 0 14px, #F7D877 14px 28px); }
+.f4-top .f4-demobar .btn { height: 26px; background: var(--ink); color: #fff; border: 0; }
+.f4-demobar[hidden], .f4-recbar[hidden], .f4-demobar .btn[hidden], .f4-rec [hidden] { display: none; }
+.f4-banner.alarm { background: var(--coral-2); color: #fff; font-size: 14.5px; padding: 11px 14px; }
+.f4-banner.soft { background: #FBEFC9; color: var(--ink); font-size: 14px; }
+.f4-banner.alarm > :first-child, .f4-banner.soft > :first-child { flex: 1 1 320px; }
+.f4-banner small { display: block; margin-top: 2px; font-size: 12.5px; }
+.f4-banner.alarm .btn { background: #fff; color: var(--ink); border-color: #fff; }
+.f4-recbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 7px 12px; margin-bottom: 12px; border-radius: var(--r); background: var(--paper-2); font-size: 13px; }
+.f4-recbar i { width: 10px; height: 10px; border-radius: 50%; background: var(--coral-2); animation: f4rec 1.6s infinite; }
+.f4-recbar span { flex: 1 1 200px; overflow-wrap: anywhere; }
+.f4-recbar .btn-sm { height: 28px; }
+.f4-recbar.alarm { background: var(--coral-2); color: #fff; }
+.f4-recbar.alarm i { background: #fff; }
+.f4-recbar.alarm .btn { background: #fff; color: var(--ink); }
+@keyframes f4rec { 50% { opacity: .25; } }
+.f4-rec { width: min(520px, calc(100vw - 24px)); margin: auto; border: 1px solid var(--rule-strong); border-radius: 10px; padding: 20px 22px; background: var(--paper); color: var(--ink); font-size: 14px; }
+.f4-rec::backdrop { background: rgba(42,39,48,.45); }
+.f4-rec h2 { font-size: 18px; margin: 0 0 6px; }
+.f4-rec p { margin: 0 0 12px; line-height: 1.7; }
+.f4-rec ul { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 7px; }
+.f4-rec li { display: flex; gap: 9px; line-height: 1.55; }
+.f4-rec li i { flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; font: 700 12px/1 sans-serif; color: #fff; background: #7D7687; }
+.f4-rec li i::before { content: "…"; }
+.f4-rec li[data-st=ok] i { background: #3E7D4F; }
+.f4-rec li[data-st=ok] i::before { content: "✓"; }
+.f4-rec li[data-st=ng] i, .f4-rec li[data-st=warn] i { background: var(--coral-2); }
+.f4-rec li[data-st=ng] i::before { content: "✕"; }
+.f4-rec li[data-st=warn] i::before { content: "!"; }
+.f4-recq { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+.f4-rec input[type=text] { width: 100%; box-sizing: border-box; height: 34px; margin-bottom: 8px; padding: 0 10px; font: inherit; border: 1px solid var(--rule-strong); border-radius: var(--r); background: #fff; }
+.f4-rec label { display: flex; gap: 7px; align-items: center; margin: 4px 0 10px; }
+.f4-recbtn { display: flex; justify-content: flex-end; gap: 10px; }

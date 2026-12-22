@@ -87,7 +87,21 @@ const TEXT = {
     oldFw: 'この基板のファームは調整用（fourch_console）で、イベントを数えません。計測には firmware/fourch を書き込んでください。「調整」はこのまま使えます。',
     oldFwSet: 'このファームは調整用（fourch_console）です。ここで使えるのはデッドタイムだけです。',
     noTest: 'TEST パルスを除く', resetRun: 'RESET（数え直す）', pcBeep: 'PC で音を鳴らす', saveLog: 'ログを保存',
-    autoSave: '自動保存…', autoStop: '自動保存を止める', autoSt: '{f} に {n} 行', autoErr: '自動保存に失敗したので止めました: {m}',
+    autoSave: '長時間記録を始める…', autoStop: '記録を止める',
+    demoBar: 'デモ：画面の数字は模擬データです。本物の検出器の測定ではありません', demoEnd: 'デモを終える', demoSave: 'これはデモの模擬データです。本物の測定ではありません。\n\n保存しますか？（{f}）',
+    hcLight: '多くのチャンネルで、同時にベースラインか雑音が上がっています。光が入っているかもしれません。検出器の覆いを確かめてください',
+    hcLow: '多くのチャンネルで、しきい値が雑音の中に入っています。光が入っているか、しきい値が低すぎます',
+    hcNoisy: 'CH{m} のベースラインか雑音が高くなっています。覆いとケーブルを確かめてください', hcStuck: 'CH{m} の値が上限に張り付いています。ケーブルの向き（HV と SIG の入れ替わり）を確かめてください',
+    hcQuiet: 'CH{m} の雑音が急に小さくなりました。ヘッドのケーブルが抜けたかもしれません', hcSilent: 'CH{m} が急に反応しなくなりました。ケーブルとしきい値を確かめてください',
+    hcHv: 'バイアス電圧が {v} V です（いつもは {r} V）。電源とケーブルを確かめてください', hcRate: '計数が 1 秒 {r} 件から {v} 件に急に増えました。線源を近づけたのなら問題ありません',
+    hcSince: '{t} から', hcNow: '計数 {v} 件/秒', hcAccept: 'いまを普段の状態にする',
+    recTitle: '長時間記録を始める', recLead: '測定のようすを確かめてから、選んだフォルダーに自動で保存し続けます。1 時間ごと（または 20 MB ごと）に新しいファイルに分けます。',
+    recC1: '実機につながっている', recC1Demo: 'いまはデモです。模擬データは記録できません', recC1No: 'つながっていません。先に「USB でつなぐ」を押してください',
+    recC2: '基板が数えている', recC2No: '基板が数えていません（オシロの表示中か、自動調整中です）', recC3: 'ようすは普段どおり（{v} 件/秒）', recC3Wait: 'ようすを確認中です（約 20 秒）', recC3No: '警告が出ています：{m}',
+    recSrc: '線源は近くにありますか？', recSrcNo: 'ない', recSrcYes: 'ある', recSrcUnk: 'わからない', recSrcName: '線源の名前や距離', recNote: 'メモ（置き方など）',
+    recReset: '数えた値を 0 に戻してから始める', recPc: '記録中は、このページを開いたままにし、PC を電源につないでおいてください。', recGo: '保存先を選んで始める', recGoWarn: '警告があるまま始める', recCancel: 'やめる',
+    recOn: '記録中 {t}', recSt: '{f}（{p} 個目）· {n} 行 · 最後の保存 {a} 秒前', recErr: '保存できていません（{n} 回失敗。自動でやり直しています）: {m}',
+    recLost: '基板との接続が切れ、記録はそこで止まりました。USB を確かめて、つなぎ直してから記録を始めてください', recNoData: '基板から {s} 秒データが来ていません', recNoReset: '0 に戻す指示に基板が答えませんでした。続きから記録します', recStopAsk: '記録中です。記録を止めて切断しますか？', recDone: '記録を止めました：ファイル {p} 個、{n} 行', autoSt: '{f} に {n} 行', autoErr: '自動保存に失敗したので止めました: {m}',
     stEvents: 'イベント', stElapsed: '経過', stLive: '有効時間', stRate: '全体の計数率', stM2: '2ch 以上', stEnv: '気温・湿度', stTrig: 'トリガー',
     boardN: '基板の通し番号 {n}', lost: '基板の取りこぼし {n}', deadPct: 'デッド {p} %', perSecU: '/s',
     discardConfirm: 'まだ保存していないイベントが {n} 件あります（「ログを保存」も自動保存もしていません）。つなぎ直すとこのページの記録は消えます。消してつなぎますか？',
@@ -227,7 +241,21 @@ const TEXT = {
     oldFw: 'The firmware on this board is the tuning firmware (fourch_console); it does not count events. Flash firmware/fourch to measure. Tune works as it is.',
     oldFwSet: 'This is the tuning firmware (fourch_console): only the dead time works here.',
     noTest: 'Leave out TEST pulses', resetRun: 'RESET (count again)', pcBeep: 'Beep on the PC', saveLog: 'Save log',
-    autoSave: 'Auto-save…', autoStop: 'Stop auto-save', autoSt: '{n} lines in {f}', autoErr: 'Auto-save failed and was stopped: {m}',
+    autoSave: 'Start a long recording…', autoStop: 'Stop recording',
+    demoBar: 'DEMO: the numbers on this page are simulated, not a measurement of a real detector', demoEnd: 'End the demo', demoSave: 'This is simulated demo data, not a measurement.\n\nSave it anyway? ({f})',
+    hcLight: 'Baseline or noise went up on most channels at the same time. Light may be getting in: check the cover of the detector',
+    hcLow: 'On most channels the trigger level is inside the noise: light is getting in, or the levels are too low',
+    hcNoisy: 'Baseline or noise is high on CH{m}. Check the cover and the cable', hcStuck: 'CH{m} is stuck at the top of the range. Check the cable (HV and SIG swapped?)',
+    hcQuiet: 'The noise of CH{m} suddenly became small. The head cable may be unplugged', hcSilent: 'CH{m} suddenly stopped reacting. Check the cable and the trigger level',
+    hcHv: 'The bias voltage is {v} V (usually {r} V). Check the supply and the cables', hcRate: 'The rate jumped from {r} /s to {v} /s. This is fine if you moved a source closer',
+    hcSince: 'since {t}', hcNow: '{v} events/s', hcAccept: 'Take this as normal',
+    recTitle: 'Start a long recording', recLead: 'Checks the measurement, then keeps saving to the folder you choose. A new file is started every hour (or every 20 MB).',
+    recC1: 'A real board is connected', recC1Demo: 'This is the demo. Simulated data cannot be recorded', recC1No: 'Not connected. Press "Connect USB" first',
+    recC2: 'The board is counting', recC2No: 'The board is not counting (scope on, or automatic adjustment running)', recC3: 'Everything looks normal ({v} events/s)', recC3Wait: 'Checking the measurement (about 20 s)', recC3No: 'There is a warning: {m}',
+    recSrc: 'Is a radioactive source nearby?', recSrcNo: 'No', recSrcYes: 'Yes', recSrcUnk: 'I do not know', recSrcName: 'Source name and distance', recNote: 'Note (arrangement etc.)',
+    recReset: 'Reset the counts to 0 first', recPc: 'While recording, keep this page open and the PC on mains power.', recGo: 'Choose a folder and start', recGoWarn: 'Start despite the warning', recCancel: 'Cancel',
+    recOn: 'Recording {t}', recSt: '{f} (file {p}) · {n} lines · last saved {a} s ago', recErr: 'Not saved yet ({n} failures, retrying): {m}',
+    recLost: 'The connection to the board was lost and the recording ended there. Check the USB cable, connect again and start a new recording', recNoData: 'No data from the board for {s} s', recNoReset: 'The board did not confirm the reset; recording continues from here', recStopAsk: 'A recording is running. Stop it and disconnect?', recDone: 'Recording stopped: {p} files, {n} lines', autoSt: '{n} lines in {f}', autoErr: 'Auto-save failed and was stopped: {m}',
     stEvents: 'Events', stElapsed: 'Elapsed', stLive: 'Live time', stRate: 'Total rate', stM2: '2ch or more', stEnv: 'Temp · humidity', stTrig: 'Trigger',
     boardN: 'board count {n}', lost: 'board lost {n}', deadPct: 'dead {p} %', perSecU: '/s',
     discardConfirm: '{n} events have not been saved yet ("Save log" or auto-save). Connecting again clears this page\'s log. Clear it and connect?',
@@ -317,6 +345,7 @@ function applyText() {
   renderStatus();
   $('btnFreeze').textContent = S.frozen ? t('resume') : t('freeze');
   buildMeasCards(); buildLcSeries(); buildSwitches(); buildMaskBoxes();
+  document.querySelectorAll('[data-ph]').forEach(e => { e.placeholder = t(e.dataset.ph); });
   renderStatus(); renderSet(); renderAutoSt(); renderMeas();
 }
 
@@ -372,6 +401,10 @@ function mvToRaw(mv) {
   }
   return 4095;
 }
+
+const PAGE_TITLE = document.title;
+// what the page shows is simulated: during the demo, and after it was ended until a board is connected
+const isDemo = () => S.mode === 'demo' || (!S.mode && !!S.save.demo);
 
 // ---------------------------------------------------------------- messages / log
 function notice(text, warn, key) {
@@ -553,6 +586,93 @@ function onSt(line) {
   }
   renderStatus();
   for (let c = 0; c < 4; c++) renderCh(c);
+  healthTick(ms, sw);
+}
+
+// ---------------------------------------------------------------- is the measurement still normal?
+// Bench 2026-12-22: light (suspected) got in and the board counted 1900 /s instead of 42 without a word on this page. The status line (every 500 ms)
+// has what is needed: baseline and noise per channel. 'Normal' = the first HC.REF seconds of counting without an absolute fault, followed slowly
+// afterwards (time constant HC.TAU: warming up is no alarm, a step is). The limits come from that bench run (baseline +90..118 counts, noise x4)
+// and are not tuned on anything else. A higher rate alone may be a source: a mild message, not an alarm.
+const HC = { REF: 20, AVG: 5, RATE: 10, ON: 5, SOFT: 15, OFF: 10, TAU: 3600 };       // seconds (SOFT: the rate is a 10 s mean, so a short burst must not count)
+const newHealth = () => ({ h: [], ev: [], ref: null, key: '', cur: null, bad: null, badMs: null, okMs: null, alarm: null, idle: true, baseAt: 0 });
+S.hc = newHealth();
+function healthCheck(ref, cur, thr) {       // -> null or { kind, chs, soft }: the most useful reason only
+  const pick = f => [0, 1, 2, 3].filter(f);
+  if (cur.hv < 20 || (ref && Math.abs(cur.hv - ref.hv) > 1)) return { kind: 'hv', chs: [] };
+  const stuck = pick(c => cur.base[c] >= 3500); if (stuck.length) return { kind: 'stuck', chs: stuck };
+  const up = ref ? pick(c => cur.base[c] - ref.base[c] > Math.max(15, 0.6 * ref.sd[c]) || (cur.sd[c] > 2 * ref.sd[c] && cur.sd[c] > ref.sd[c] + 10)) : [];
+  if (up.length >= 3) return { kind: 'light', chs: up };
+  const low = pick(c => thr[c] - cur.base[c] < 3 * cur.sd[c]);
+  if (low.length >= 3) return { kind: 'low', chs: low };
+  const noisy = pick(c => up.includes(c) || low.includes(c)); if (noisy.length) return { kind: 'noisy', chs: noisy };
+  if (!ref) return null;
+  const quiet = pick(c => ref.sd[c] >= 8 && cur.sd[c] < 0.4 * ref.sd[c]); if (quiet.length) return { kind: 'quiet', chs: quiet };
+  const silent = pick(c => cur.sw && ref.sw && cur.sw[c] === 0 && ref.sw[c] * HC.RATE >= 30); if (silent.length) return { kind: 'silent', chs: silent };
+  if (cur.rate != null && ref.rate != null && cur.rate > 5 * ref.rate && cur.rate - ref.rate > 10) return { kind: 'rate', chs: [], soft: true };
+  return null;
+}
+function healthCur(H, ms, sec) {            // means over the last sec seconds; rates over at least HC.RATE seconds
+  const w = H.h.filter(x => ms - x.ms <= sec * 1000), mean = k => [0, 1, 2, 3].map(c => w.reduce((q, x) => q + x[k][c], 0) / w.length);
+  const long = Math.max(sec, HC.RATE), r = H.h.filter(x => ms - x.ms <= long * 1000), a = r[0], b = r[r.length - 1], dt = (b.ms - a.ms) / 1000;
+  const te = H.ev.length ? H.ev[H.ev.length - 1].t : 0, e = H.ev.filter(x => te - x.t <= long * 1e6), e0 = e[0], e1 = e[e.length - 1];
+  return { base: mean('base'), sd: mean('sd'), hv: w.reduce((q, x) => q + x.hv, 0) / w.length,
+    sw: dt >= HC.RATE * 0.8 ? b.sw.map((v, c) => (v - a.sw[c]) / dt) : null, rate: e.length > 1 && e1.t - e0.t > 3e6 ? (e1.n - e0.n) / ((e1.t - e0.t) / 1e6) : null };
+}
+const healthActive = () => !!S.mode && S.fwKind === 'meas' && !S.scope.on && S.cfgGot === 15 && !autoVthRun && !(S.auto && (S.auto.state === 'RUNNING' || S.auto.state === 'PENDING'));
+function healthTick(ms, sw) {               // once per ST4 line; ms = board clock
+  const H = S.hc, st = S.st;
+  if (!healthActive() || st.base.some(x => !(x >= 0))) { H.h = []; H.ev = []; H.bad = null; H.badMs = H.okMs = null; H.idle = true; renderHealth(); return; }
+  H.idle = false;
+  const key = S.cfg.map(c => c.ofs + '/' + c.thr).join() + '|' + S.meas.mask + '|' + S.meas.src;
+  if (key !== H.key) {
+    if (H.alarm) keepLine(`### ALARM (console) end ${new Date().toISOString()} kind=${H.alarm.kind} (settings changed)`);
+    Object.assign(H, { key, ref: null, h: [], ev: [], alarm: null, bad: null, badMs: null, okMs: null });
+  }
+  if (H.h.length && ms < H.h[H.h.length - 1].ms) { H.h = []; H.ev = []; H.ref = null; H.badMs = H.okMs = null; }      // the board restarted
+  H.h.push({ ms, base: st.base.slice(), sd: st.sd.slice(), sw, hv: S.hv });
+  while (ms - H.h[0].ms > (HC.REF + 1) * 1000) H.h.shift();
+  const span = (ms - H.h[0].ms) / 1000; if (span < HC.AVG) { renderHealth(); return; }
+  const cur = H.cur = healthCur(H, ms, HC.AVG), bad = healthCheck(H.ref, cur, S.cfg.map(c => c.thr));
+  if (!H.ref && !bad && span >= HC.REF) { const r = healthCur(H, ms, HC.REF); if (r.sw && r.rate != null) H.ref = r; }
+  else if (H.ref && !bad && !H.alarm) {
+    const k = 0.5 / HC.TAU, f = (o, n) => o + (n - o) * k, R = H.ref;
+    R.base = R.base.map((v, c) => f(v, cur.base[c])); R.sd = R.sd.map((v, c) => f(v, cur.sd[c])); R.hv = f(R.hv, cur.hv);
+    if (cur.sw) R.sw = R.sw.map((v, c) => f(v, cur.sw[c]));
+    if (cur.rate != null) R.rate = f(R.rate, cur.rate);
+  }
+  const num = a => a.map(x => x.toFixed(1)).join(','), facts = () => `base=${num(cur.base)} sd=${num(cur.sd)} hv=${cur.hv.toFixed(2)} rate=${cur.rate == null ? '?' : cur.rate.toFixed(1)}/s`;
+  if (bad) {
+    H.okMs = null; if (H.badMs == null || !H.bad || H.bad.kind !== bad.kind) H.badMs = ms; H.bad = bad;
+    if (ms - H.badMs >= (bad.soft ? HC.SOFT : HC.ON) * 1000) {
+      if (!H.alarm || H.alarm.kind !== bad.kind) keepLine(`### ALARM (console) start ${new Date().toISOString()} kind=${bad.kind} ch=${bad.chs.map(c => c + 1).join('') || '-'} ${facts()}`);
+      H.alarm = Object.assign({ at: H.alarm ? H.alarm.at : Date.now() }, bad);
+    }
+  } else {
+    H.bad = null; H.badMs = null; if (H.okMs == null) H.okMs = ms;
+    if (H.alarm && ms - H.okMs >= HC.OFF * 1000) { keepLine(`### ALARM (console) end ${new Date().toISOString()} kind=${H.alarm.kind} ${facts()}`); H.alarm = null; }
+  }
+  if (Date.now() - H.baseAt >= 60000 && S.save.lines.length) { H.baseAt = Date.now(); keepLine(`### BASE (console) ${new Date().toISOString()} ${facts()}`); }   // once a minute: shows later when something changed
+  renderHealth();
+}
+const rateTxt = x => x == null ? '?' : x < 10 ? x.toFixed(1) : String(Math.round(x));
+function healthText(A) {
+  const H = S.hc, key = { light: 'hcLight', low: 'hcLow', noisy: 'hcNoisy', stuck: 'hcStuck', quiet: 'hcQuiet', silent: 'hcSilent', hv: 'hcHv', rate: 'hcRate' }[A.kind];
+  return t(key, A.kind === 'hv' ? { v: H.cur.hv.toFixed(1), r: H.ref ? H.ref.hv.toFixed(1) : '28.7' } : { m: A.chs.map(c => c + 1).join('・'), v: rateTxt(H.cur.rate), r: rateTxt(H.ref && H.ref.rate) });
+}
+function renderHealth() {
+  const H = S.hc, A = S.mode && !H.idle ? H.alarm : null, el = $('mAlarm');
+  el.hidden = !A; document.title = (A && !A.soft ? '⚠ ' : '') + (isDemo() ? '[DEMO] ' : '') + PAGE_TITLE;
+  if (A) {
+    el.className = 'f4-banner ' + (A.soft ? 'soft' : 'alarm');
+    $('mAlarmTxt').textContent = healthText(A);
+    $('mAlarmSub').textContent = t('hcSince', { t: new Date(A.at).toLocaleTimeString() }) + (H.cur.rate != null ? ' · ' + t('hcNow', { v: rateTxt(H.cur.rate) }) : '');
+  }
+  renderRecDlg();
+}
+function healthAccept() {                   // e.g. a source was moved closer on purpose: learn 'normal' again
+  const H = S.hc; if (H.alarm) keepLine(`### ALARM (console) taken as normal by the user ${new Date().toISOString()} kind=${H.alarm.kind}`);
+  Object.assign(H, { ref: null, alarm: null, bad: null, badMs: null, okMs: null, h: [], ev: [] }); renderHealth();
 }
 
 function onDacRead(line) {
@@ -664,7 +784,10 @@ async function readLoop(port) {
     }
   } catch (e) { console.warn('read loop', e); }
   finally { try { reader.releaseLock(); } catch (_) {} }
-  if (S.mode === 'usb') disconnect();
+  if (S.mode === 'usb') {                   // not asked for: the cable or the board went away
+    if (S.save.fh) { keepLine(`### (console) connection lost ${new Date().toISOString()}`); $('mLost').hidden = false; disconnect().then(recStop); }     // not awaited here: disconnect() waits for this loop to end
+    else disconnect();
+  }
 }
 async function disconnect() {
   autoVthStop();
@@ -690,7 +813,7 @@ async function disconnect() {
 window.addEventListener('beforeunload', (ev) => {
   // the board would keep the scope on (and not count) after the page goes away
   if (S.mode === 'usb' && S.writer && S.tab === 'tune') { try { S.writer.write(enc.encode('SET_SCOPE:OFF\n')); } catch (_) {} }
-  if (unsavedEvents()) { ev.preventDefault(); ev.returnValue = t('unloadUnsaved'); }
+  if (unsavedEvents() || S.save.fh) { ev.preventDefault(); ev.returnValue = t('unloadUnsaved'); }
   if (S.mode === 'usb' && S.port) { try { S.port.setSignals({ requestToSend: false }); S.port.setSignals({ dataTerminalReady: false }); } catch (_) {} }
 });
 
@@ -702,7 +825,7 @@ async function onConnected() {
   S.fwKind = null; S.meas = { src: null, coin: null, mask: null }; S.dev = S.test = S.time = S.beep = S.vibms = S.ledcfg = null; S.cfgGot = 0; S.avDismissed = false;
   S.sw = { SD: null, OLED: null, LED: null, BUZZER: null, VIB: null, FIT: null, AUTOVTH: null };
   S.sd.files = null; S.sd.tmp = []; S.sd.current = null; S.sd.msg = ''; sdAbort();
-  S.run = newRun(); S.lastBoardT = 0;
+  S.run = newRun(); S.lastBoardT = 0; S.hc = newHealth(); $('mLost').hidden = true;
   S.rw4 = { cfg: null, stat: null, bytes: 0, n: 0, x: 0, nz: 0, bad: 0 };
   // the log is per connection: a demo session never mixes into a real one
   if (S.save.fh) stopAuto();
@@ -989,6 +1112,7 @@ function renderStatus() {
   document.querySelectorAll('[data-need-led]').forEach(b => { b.disabled = !(meas && S.ledcfg); });
   $('btnAutoVth').disabled = !S.mode || !!autoVthRun || (S.tab !== 'tune' && !hasFwAutoVth());
   $('btnAutoStop').hidden = !autoVthRun;
+  $('demoBar').hidden = !isDemo(); $('btnDemoEnd').hidden = S.mode !== 'demo'; renderHealth(); renderRecBar();
   renderAutoBanner(); renderState();
   const old = !!S.mode && S.fwKind === 'console';
   $('mOldFw').hidden = !old; $('sOldFw').hidden = !old;
@@ -1244,25 +1368,27 @@ function fileStamp(d) {
   const pad = x => String(x).padStart(2, '0');
   return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
 }
-function download(name, blob) {            // every file the page saves goes through here
+function download(name, blob) {            // every file the page saves goes through here; false = not saved
+  if (/DEMO_/.test(name) && !confirm(t('demoSave', { f: name }))) return false;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  return true;
 }
 function saveWaveforms() {
   if (!S.raw.length) return;
   const d = new Date(), stamp = fileStamp(d);
   const head = [
     '# CosmicRay Recorder 4ch console - waveforms (raw ADC counts after the shaper, ANA_OUT)',
-    `# saved ${d.toISOString()}  firmware ${S.fw || '?'}  ${S.mode === 'demo' ? 'DEMO (simulated, NOT a measurement)' : ''}`,
+    `# saved ${d.toISOString()}  firmware ${S.fw || '?'}  ${isDemo() ? 'DEMO (simulated, NOT a measurement)' : ''}`,
     '# WF4,<n>,<ms>,<npre>,<ntot>,<period ns>,<mask bit0=CH1>,<trig 0-3 ADC CH1-4, 10-13 comparator CH1-4, 99 free, 1000+set = AND of sources (bit 0-3 ADC, bit 4-7 comparator)>,<comparator-fired mask>,<values: shown channels in order, ntot each>',
     ...S.cfg.map((c, i) => `# CH${i + 1} VTH ${c.vth} mV  OFS ${c.ofs} mV  THR ${c.thr} counts`),
     S.cal ? '# CAL4 (mV at raw 0,256,...,4095): ' + S.cal.join(',') : '# CAL4 unknown',
     ...memoLines(),
   ];
   const blob = new Blob([head.join('\n') + '\n' + S.raw.join('\n') + '\n'], { type: 'text/plain' });
-  download(`CosmicRay4ch_${S.mode === 'demo' ? 'DEMO_' : ''}${stamp}.wf4.txt`, blob);
+  download(`CosmicRay4ch_${isDemo() ? 'DEMO_' : ''}${stamp}.wf4.txt`, blob);
   notice(t('savedWf', { n: S.raw.length }), false);
 }
 
@@ -1343,7 +1469,7 @@ function onMeasLine(line) {
   if ((m = line.match(/^BEEP:(\d+),(\d+),(\d+)$/))) { log(line); S.beep = { min: +m[1], max: +m[2], ms: +m[3] }; renderSet('beep'); return true; }
   if ((m = line.match(/^VIBMS:(\d+),(\d+)$/))) { log(line); S.vibms = { min: +m[1], max: +m[2] }; renderSet('vib'); return true; }
   if ((m = line.match(/^TIME:(\d+)(?:\s+SRC:(\w+))?/))) { log(line); S.time = { s: +m[1], src: m[2] || '', at: Date.now() }; renderSet(); return true; }
-  if (line === 'RESET:OK') { log(line); S.run = newRun(); S.run.oldClock = S.lastBoardT || 0; renderMeas(); return true; }
+  if (line === 'RESET:OK') { log(line); S.save.resetAt = S.save.lines.length + S.save.dropped; S.run = newRun(); S.run.oldClock = S.lastBoardT || 0; renderMeas(); return true; }
   if (line.startsWith('SDFILE:')) { log(line); const f = line.slice(7).match(/^(\S+) (\d+)$/); if (f) S.sd.tmp.push({ name: f[1], size: +f[2] }); return true; }
   if ((m = line.match(/^SDLIST:END (\d+)(?: current=(\S+))?/))) {
     log(line); S.sd.files = S.sd.tmp; S.sd.tmp = []; S.sd.current = m[2] && m[2] !== '-' ? m[2] : null;
@@ -1556,6 +1682,7 @@ function onRun(line) {
   R.env = [+p[7], +p[8], +p[9]]; R.hv = +p[10];
   if (isFinite(R.env[0])) { R.tMin = R.tMin == null ? R.env[0] : Math.min(R.tMin, R.env[0]); R.tMax = R.tMax == null ? R.env[0] : Math.max(R.tMax, R.env[0]); }
   if (isFinite(R.hv)) { R.hvMin = R.hvMin == null ? R.hv : Math.min(R.hvMin, R.hv); R.hvMax = R.hvMax == null ? R.hv : Math.max(R.hvMax, R.hv); }
+  { const e = S.hc.ev, l = e[e.length - 1]; if (l && +p[2] < l.t) e.length = 0; e.push({ t: +p[2], n: +p[1] }); while (e.length > 2 && +p[2] - e[0].t > (HC.REF + 1) * 1e6) e.shift(); }
   renderPaused(); measSoon();
 }
 function renderPaused() {
@@ -1913,7 +2040,7 @@ function holdRef() {
   if (bad.length) { notice(t('noRateHist', { r: brkText(bad) }), true); return; }     // the live time is not the interval of these counts
   const hist = [0, 1, 2, 3].map(c => histBase(R, c, C));
   if (!(live > 0) || !hist.some(h => h.some(v => v > 0))) { notice(t('refEmpty'), true); return; }
-  S.ref = { hist, live, date: new Date().toISOString(), cls: clsTag(), src: '', demo: S.mode === 'demo' };
+  S.ref = { hist, live, date: new Date().toISOString(), cls: clsTag(), src: '', demo: isDemo() };
   if ($('hRefMode').value === 'none') $('hRefMode').value = 'over';
   notice(t('refHeld', { s: live.toFixed(1) }), false);
   drawHists();
@@ -1936,14 +2063,14 @@ function histCsv() {
     ...memoLines(),
     ...S.cfg.map((x, c) => `# CH${c + 1} VTH=${x.vth} OFS=${x.ofs} THR=${x.thr} N=${hs[c].reduce((a, b) => a + b, 0)}`),
   ];
-  if (S.mode === 'demo') out.push('# DEMO (simulated board or replay, NOT a live measurement)');
+  if (isDemo()) out.push('# DEMO (simulated board or replay, NOT a live measurement)');
   out.push('bin_lo,bin_hi,CH1,CH2,CH3,CH4');
   for (let i = 0; i < NB; i++) out.push(`${i * HB},${(i + 1) * HB},${hs[0][i]},${hs[1][i]},${hs[2][i]},${hs[3][i]}`);
   return { text: out.join('\n') + '\n', live, d };
 }
 function saveHistCsv() {
   const { text, live, d } = histCsv();
-  download(`CosmicRay4ch_hist_${S.mode === 'demo' ? 'DEMO_' : ''}${fileStamp(d)}.csv`, new Blob([text], { type: 'text/csv' }));
+  download(`CosmicRay4ch_hist_${isDemo() ? 'DEMO_' : ''}${fileStamp(d)}.csv`, new Blob([text], { type: 'text/csv' }));
   notice(histInvalid(S.run).length || !(live > 0) ? (lang === 'ja' ? '件数のみの CSV を保存しました。' : 'Saved counts-only CSV.') : t('savedCsv', { s: live.toFixed(1) }), false);
 }
 function parseRefCsv(text) {
@@ -1993,7 +2120,7 @@ function saveHistPng() {
   g.fillStyle = ink; g.textBaseline = 'middle'; g.font = `${Math.round(13 * dpr)}px "Noto Sans JP", sans-serif`;
   const valid = !histInvalid(R).length && histLive(R) > 0;
   const refTxt = valid && S.ref && $('hRefMode').value !== 'none' ? ` · ${t('refShort')} ${t($('hRefMode').value === 'sub' ? 'hRefSub' : 'hRefOver')} (${S.ref.live.toFixed(1)} s)` : '';
-  g.fillText(`${t('histTitle')} · ${clsText(clsTag())} · ${valid ? t('histHlive', { s: histLive(R).toFixed(1) }) : (lang === 'ja' ? '件数のみ（有効時間不明）' : 'Counts only · unknown live time')} · ${fmtWhen(d.toISOString())}${refTxt}${S.mode === 'demo' ? ' · DEMO' : ''}`, gap, head / 2);
+  g.fillText(`${t('histTitle')} · ${clsText(clsTag())} · ${valid ? t('histHlive', { s: histLive(R).toFixed(1) }) : (lang === 'ja' ? '件数のみ（有効時間不明）' : 'Counts only · unknown live time')} · ${fmtWhen(d.toISOString())}${refTxt}${isDemo() ? ' · DEMO' : ''}`, gap, head / 2);
   g.font = `${Math.round(11 * dpr)}px "IBM Plex Mono", Consolas, monospace`; g.fillStyle = '#6E6776'; g.textBaseline = 'top';
   for (let c = 0; c < 4; c++) {
     const x = gap + (c % 2) * (w + gap), y = head + Math.floor(c / 2) * (h + foot);
@@ -2002,7 +2129,7 @@ function saveHistPng() {
     const L = HV.last[c];
     if (L && L.P) { g.fillStyle = '#6E6776'; g.fillText(peakText(L.H, L.P, false), x + 4 * dpr, y + h + 4 * dpr, w - 8 * dpr); }
   }
-  out.toBlob(b => { if (b) download(`CosmicRay4ch_hist_${S.mode === 'demo' ? 'DEMO_' : ''}${fileStamp(d)}.png`, b); }, 'image/png');
+  out.toBlob(b => { if (b) download(`CosmicRay4ch_hist_${isDemo() ? 'DEMO_' : ''}${fileStamp(d)}.png`, b); }, 'image/png');
 }
 // ---------------------------------------------------------------- position map
 const FM_LIM = { sum: 1500, pair: 500 };   // lower limit per mode (sum of four / each pair sum)
@@ -2072,8 +2199,8 @@ function saveFloodPng() {
   const k = c.width / c.clientWidth, o = document.createElement('canvas'), d = new Date(); o.width = c.width; o.height = c.height + 26 * k;
   const g = o.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, o.width, o.height); g.drawImage(c, 0, 26 * k);
   g.fillStyle = '#2A2730'; g.font = `${Math.round(12 * k)}px "Noto Sans JP", sans-serif`; g.textBaseline = 'middle';
-  g.fillText(`${S.mode === 'demo' ? 'DEMO · ' : ''}${t('fmTitle')} · N ${S.run.fm.used} · ${t('fmMin')} ${FM_LIM[$('fmMode').value]} · ${fmtWhen(d.toISOString())}`, 10 * k, 14 * k);
-  o.toBlob(b => { if (b) download(`CosmicRay4ch_map_${S.mode === 'demo' ? 'DEMO_' : ''}${fileStamp(d)}.png`, b); }, 'image/png');
+  g.fillText(`${isDemo() ? 'DEMO · ' : ''}${t('fmTitle')} · N ${S.run.fm.used} · ${t('fmMin')} ${FM_LIM[$('fmMode').value]} · ${fmtWhen(d.toISOString())}`, 10 * k, 14 * k);
+  o.toBlob(b => { if (b) download(`CosmicRay4ch_map_${isDemo() ? 'DEMO_' : ''}${fileStamp(d)}.png`, b); }, 'image/png');
 }
 const LC_COL = [...CH_COLORS, '#2A2730', '#B8860B'];
 let lcPts = [], lcView = null, lcHover = -1;
@@ -2195,7 +2322,7 @@ function memoAuto() {
     `temperature_C=${R ? rng(R.tMin, R.tMax, '') : 'unknown'} hv_V=${R ? rng(R.hvMin, R.hvMax, '') : 'unknown'}`,
     `live_s=${R ? (histInvalid(R).length ? 'unknown (' + histInvalid(R).map(b => b.kind).join('+') + ')' : histLive(R).toFixed(1)) : 'unknown'} event_lines_received=${R ? R.nHist : 'unknown'} board_lost_events=${R && R.lost != null ? R.lost : 'unknown'} (RUN4 counter)`,
     `receiving_side (this connection): missing_event_numbers=${S.save.rxMissing || 0} gaps=${S.save.rxGaps || 0} broken_lines=${S.save.rxBad || 0} duplicate_lines=${S.save.rxDup || 0} number_went_back=${S.save.rxBack || 0}`,
-    `source=${S.mode === 'demo' ? 'DEMO (simulated, NOT a measurement)' : S.mode === 'usb' ? 'live board' : 'not connected'}`,
+    `source=${isDemo() ? 'DEMO (simulated, NOT a measurement)' : S.mode === 'usb' ? 'live board' : 'not connected'}`,
   ];
 }
 function memoLines() {
@@ -2225,12 +2352,17 @@ function keepLine(line) {
   if (L.fh) L.pending.push(line);
   if (L.lines.length > SAVE_MAX) { L.lines.splice(0, 50000); L.dropped += 50000; }
 }
+function settingLines() {
+  const M = S.meas, h = [];
+  if (M.src) h.push(`### (console) settings: trigger ${M.src}, COIN_WIN ${M.coin} us, channels 0x${(M.mask || 0).toString(16).toUpperCase()}, dead time ${S.dead ?? '?'} us`);
+  S.cfg.forEach((x, c) => h.push(`### (console) CH${c + 1}: VTH ${x.vth.toFixed(1)} mV, OFS ${x.ofs.toFixed(1)} mV, THR ${x.thr} counts`));
+  return h;
+}
 // joined a board that was already running: it printed its header lines before the port opened
 function joinedHeader() {
-  const M = S.meas, d = new Date();
+  const d = new Date();
   keepLine(`### (console) joined a running board at ${d.toISOString()}; the board's header lines came before that`);
-  if (M.src) keepLine(`### (console) settings: trigger ${M.src}, COIN_WIN ${M.coin} us, channels 0x${(M.mask || 0).toString(16).toUpperCase()}, dead time ${S.dead ?? '?'} us`);
-  S.cfg.forEach((x, c) => keepLine(`### (console) CH${c + 1}: VTH ${x.vth.toFixed(1)} mV, OFS ${x.ofs.toFixed(1)} mV, THR ${x.thr} counts`));
+  settingLines().forEach(keepLine);
   keepLine(EV_HEADER);
 }
 function logHead() {
@@ -2246,45 +2378,109 @@ const logName = () => `CosmicRay4ch_${S.save.demo ? 'DEMO_' : ''}${fileStamp(new
 function saveLog() {
   const L = S.save;
   if (!L.lines.length) { notice(t('nothingToSave'), false, 'nosave'); return; }
-  download(logName(), new Blob([logHead().concat(L.lines).join('\n') + '\n'], { type: 'text/plain' }));
+  if (!download(logName(), new Blob([logHead().concat(L.lines).join('\n') + '\n'], { type: 'text/plain' }))) return;
   L.evUnsaved = 0;
   notice(t('savedLog', { n: L.lines.length }), false);
 }
-async function toggleAuto() {
-  const L = S.save;
-  if (L.fh) { await flushAuto(); stopAuto(); return; }
-  let dir;
-  try { dir = await window.showDirectoryPicker({ id: 'crd4ch', mode: 'readwrite' }); } catch (e) { return; }   // cancelled
-  try {
-    const name = logName();
-    L.fh = await dir.getFileHandle(name, { create: true }); L.fname = name; L.written = 0;
-    L.pending = logHead().concat(L.lines);
-    L.timer = setInterval(flushAuto, 10000);
-    renderAutoSt();
-    await flushAuto();
-  } catch (e) { notice(t('autoErr', { m: e.message || e }), true); stopAuto(); }
+// Long recording: the same lines, written to a folder by the page. A new file every PART_MS / PART_BYTES, because each append (createWritable with
+// keepExistingData) copies the whole file. Every part starts with the memo and the settings, so it can be read alone; joined in name order they are the run.
+const PART_MS = 3600e3, PART_BYTES = 20e6, FLUSH_MS = 10000;
+let recWake = null;
+async function recWakeLock() { try { if (S.save.fh && navigator.wakeLock && document.visibilityState === 'visible') recWake = await navigator.wakeLock.request('screen'); } catch (_) {} }
+document.addEventListener('visibilitychange', recWakeLock);
+async function recOpenPart() {              // -> name of the part before
+  const L = S.save, prev = L.fname, name = `${L.base}_p${String(L.part + 1).padStart(3, '0')}.txt`;
+  L.fh = await L.dir.getFileHandle(name, { create: true });
+  L.fname = name; L.part++; L.partAt = Date.now(); L.partBytes = 0;
+  return prev;
 }
-function stopAuto() { const L = S.save; clearInterval(L.timer); L.timer = null; L.fh = null; L.pending = []; renderAutoSt(); }
-async function flushAuto() {
+function partHead(prev) {
+  const L = S.save;
+  return [`### (console) part ${L.part} of a recording, continues ${prev}`, ...memoLines().map(x => '### ' + x.replace(/^# /, '')), ...L.setup.filter(x => x.startsWith('### FMT:4')), ...settingLines(), EV_HEADER];
+}
+async function recStart(dir, reset) {
+  const L = S.save, sleep = ms => new Promise(r => setTimeout(r, ms));
+  let from = 0;
+  if (reset) {
+    L.resetAt = null; await send('RESET');
+    for (let k = 0; k < 50 && L.resetAt == null; k++) await sleep(100);
+    if (L.resetAt == null) notice(t('recNoReset'), true, 'recnoreset'); else from = Math.max(0, L.resetAt - L.dropped);
+  }
+  Object.assign(L, { dir, base: logName().replace(/\.txt$/, ''), part: 0, written: 0, fails: 0, err: '', startAt: Date.now(), okAt: Date.now(), fname: '' });
+  try { await recOpenPart(); } catch (e) { L.fh = null; notice(t('autoErr', { m: e.message || e }), true); return false; }
+  // keepLine() queues lines from the moment L.fh is set; the copy of the page's own lines replaces that queue in one step, so nothing is lost or doubled
+  L.pending = logHead().concat(from ? [...settingLines(), EV_HEADER] : [], L.lines.slice(from));
+  L.timer = setInterval(flushAuto, FLUSH_MS); recWakeLock(); renderAutoSt();
+  await flushAuto(); return true;
+}
+function stopAuto() {
+  const L = S.save; clearInterval(L.timer); L.timer = null; L.fh = null; L.pending = [];
+  if (recWake) { recWake.release().catch(() => {}); recWake = null; }
+  renderAutoSt();
+}
+async function recStop() {                  // writes what is left, then stops
+  const L = S.save; if (!L.fh || L.stopping) return;
+  L.stopping = true;
+  for (let k = 0; k < 100 && L.busy; k++) await new Promise(r => setTimeout(r, 100));
+  await flushAuto(true);
+  const left = L.pending.length, p = L.part, n = L.written; L.stopping = false; stopAuto();
+  notice(left ? t('autoErr', { m: L.err }) : t('recDone', { p, n: n.toLocaleString() }), !!left);
+}
+async function flushAuto(last) {
   const L = S.save;
   if (!L.fh || L.busy || !L.pending.length) return;
   L.busy = true;
-  const chunk = L.pending; L.pending = [];
+  const chunk = L.pending; L.pending = []; let done = false;
   try {
-    const fh = L.fh, size = (await fh.getFile()).size;
+    const fh = L.fh, size = (await fh.getFile()).size, blob = new Blob([chunk.join('\n') + '\n']);
     const w = await fh.createWritable({ keepExistingData: true });
-    await w.seek(size); await w.write(chunk.join('\n') + '\n'); await w.close();
-    L.written += chunk.length;
+    await w.seek(size); await w.write(blob); await w.close(); done = true;
+    L.written += chunk.length; L.partBytes = size + blob.size; L.fails = 0; L.err = ''; L.okAt = Date.now();
     if (!L.pending.length) L.evUnsaved = 0;
-  } catch (e) { L.busy = false; notice(t('autoErr', { m: e.message || e }), true); stopAuto(); return; }
+    if (last !== true && (L.partBytes > PART_BYTES || Date.now() - L.partAt > PART_MS)) { const prev = await recOpenPart(); L.pending = partHead(prev).concat(L.pending); }
+  } catch (e) {                             // one refused write (virus scanner, network drive) must not end a night's recording: keep the lines, try again in 10 s
+    if (!done) L.pending = chunk.concat(L.pending);
+    L.fails++; L.err = String(e.message || e);
+  }
   L.busy = false; renderAutoSt();
 }
 function renderAutoSt() {
   const L = S.save, b = $('mAuto');
   b.hidden = !('showDirectoryPicker' in window);
   b.textContent = L.fh ? t('autoStop') : t('autoSave');
-  $('mAutoSt').textContent = L.fh ? t('autoSt', { f: L.fname, n: L.written }) : '';
+  renderRecBar();
 }
+const recTime = ms => { const x = Math.floor(ms / 1000); return `${Math.floor(x / 3600)}:${String(Math.floor(x / 60) % 60).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
+function renderRecBar() {
+  const L = S.save, el = $('recBar');
+  el.hidden = !L.fh; if (!L.fh) return;
+  const age = S.lastRx ? Math.round((Date.now() - S.lastRx) / 1000) : 0, bad = L.fails ? t('recErr', { n: L.fails, m: L.err }) : age > 5 ? t('recNoData', { s: age }) : '';
+  el.classList.toggle('alarm', !!bad); $('recOn').textContent = t('recOn', { t: recTime(Date.now() - L.startAt) });
+  $('recSt').textContent = bad || t('recSt', { f: L.fname, p: L.part, n: L.written.toLocaleString(), a: Math.max(0, Math.round((Date.now() - L.okAt) / 1000)) });
+}
+// the start dialog: a real board, counting, normal - and is there a source?
+let recSrc = null;
+function openRecDlg() { recSrc = null; $('recSrcName').value = ''; $('recNote').value = memoGet('note'); $('recDlg').showModal(); renderRecDlg(); }
+function renderRecDlg() {
+  if (!$('recDlg').open) return;
+  const H = S.hc, R = S.run, usb = S.mode === 'usb', cnt = usb && healthActive() && !!R && !!R.measuring, A = H.alarm || H.bad, wait = !cnt || (!A && !H.ref);
+  const set = (id, st, txt) => { $(id).dataset.st = st; $(id + 'T').textContent = txt; };
+  set('recC1', usb ? 'ok' : 'ng', usb ? t('recC1') : isDemo() ? t('recC1Demo') : t('recC1No'));
+  set('recC2', cnt ? 'ok' : usb ? 'ng' : 'wait', cnt || !usb ? t('recC2') : t('recC2No'));
+  set('recC3', wait ? 'wait' : A ? 'warn' : 'ok', wait ? t('recC3Wait') : A ? t('recC3No', { m: healthText(A) }) : t('recC3', { v: rateTxt(H.cur && H.cur.rate) }));
+  [...$('recSrcSeg').children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === recSrc)));
+  $('recSrcName').hidden = recSrc !== 'yes';
+  $('recGo').disabled = wait || !recSrc; $('recGo').textContent = t(!wait && A ? 'recGoWarn' : 'recGo');
+}
+async function recGo() {
+  let dir; try { dir = await window.showDirectoryPicker({ id: 'crd4ch', mode: 'readwrite' }); } catch (e) { return; }   // cancelled
+  const put = (k, x) => { try { localStorage.setItem('f4memo_' + k, x); } catch (_) {} const el = $('memo_' + k); if (el) el.value = x; };
+  const ja = lang === 'ja';
+  put('src', recSrc === 'no' ? (ja ? 'なし' : 'none') : recSrc === 'yes' ? ($('recSrcName').value.trim() || (ja ? 'あり（名前の記入なし）' : 'yes (not named)')) : (ja ? 'わからない' : 'not known'));
+  put('note', $('recNote').value.trim());
+  $('recDlg').close(); await recStart(dir, $('recReset').checked);
+}
+async function recButton() { if (S.save.fh) await recStop(); else openRecDlg(); }
 
 // ---------------------------------------------------------------- settings view
 function setIdle(el, v) { if (v != null && document.activeElement !== el) el.value = v; }
@@ -2404,7 +2600,7 @@ function onSdData(line) {
   if (crc32(bytes) !== parseInt(m[4], 16)) { sdRetry('crc'); return; }
   clearTimeout(x.timer);
   if (!len) {
-    download(`CosmicRay4ch_${S.mode === 'demo' ? 'DEMO_' : ''}SD_${x.name}`, new Blob(x.parts, { type: 'text/plain' }));
+    download(`CosmicRay4ch_${isDemo() ? 'DEMO_' : ''}SD_${x.name}`, new Blob(x.parts, { type: 'text/plain' }));
     S.sd.msg = t('sdDone', { f: x.name, b: fmtBytes(x.off) }); notice(S.sd.msg, false);
     sdAbort(); renderSd(); return;
   }
@@ -2860,7 +3056,11 @@ function init() {
   buildChips(); buildChannels(); buildSrc(); buildHists();
   $('btnUsb').onclick = connectUsb;
   $('btnDemo').onclick = startDemo;
-  $('btnDisc').onclick = disconnect;
+  $('btnDisc').onclick = async () => { if (S.save.fh) { if (!confirm(t('recStopAsk'))) return; await recStop(); } disconnect(); };
+  $('btnDemoEnd').onclick = disconnect; $('mAlarmOk').onclick = healthAccept; $('mLostX').onclick = () => { $('mLost').hidden = true; };
+  $('recStop').onclick = recStop; $('recGo').onclick = recGo; $('recCancel').onclick = () => $('recDlg').close();
+  [...$('recSrcSeg').children].forEach(b => { b.onclick = () => { recSrc = b.dataset.v; renderRecDlg(); }; });
+  setInterval(() => { renderRecBar(); renderRecDlg(); }, 1000);
   memoInit();
   $('btnLang').onclick = () => { lang = lang === 'ja' ? 'en' : 'ja'; try { localStorage.setItem('uiLang', lang); } catch (_) {} applyText(); };
   $('scopeOn').onchange = () => { S.want.on = $('scopeOn').checked; if (S.tab === 'tune') send('SET_SCOPE:' + (S.want.on ? 'ON' : 'OFF')); };
@@ -2904,7 +3104,7 @@ function init() {
   $('mScopeOff').onclick = () => send('SET_SCOPE:OFF');
   $('mReset').onclick = () => { if (confirm(t('resetConfirm2'))) send('RESET'); };
   $('mSaveLog').onclick = saveLog;
-  $('mAuto').onclick = toggleAuto;
+  $('mAuto').onclick = recButton;
   $('mBeep').onchange = () => {
     if (!$('mBeep').checked) return;
     try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (_) { audio = null; }
