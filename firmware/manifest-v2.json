@@ -1,6 +1,6 @@
 {
   "name": "CosmicRay Recorder v2 firmware",
-  "version": "2026-12-22d",
+  "version": "2026-12-22e",
   "new_install_prompt_erase": false,
   "new_install_improv_wait_time": 0,
   "builds": [

@@ -328,6 +328,8 @@ const state = {
   v21: newV21State(),     // v2.1 only (see newV21State)
   ring: newRingState(),   // OTAMA only (see newRingState)
   sdEnabled: null,        // bool | null
+  sdFail: false,          // microSD が ON なのに記録できていない（基板の "SD: init failed" などで立つ）
+  threshAnsweredMs: 0,    // GET_THRESH への返事が最後に来た時刻（起動中の基板を古いファームと取り違えないため）
   extEnabled: null,       // bool | null
   oledEnabled: null,      // bool | null
   ledEnabled: null,       // bool | null（検出表示 LED。v2 と OTAMA のファームだけ。modelProfile.led）
@@ -1050,6 +1052,7 @@ async function refreshDeviceState() {
   c.clock = null;
   Bus.emit('connDetail');
   // Give a board that is still booting a moment before the first GET.
+  const askedAtMs = Date.now();
   await sleep(800);
   for (const cmd of modelProfile.refresh) {
     if (gen !== refreshGen || !state.isConnected) return;
@@ -1075,8 +1078,15 @@ async function refreshDeviceState() {
     state.conn.btAddrTimedOut = true;
     Bus.emit('connDetail');
   }
-  // GET_VER に答えないのは 2026-11-20 より前のファーム（基板が何か返しているときだけそう判断する）。
-  if (gen === refreshGen && state.isConnected && c.fwState === 'fetching' && state.lastRxMs >= state.connectedAtMs) {
+  // GET_VER に答えないのは 2026-11-20 より前のファーム。ただし起動中（SD の初期化などで数秒かかる）の基板は
+  // 何も答えないだけなので、先に送った GET_THRESH に返事があったときに限ってそう判断する。
+  for (let i = 0; i < 10 && gen === refreshGen && state.isConnected && c.fwState === 'fetching' && !(state.threshAnsweredMs >= askedAtMs); i++) {
+    await sleep(1000);
+  }
+  if (gen === refreshGen && state.isConnected && c.fwState === 'fetching' && state.threshAnsweredMs >= askedAtMs) {
+    await sleep(500);   // VER: は THRESH: のすぐ後ろに並んでいる
+  }
+  if (gen === refreshGen && state.isConnected && c.fwState === 'fetching' && state.threshAnsweredMs >= askedAtMs) {
     c.fwState = 'none';
     Bus.emit('connDetail');
   }
@@ -1264,6 +1274,8 @@ function noteFirmware(kv) {
   if (kv.FW) c.fw = kv.FW;
   if (kv.BUILD) c.fwBuild = kv.BUILD;
   if (kv.FW || kv.BUILD) c.fwState = 'known';
+  // 版が後から分かったら、「版を答えない」という知らせは取り下げて、比べ直す
+  if (c.fwState === 'known' && pageNoticeMsg && pageNoticeMsg.key === 'notice.fwNoVersion') { clearNotice(); c.fwChecked = false; }
   // v2.1 の画面と保存ファイルの先頭（"Detector model: v2.1 (FW …)"）が使う値。以前から VER: で入れていた
   if (kv.FW) state.v21.fw = kv.FW;
   if (kv.BOARD) { state.v21.board = kv.BOARD; noteBoardModel(kv.BOARD); }
@@ -1509,6 +1521,7 @@ function processLine(line) {
 
   // Threshold response: "THRESH:<sig> DUTY:<duty>" (v2 / OKOME) or "THRESH:<sig> VTH:<mV>" (v2.1)
   if (line.startsWith('THRESH:')) {
+    state.threshAnsweredMs = Date.now();
     const m = line.match(/^THRESH:\s*(\d+)(?:\s+DUTY:\s*(\d+))?(?:\s+VTH:\s*(\d+(?:\.\d+)?))?/i);
     if (m) {
       const sig = parseInt(m[1]);
@@ -1643,6 +1656,13 @@ function processLine(line) {
   // OTAMA のリング: "RING:ON" / "RING:OFF" と "RINGCFG: BR:48 STYLE:0 PAL:0 IDLE:1 RARE:1"（RING-PROTOCOL.md）。
   // 他の機種のファームはこの行を出さない。知らないキーは読み飛ばす。範囲外の値は捨てる。
   if (parseRingLine(line)) return;
+
+  // microSD が使えていないという知らせ。スイッチは ON のままなので、黙っていると記録されていないことに気づけない。
+  if (/^SD: (init failed|write failed|not recording|log file create failed)/.test(line)) {
+    if (!state.sdFail) { state.sdFail = true; showNotice('notice.sdFail', {}); Bus.emit('device', 'feature'); }
+    return;
+  }
+  if (/^SD: (init OK|ready)/.test(line) || line === 'SD:OFF') state.sdFail = false;   // このあとの処理も続ける
 
   // Feature toggle responses: "SD:ON" / "SD:OFF" / "EXT:..." / "OLED:..." / "BUZZER:..." / "VIB:..."
   for (const [prefix, key, btnId] of [
@@ -3416,6 +3436,7 @@ function applyConnectionState(connected) {
     if (pwmCalTimer) { clearTimeout(pwmCalTimer); pwmCalTimer = null; }
     state.pwmCalibrating = false;
     state.sdEnabled = null;
+    state.sdFail = false;
     state.extEnabled = null;
     state.oledEnabled = null;
     state.ledEnabled = null;
@@ -5411,7 +5432,7 @@ function demoUtcBase() {
 }
 
 // デモの v2 基板が名乗る版。ファーム（FW_VERSION / FW_BUILD）と同じ値にしておく。
-const DEMO_FW = { fw: '2.0.0', build: '2026-12-22d' };
+const DEMO_FW = { fw: '2.0.0', build: '2026-12-22e' };
 const DEMO_FW_OTAMA = { fw: '2.0.0', build: '2026-11-29-ring' };   // リング版の BUILD は本体の版 + "-ring"
 
 // デモの microSD の中身（SD_LIST / SD_READ 用）。LOG0001 は前の測定の合成ログ、LOG0002 は今の測定で
