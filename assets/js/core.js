@@ -211,6 +211,8 @@ function v1Line(line) {
         settings.threshSignal = sig;
         Bus.emit('device', 'thresh');
       }
+    } else if (/\b(DUTY|VTH):/.test(line)) {
+      noteForeignBoard('notV1');   // v2 / OKOME / v2.1 の形
     }
     return true;
   }
@@ -263,6 +265,8 @@ function newConnState() {
   return {
     usbVendorId: null, usbProductId: null, bleId: null, bleName: null, btAddr: null, btAddrTimedOut: false,
     board: null,
+    // 行の形や USB の番号から、選んでいる機種と違う基板だと分かった: null | 'v1' | 'okome' | 'notV1'
+    foreign: null,
     // ファームの版（GET_VER の "VER:FW=.. BOARD=.. BUILD=.."）。
     // fwState: null（聞いていない）| 'fetching' | 'known' | 'none'（答えない古いファーム）
     fw: null, fwBuild: null, fwState: null, fwLatest: null, fwChecked: false,
@@ -490,8 +494,13 @@ function onConnected(opts) {
   state.connectedAtMs = Date.now();
   state.bleNameKnown = false;
   state.conn.board = null;   // 基板が名乗った版（"v2.1" など）。違う機種を選んでいたら知らせる
+  // 「違う機種の基板」の知らせは接続ごと。機種を選び直してつなぎ直したあとに残さない
+  state.conn.foreign = null;
+  if (pageNoticeMsg && /^notice\.board(Is|Not)/.test(pageNoticeMsg.key)) clearNotice();
   clearConnError();
   applyConnectionState(true);
+  // OKOME（XIAO nRF52840）は USB の番号が違うので、行を読む前に分かる
+  if (state.connectionType === 'usb' && state.conn.usbVendorId === 0x2886 && modelProfile !== MODEL_PROFILES.okome) noteForeignBoard('okome');
   if (keepPaused) setLoggingPaused(true);
   refreshDeviceState();
   // The scope tab may already be open: put the firmware into scope mode too (R-6).
@@ -1302,7 +1311,10 @@ async function checkFirmwareUpdate() {
   const c = state.conn;
   if (!modelProfile.ver || !modelProfile.fwCheck || state.connectionType === 'demo' || c.fwChecked) return;
   if (c.fwState !== 'known' && c.fwState !== 'none') return;
+  if (c.foreign) return;   // 違う機種の基板（V1・OKOME は版を答えない）。v2 の書き込みを勧めない
   if (c.fwState === 'known' && c.board && c.board !== 'v2') return;   // 別の機種のファーム
+  // OTAMA の "2026-12-23-ring" のような派生版は比べない（書き込みページの v2 を書くとリングが光らなくなる）
+  if (c.fwState === 'known' && c.fwBuild && !/^\d{4}-\d{2}-\d{2}[a-z]?$/.test(c.fwBuild)) return;
   c.fwChecked = true;
   const latest = await latestFirmwareBuild();
   if (!latest || !state.isConnected) return;
@@ -1327,6 +1339,23 @@ function kvPairs(text, sep) {
   return out;
 }
 const v21Num = s => { const n = parseFloat(s); return Number.isFinite(n) ? n : null; };
+
+// V1 と OKOME のファームは GET_VER に答えないので、違う機種を選んでいることは行の形で見分ける。
+// V1 のイベント行は 6 か 7 項目で、4 つ目が小数の mV（途中で切れた v2 の行は 4 つ目が整数なので当たらない）。
+function looksLikeV1Event(parts) {
+  return (parts.length === 6 || parts.length === 7) &&
+    [0, 1, 2, 4].every(i => /^\d+$/.test(parts[i])) && /^\d+\.\d+$/.test(parts[3]);
+}
+// v2 の形のイベント行（13 項目、GPS 付きは 18 項目）
+function looksLikeV2Event(parts) {
+  return (parts.length === EVENT_TOKEN_COUNT || parts.length === EVENT_TOKEN_COUNT_GPS) &&
+    [0, 1, 2, 3].every(i => /^\d+$/.test(parts[i]));
+}
+function noteForeignBoard(kind) {
+  if (state.conn.foreign === kind) return;
+  state.conn.foreign = kind;
+  showNotice(kind === 'v1' ? 'notice.boardIsV1' : kind === 'okome' ? 'notice.boardIsOkome' : 'notice.boardNotV1', {});
+}
 
 // 基板が名乗った版と、選んでいる機種が食い違うときに 1 回だけ知らせる（接続ごと）。
 function noteBoardModel(board) {
@@ -1521,6 +1550,7 @@ function processLine(line) {
 
   // Threshold response: "THRESH:<sig> DUTY:<duty>" (v2 / OKOME) or "THRESH:<sig> VTH:<mV>" (v2.1)
   if (line.startsWith('THRESH:')) {
+    if (/^THRESH:\s*\d+\s*,/.test(line)) noteForeignBoard('v1');   // "THRESH:<sig>,<rst>" は V1 の形
     state.threshAnsweredMs = Date.now();
     const m = line.match(/^THRESH:\s*(\d+)(?:\s+DUTY:\s*(\d+))?(?:\s+VTH:\s*(\d+(?:\.\d+)?))?/i);
     if (m) {
@@ -1775,13 +1805,17 @@ function processLine(line) {
   // A line that lost its CR/LF and was glued to the next one has more, a truncated one has fewer:
   // drop both (C-1). The firmware sets the USB-CDC TX timeout to 0 while counting, so a stalled
   // host can lose a line's tail. The shape decides, not the chosen model: a board of another
-  // model still shows its events (and a notice says so).
+  // model still shows its events (and a notice says so). The exception is V1, whose lines are
+  // a different shape from the rest: they are dropped, and noteForeignBoard() says so.
   let parts = line.split(/\s+/);
   let v1x = null;
   if (modelProfile.fmtV1) {
     v1x = v1EventTokens(parts);   // V1 の 6 / 7 項目を V2 の 13 項目に直す（V1 だけの値は v1x）
-    if (!v1x) return;
+    if (!v1x) { if (looksLikeV2Event(parts)) noteForeignBoard('notV1'); return; }
     parts = v1x.parts;
+  } else if (looksLikeV1Event(parts)) {
+    noteForeignBoard('v1');
+    return;
   }
   const withGps = parts.length === EVENT_TOKEN_COUNT_GPS;
   const fmt3 = parts.length === EVENT_TOKEN_COUNT_FMT3;
