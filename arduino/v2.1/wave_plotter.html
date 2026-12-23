@@ -1,0 +1,1966 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CosmicRay Waveform Probe</title>
+<script src="https://cdn.plot.ly/plotly-basic-2.35.2.min.js" charset="utf-8"
+        integrity="sha384-wQ3lfCxuvLfhHGiSdHF5+e3NZ1zNwEMd8/nII+K7VKChF9llO/OwOcn/aVRkB7az"
+        crossorigin="anonymous"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: #f4f6f8;
+  color: #333;
+  min-height: 100vh;
+}
+.header {
+  background: linear-gradient(135deg, #00838F, #00BCD4);
+  color: #fff;
+  padding: 16px 24px;
+  font-size: 1.3rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.header span { font-size: 0.85rem; font-weight: 400; opacity: 0.85; }
+.header .conn-badge {
+  margin-left: auto;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: rgba(255,255,255,0.2);
+  padding: 5px 14px;
+  border-radius: 14px;
+}
+.header .conn-badge.on { background: #8BC34A; color: #1b3a00; }
+.tabs {
+  background: #fff;
+  border-bottom: 1px solid #e0e0e0;
+  display: flex;
+  padding: 0 24px;
+}
+.tab-btn {
+  padding: 14px 24px;
+  border: none;
+  background: none;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #666;
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+  transition: all 0.2s;
+}
+.tab-btn:hover { color: #00838F; }
+.tab-btn.active { color: #00BCD4; border-bottom-color: #00BCD4; }
+.container { max-width: 1240px; margin: 0 auto; padding: 20px; }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+.card {
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  padding: 20px 24px;
+  margin-bottom: 20px;
+}
+.card-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin-bottom: 16px;
+  color: #00838F;
+}
+.hint { font-size: 0.78rem; font-weight: 400; color: #999; margin-left: 8px; }
+.note {
+  font-size: 0.82rem; color: #666; line-height: 1.6;
+  background: #f0fafa; border-left: 3px solid #00BCD4;
+  padding: 10px 14px; border-radius: 0 6px 6px 0; margin-bottom: 16px;
+}
+.controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }
+.control-group label {
+  display: block; font-size: 0.8rem; font-weight: 600; color: #666;
+  text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;
+}
+.control-group input[type="number"], .control-group select {
+  border: 1px solid #ccc; border-radius: 6px; padding: 8px 12px;
+  font-size: 0.95rem; width: 130px; outline: none; transition: border-color 0.2s;
+  background: #fff;
+}
+.control-group input[type="number"] { width: 105px; }
+.control-group input:focus, .control-group select:focus { border-color: #00BCD4; }
+.control-group label.check {
+  display: flex; align-items: center; gap: 6px; font-size: 0.85rem;
+  font-weight: 500; color: #444; text-transform: none; letter-spacing: 0;
+  margin-bottom: 0; cursor: pointer;
+}
+.control-group label.check input { width: auto; cursor: pointer; }
+.check-row { display: flex; flex-direction: column; gap: 8px; padding-top: 2px; }
+.file-label {
+  display: inline-block; background: #00BCD4; color: #fff; padding: 9px 20px;
+  border-radius: 6px; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+  transition: background 0.2s;
+}
+.file-label:hover { background: #00ACC1; }
+.file-label input { display: none; }
+.file-name { font-size: 0.85rem; color: #888; margin-top: 4px; }
+.stats-row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.stat-box {
+  flex: 1; min-width: 130px; background: #fff; border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08); padding: 14px 18px;
+  border-top: 3px solid #00BCD4; text-align: center;
+}
+.stat-value { font-size: 1.5rem; font-weight: 700; color: #00838F; }
+.stat-label { font-size: 0.72rem; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 4px; }
+.chart-wrap { position: relative; height: 380px; }
+.chart-wrap > div { width: 100%; height: 100%; }
+.btn {
+  background: #00BCD4; color: #fff; border: none; border-radius: 6px;
+  padding: 10px 24px; font-size: 0.92rem; font-weight: 600; cursor: pointer;
+  transition: background 0.2s;
+}
+.btn:hover { background: #00ACC1; }
+.btn:disabled { background: #bbb; cursor: not-allowed; }
+.btn.sec { background: #78909C; }
+.btn.sec:hover { background: #607D8B; }
+.btn.warn { background: #EF6C60; }
+.btn.warn:hover { background: #E53935; }
+.btn.sm { padding: 8px 14px; font-size: 0.85rem; }
+.control-group .inline { display: flex; gap: 6px; align-items: center; }
+.control-group label .u { text-transform: none; }  /* 大文字にすると mV が MV、µs が ΜS に見える */
+.action-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.data-table { width: 100%; border-collapse: collapse; }
+.data-table th {
+  background: #f0fafa; color: #00838F; font-size: 0.78rem; text-transform: uppercase;
+  letter-spacing: 0.5px; padding: 10px 8px; border-bottom: 2px solid #00BCD4; text-align: center;
+}
+.data-table td { padding: 8px; text-align: center; border-bottom: 1px solid #eee; font-size: 0.92rem; }
+.data-table td.best { background: #e0f7fa; font-weight: 700; }
+.log {
+  background: #263238; color: #B2CCD6; font-family: 'Consolas', 'Menlo', monospace;
+  font-size: 0.75rem; line-height: 1.5; padding: 12px; border-radius: 6px;
+  height: 200px; overflow-y: auto; white-space: pre-wrap; word-break: break-all;
+}
+.recbox {
+  background: #f0fafa; border: 1px solid #B2EBF2; border-radius: 8px;
+  padding: 16px 20px; font-size: 0.92rem; line-height: 1.75; color: #37474F;
+}
+.recbox code {
+  background: #263238; color: #B2FF59; padding: 2px 7px;
+  border-radius: 4px; font-family: 'Consolas', monospace; font-size: 0.88rem;
+}
+.recbox .verdict { font-size: 1.02rem; font-weight: 700; color: #00838F; display: block; margin-bottom: 8px; }
+.canvas-wrap { width: 100%; overflow-x: auto; }
+canvas { display: block; max-width: 100%; }
+.kv { font-size: 0.82rem; color: #555; line-height: 1.7; font-family: 'Consolas', monospace; }
+.charts-row { display: flex; gap: 20px; flex-wrap: wrap; }
+.charts-row .card { flex: 1; min-width: 420px; }
+@media (max-width: 900px) {
+  .charts-row .card { min-width: 100%; }
+  .stats-row .stat-box { min-width: 45%; }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  Waveform Probe
+  <span>A0 の波形と波高の採り方（v1 / v2 / v2.1 プローブ）</span>
+  <span class="conn-badge" id="connBadge">未接続</span>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" data-tab="tab1" onclick="switchTab('tab1')">Capture</button>
+  <button class="tab-btn" data-tab="tab2" onclick="switchTab('tab2')">Waveform</button>
+  <button class="tab-btn" data-tab="tab3" onclick="switchTab('tab3')">Sampling Strategy</button>
+</div>
+
+<div class="container">
+
+<!-- ==================== TAB 1: Capture ==================== -->
+<div id="tab1" class="tab-content active">
+
+  <div class="card">
+    <div class="card-title">接続 / ファイル</div>
+    <div class="note">
+      <b>COSMICRAY_WAVEFORM_ESP32-S3-Nano</b>（v1）/ <b>…-v2</b> / <b>…-v2.1</b> を書き込んだボードに
+      Web Serial で繋ぐ（Chrome / Edge）。繋ぐと <code>GET_BOARD</code> と <code>GET_CFG</code> を送り、
+      応答からプローブの世代を判定して、下の操作と結論の文面をその世代に合わせる。<br>
+      ファームは 1 イベント 1 行の <code>WF,...</code> を流す。ここで受けたものをそのまま
+      <code>.wfm</code> として保存でき、保存したファイルは同じ画面で読み直せる。
+    </div>
+    <div class="action-bar">
+      <button class="btn" id="btnConnect">USB接続</button>
+      <button class="btn warn" id="btnDisconnect" disabled>切断</button>
+      <div class="control-group">
+        <label>Baud</label>
+        <input type="number" id="baudRate" value="115200">
+      </div>
+      <label class="file-label">.wfm 読込<input type="file" id="fileInput" accept=".wfm,.txt,.dat,.csv"></label>
+      <button class="btn sec" id="btnSave">.wfm 保存</button>
+      <button class="btn sec" id="btnClear">データ消去</button>
+    </div>
+    <div class="file-name" id="fileName">ファイル未読込</div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-box"><div class="stat-value" id="sEvents">0</div><div class="stat-label">Events</div></div>
+    <div class="stat-box"><div class="stat-value" id="sRate">-</div><div class="stat-label">Rate [/s]</div></div>
+    <div class="stat-box"><div class="stat-value" id="sOvf">0</div><div class="stat-label">DMA Overflow</div></div>
+    <div class="stat-box"><div class="stat-value" id="sDrop">0</div><div class="stat-label">Dropped</div></div>
+    <div class="stat-box"><div class="stat-value" id="sBad">0</div><div class="stat-label">壊れた行</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">デバイス制御</div>
+    <div class="controls" style="margin-bottom:16px;">
+      <div class="control-group">
+        <label>取得モード<span class="hint">v1 のみ</span></label>
+        <select id="cfgMode" disabled>
+          <option value="DMA">DMA (12µs等間隔・プリトリガ有)</option>
+          <option value="POLL">POLL (analogRead・実機再現)</option>
+        </select>
+      </div>
+      <div class="control-group"><label>Signal Thresh</label><input type="number" id="cfgThresh" placeholder="auto"></div>
+      <div class="control-group"><label>Pre 点数</label><input type="number" id="cfgPre" value="64" min="0" max="128"></div>
+      <div class="control-group"><label>Post 点数</label><input type="number" id="cfgPost" value="256" min="1" max="384"></div>
+      <div class="control-group"><label>Fs [Hz]</label><input type="number" id="cfgFs" value="83333" min="611" max="83333"></div>
+      <div class="control-group"><label>Max rate [/s]</label><input type="number" id="cfgMaxRate" value="50" min="0"></div>
+      <div class="control-group"><label>&nbsp;</label><button class="btn sec" id="btnApplyCfg">設定を送る</button></div>
+    </div>
+    <div class="action-bar">
+      <button class="btn" id="btnStart">START</button>
+      <button class="btn warn" id="btnStop">STOP</button>
+      <button class="btn sec" id="btnAuto">AUTO_THRESH</button>
+      <button class="btn sec" id="btnBench">BENCH</button>
+      <button class="btn sec" id="btnGetCfg">GET_CFG</button>
+    </div>
+    <div class="note" style="margin-top:16px;margin-bottom:8px;">
+      トリガ源と、コンパレータのしきい値（v2.1 は VTH・OFS、v2 は PWM・HOLDRESET）は下の「トリガ / しきい値」から送る。
+      どちらにも無いコマンドはここから直接送れる。例: <code>SET_OLED:ON|OFF</code> / <code>GET_THRESH</code>、
+      v2.1 の <code>AUTO_VTH:&lt;rate/s&gt;,&lt;mV&gt;</code> / <code>AUTO_BASE:&lt;mV&gt;</code>、
+      v2 の <code>AUTO_PWM:&lt;rate/s&gt;</code>、v1 の <code>SET_DITHER:&lt;0.1us&gt;</code>。
+      <code>SET_HOLDRESET</code> / <code>SET_PWM</code> / <code>HOLDRESET_NOW</code> は v2 プローブ専用
+      （v2.1 は「無い」と返す）。取得モード（<code>SET_MODE</code>）は v1 プローブにしかないので、
+      v2・v2.1 には送らない（どちらも DMA だけ）。
+      Enter でも送信。↑↓ で履歴。
+    </div>
+    <div class="action-bar">
+      <input type="text" id="cmdInput" placeholder="SET_OLED:OFF"
+             style="flex:1;min-width:260px;border:1px solid #ccc;border-radius:6px;
+                    padding:9px 12px;font-size:.92rem;font-family:Consolas,monospace;outline:none;">
+      <button class="btn sec" id="btnSendCmd">送信</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">トリガ / しきい値<span class="hint" id="probeGenHint">未接続</span></div>
+    <div class="note" data-gen="none">
+      接続すると <code>GET_BOARD</code> の応答（答えない古いビルドでは <code>#WF</code> ヘッダの
+      <code>board_rev</code>、起動時のバナー）からプローブの世代を決め、ここにその世代のコマンドを出す。
+    </div>
+    <div class="note" data-gen="other">
+      波形プローブではないファームが答えた。<code>COSMICRAY_WAVEFORM_ESP32-S3-Nano</code>（v1）/
+      <code>…-v2</code> / <code>…-v2.1</code> のどれかを書き込むこと。
+    </div>
+    <div class="note" data-gen="v1">
+      v1 プローブにはコンパレータの入力も、しきい値の DAC・PWM も無い。トリガは A0 のしきい値
+      （上の Signal Thresh、ADC の値）だけで、取得モード（DMA / POLL）を切り替えられる。
+    </div>
+    <div class="note" data-gen="v2">
+      v2: コンパレータのしきい値は D2 の PWM（duty 0〜255）。ピークホールドはトリガから
+      HOLDRESET µs 後に放電する（0 で放電しない）。<code>AUTO_PWM</code> は約 7 秒かかり、その間は波形が止まる。
+      COMP のとき、上の Signal Thresh は「窓の最大値がこれ未満なら捨てる」波高ゲートになる（0 でゲート無し）。
+    </div>
+    <div class="note" data-gen="v2.1">
+      v2.1: コンパレータのしきい値 VTH は MCP4728 の ch A、ベースラインの持ち上げ OFS は ch C（どちらも mV、0〜2047.5）。
+      ここで変えた値は一時的で EEPROM には書かない（電源を入れ直すと本番ファームの CALIBRATE の値に戻る）。
+      <code>AUTO_VTH</code>・<code>AUTO_BASE</code>・<code>NOISE</code> は数秒かかり、その間は波形が止まる。
+      COMP のとき、上の Signal Thresh は「窓の最大値がこれ未満なら捨てる」波高ゲートになる（0 でゲート無し）。
+    </div>
+    <div class="controls" data-gen="v2 v2.1" style="margin-bottom:16px;">
+      <div class="control-group">
+        <label>トリガ源</label>
+        <div class="inline">
+          <select id="cfgTrig" style="width:220px;">
+            <option value="COMP">COMP（コンパレータ）</option>
+            <option value="LEVEL">LEVEL（A0 の値）</option>
+          </select>
+          <button class="btn sec sm" id="btnSetTrig">SET_TRIG</button>
+        </div>
+      </div>
+      <div class="control-group" data-gen="v2.1">
+        <label>VTH <span class="u">[mV]</span><span class="hint">ch A</span></label>
+        <div class="inline">
+          <input type="number" id="cfgVth" min="0" max="2047.5" step="0.5">
+          <button class="btn sec sm" id="btnSetVth">SET_VTH</button>
+          <button class="btn sec sm" id="btnAutoVth">AUTO_VTH</button>
+        </div>
+      </div>
+      <div class="control-group" data-gen="v2.1">
+        <label>OFS <span class="u">[mV]</span><span class="hint">ch C</span></label>
+        <div class="inline">
+          <input type="number" id="cfgOfs" min="0" max="2047.5" step="0.5">
+          <button class="btn sec sm" id="btnSetOfs">SET_OFS</button>
+          <button class="btn sec sm" id="btnAutoBase">AUTO_BASE</button>
+        </div>
+      </div>
+      <div class="control-group" data-gen="v2.1">
+        <label>静止値 <span class="u">[ms]</span></label>
+        <div class="inline">
+          <input type="number" id="cfgNoiseMs" value="1000" min="100" max="60000" step="100">
+          <button class="btn sec sm" id="btnNoise">NOISE</button>
+        </div>
+      </div>
+      <div class="control-group" data-gen="v2">
+        <label>PWM duty<span class="hint">0〜255</span></label>
+        <div class="inline">
+          <input type="number" id="cfgPwm" min="0" max="255" step="1">
+          <button class="btn sec sm" id="btnSetPwm">SET_PWM</button>
+          <button class="btn sec sm" id="btnAutoPwm">AUTO_PWM</button>
+        </div>
+      </div>
+      <div class="control-group" data-gen="v2">
+        <label>HOLDRESET <span class="u">[µs]</span><span class="hint">0 = 放電しない</span></label>
+        <div class="inline">
+          <input type="number" id="cfgHoldReset" min="0" step="100">
+          <button class="btn sec sm" id="btnSetHoldReset">SET_HOLDRESET</button>
+          <button class="btn sec sm" id="btnHoldResetNow">HOLDRESET_NOW</button>
+        </div>
+      </div>
+    </div>
+    <div class="kv" id="probeStatus" data-gen="v1 v2 v2.1" style="white-space:pre-wrap;"></div>
+  </div>
+
+  <div class="charts-row">
+    <div class="card">
+      <div class="card-title">ヘッダ / BENCH</div>
+      <div class="kv" id="hdrBox">まだ受信していません。</div>
+    </div>
+    <div class="card">
+      <div class="card-title">シリアルログ<span class="hint">直近200行（WF行は除く）</span></div>
+      <div class="log" id="logBox"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== TAB 2: Waveform ==================== -->
+<div id="tab2" class="tab-content">
+  <div class="card">
+    <div class="card-title">表示設定</div>
+    <div class="note">
+      <b>整列</b>を「トリガ点」にすると<i>実機ファームから見た</i>波形になる（ファームが待ち始める瞬間が t=0）。
+      「しきい値交差」はサンプル間を線形補間して真の立ち上がり時刻に揃えるので、
+      サンプリング周期由来のボケが減り<i>回路が出している本来の形</i>に近づく。
+      2 つを見比べると、ピークを逃す原因がトリガ検出の遅れなのかパルス自体の速さなのかが分かる。
+    </div>
+    <div class="controls">
+      <div class="control-group">
+        <label>整列</label>
+        <select id="wAlign">
+          <option value="trig">トリガ点 (t=0)</option>
+          <option value="cross">しきい値交差（線形補間）</option>
+          <option value="peak">各イベントのピーク位置</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label>正規化</label>
+        <select id="wNorm">
+          <option value="none">なし（ADC 生値）</option>
+          <option value="peak">各イベントのピークで割る</option>
+        </select>
+      </div>
+      <div class="control-group"><label>Bin幅 [µs]</label><input type="number" id="wBin" value="2" min="0.1" step="0.1"></div>
+      <div class="control-group"><label>T開始 [µs]</label><input type="number" id="wT0" placeholder="auto"></div>
+      <div class="control-group"><label>T終了 [µs]</label><input type="number" id="wT1" placeholder="auto"></div>
+      <div class="control-group"><label>Peak下限</label><input type="number" id="wAmpMin" placeholder="auto"></div>
+      <div class="control-group"><label>Peak上限</label><input type="number" id="wAmpMax" placeholder="auto"></div>
+      <div class="control-group check-row">
+        <label class="check"><input type="checkbox" id="wBaseSub" checked> ベースライン減算</label>
+        <label class="check"><input type="checkbox" id="wLogY"> Y軸 log</label>
+      </div>
+      <div class="control-group"><label>&nbsp;</label><button class="btn" id="btnRedraw">再描画</button></div>
+    </div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-box"><div class="stat-value" id="wN">0</div><div class="stat-label">使用イベント</div></div>
+    <div class="stat-box"><div class="stat-value" id="wTPeak">-</div><div class="stat-label">t_peak [µs]</div></div>
+    <div class="stat-box"><div class="stat-value" id="wRise">-</div><div class="stat-label">立上り 10-90% [µs]</div></div>
+    <div class="stat-box"><div class="stat-value" id="wFwhm">-</div><div class="stat-label">FWHM [µs]</div></div>
+    <div class="stat-box"><div class="stat-value" id="wTau">-</div><div class="stat-label">減衰 τ [µs]</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Persistence<span class="hint">全イベントの重ね書き（濃いほど密度が高い）＋ 平均波形（黄）</span></div>
+    <div class="canvas-wrap"><canvas id="persCanvas" width="1180" height="420"></canvas></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">平均波形 ± 標準誤差</div>
+    <div class="chart-wrap"><div id="avgDiv"></div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">サンプル間隔の実測分布<span class="hint">POLL では analogRead の実所要時間そのもの</span></div>
+    <div class="chart-wrap" style="height:300px;"><div id="dtDiv"></div></div>
+  </div>
+</div>
+
+<!-- ==================== TAB 3: Sampling strategy ==================== -->
+<div id="tab3" class="tab-content">
+  <div class="card">
+    <div class="card-title">「どれぐらい待てばピークが採れるか」</div>
+    <div class="note">
+      取得した実波形の上で、ファームのサンプリング方式をそのまま再現する。時間原点は必ず
+      <b>トリガ点</b>（＝ファームがしきい値超えを検出した瞬間）。<br>
+      指標は <b>r = 採れた値 ÷ そのイベントで捕捉できた最大値</b>。
+      <code>mean(r)</code> が 1 に近いほど、そのサンプラで採れる上限に近づいており、
+      <code>sd(r)</code> が小さいほどスペクトルが広がらない。エネルギー分解能に効くのは後者。<br>
+      <b>注意:</b> 分母は「真のアナログ波高」ではなく「このサンプラが捕まえられた最大値」。
+      パルスがサンプル間隔より速いと分母も一緒に潰れて r が 1 に張り付くので、
+      下の結論欄にある <b>FWHM とサンプル間隔の比較</b>（パルスを分解できているか）と
+      必ずセットで読むこと。
+    </div>
+    <div class="controls">
+      <div class="control-group"><label>遅延 走査上限 [µs]</label><input type="number" id="sDMax" value="300" min="10"></div>
+      <div class="control-group"><label>遅延 刻み [µs]</label><input type="number" id="sDStep" value="2" min="0.1" step="0.1"></div>
+      <div class="control-group"><label>1読み時間 [µs]<span class="hint" id="sTreadHint">BENCH</span></label><input type="number" id="sTread" value="30" min="0.1" step="0.1"></div>
+      <div class="control-group"><label>SINGLE 遅延 [µs]</label><input type="number" id="sSingleD" value="30" min="0" step="0.1"></div>
+      <div class="control-group"><label>PEAK 窓 W [µs]</label><input type="number" id="sPeakW" value="120" min="1"></div>
+      <div class="control-group"><label>PEAK 点数 N</label><input type="number" id="sPeakN" value="8" min="1"></div>
+      <div class="control-group"><label>&nbsp;</label><button class="btn" id="btnSim">再計算</button></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">遅延 d で 1 点だけ読んだときの採取率</div>
+    <div class="chart-wrap"><div id="delayDiv"></div></div>
+  </div>
+
+  <div class="charts-row">
+    <div class="card">
+      <div class="card-title">方式の比較</div>
+      <table class="data-table" id="stratTable">
+        <thead><tr><th>方式</th><th>mean(r)</th><th>sd(r)</th><th>相対分解能</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-title">得られる ADC スペクトル<span class="hint">真のピークと比べてどれだけ崩れるか</span></div>
+      <div class="chart-wrap" style="height:330px;"><div id="specDiv"></div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">結論と推奨値</div>
+    <div class="recbox" id="recBox">まだデータがありません。</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">エクスポート</div>
+    <div class="action-bar">
+      <button class="btn sec" id="btnExpAvg">平均波形 CSV</button>
+      <button class="btn sec" id="btnExpPeaks">イベント別 (peak, t_peak) CSV</button>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script>
+'use strict';
+
+// ============================================================================
+//  データモデル
+// ============================================================================
+// events[i] = {
+//   evt, tMs, kind:'U'|'T', npre, periodNs,
+//   t: Float32Array [µs, トリガ点基準],  v: Float32Array [ADC 生値],
+//   base, peak, tPeak, tCross
+// }
+const D = {
+  header: {},
+  bench: {},
+  events: [],
+  rawLines: [],      // 保存用（受信したストリームそのまま）
+  badLines: 0,
+  stat: { evt: 0, rate: 0, ovf: 0, drop: 0 },
+  gen: null,         // データを取ったプローブの世代 'v1'|'v2'|'v2.1'（結論の文面に使う）
+};
+
+const MAX_EVENTS = 20000;   // これを超えたら古いものから捨てる
+
+const state = { port: null, reader: null, writer: null, connected: false };
+
+// 接続中のプローブ。ファイルを読んでもこちらは変わらない（操作 UI はつないでいる装置に合わせる）。
+const newProbe = () => ({ gen: null, board: '' });
+let probe = newProbe();
+
+const $ = id => document.getElementById(id);
+const num = (el, dflt) => { const v = parseFloat($(el).value); return isFinite(v) ? v : dflt; };
+
+function switchTab(id) {
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+  $(id).classList.add('active');
+  if (id === 'tab2') renderWaveform();
+  if (id === 'tab3') runSimulation();
+}
+
+function log(msg) {
+  const box = $('logBox');
+  box.textContent += msg + '\n';
+  const lines = box.textContent.split('\n');
+  if (lines.length > 200) box.textContent = lines.slice(-200).join('\n');
+  box.scrollTop = box.scrollHeight;
+}
+
+// ============================================================================
+//  プローブの世代と応答（DOM に依存しない部分）
+// ============================================================================
+// 3 世代のプローブはコマンドも A0 の中身も違う（SW-06）。
+//   v1   COSMICRAY_WAVEFORM_ESP32-S3-Nano       A0 = アンプの生パルス。DMA / POLL を切り替えられる
+//   v2   COSMICRAY_WAVEFORM_ESP32-S3-Nano-v2    A0 = ピークホールド。PWM しきい値、TRIG_RESET で放電
+//   v2.1 COSMICRAY_WAVEFORM_ESP32-S3-Nano-v2.1  A0 = 整形パルス（τ 47 µs）。MCP4728 の VTH・OFS。DMA だけ
+// 手がかりは GET_BOARD の応答、#WF ヘッダの board_rev（v1 には無い）、起動時のバナーの 3 つ。
+// GET_BOARD に答えない古いビルドでも、GET_CFG で出るヘッダで決まる。
+function genFromLine(line) {
+  let m = /^BOARD:([^,\s]+)/.exec(line);
+  if (m) {
+    if (m[1] === 'ESP32S3-WAVE-V2.1') return 'v2.1';
+    if (m[1] === 'ESP32S3-WAVE-V2')   return 'v2';
+    if (m[1] === 'ESP32S3-WAVE')      return 'v1';
+    return 'other';                   // 計数ファーム（v1 は BOARD:ESP32S3）など
+  }
+  if (line.startsWith('#WF ')) {
+    m = /\sboard_rev=(\S+)/.exec(line);
+    if (m) return (m[1] === 'v2.1' || m[1] === 'v2') ? m[1] : null;
+    return /\sver=1(\s|$)/.test(line) ? 'v1' : null;
+  }
+  m = /^### Accel Kitchen - (v2\.1|v2|v1) board .*probe/i.exec(line);
+  return m ? m[1].toLowerCase() : null;
+}
+
+// "k=v k=v ..." を読む。num なら値を数にする（"nan" は NaN）。
+function kvOf(s, num) {
+  const o = {};
+  s.trim().split(/\s+/).forEach(kv => {
+    const i = kv.indexOf('=');
+    if (i > 0) o[kv.slice(0, i)] = num ? parseFloat(kv.slice(i + 1)) : kv.slice(i + 1);
+  });
+  return o;
+}
+
+// 設定系の応答から今の値を拾う。どのファームも SET_X には GET_X と同じ行で答える。
+// 戻り値は分かった項目だけのオブジェクト（関係ない行は null）。
+function parseProbeReply(line) {
+  let m;
+  if ((m = /^TRIG:(COMP|LEVEL)$/.exec(line)))           return { trig: m[1] };
+  if ((m = /^VTH:(-?[\d.]+)$/.exec(line)))              return { vth: +m[1] };
+  if ((m = /^OFS:(-?[\d.]+)$/.exec(line)))              return { ofs: +m[1] };
+  if ((m = /^PWM:(\d+)$/.exec(line)))                   return { pwm: +m[1] };
+  if (line === 'HOLDRESET:PULSED')                      return { holdPulsed: true };
+  if ((m = /^HOLDRESET:(\d+)$/.exec(line)))             return { holdReset: +m[1] };
+  if ((m = /^THRESH:(\d+),(\d+)$/.exec(line)))          return { thr: +m[1], rst: +m[2] };
+  if ((m = /^MODE:(DMA|POLL)$/.exec(line)))             return { mode: m[1] };
+  if (line.startsWith('NOISE:'))                        return { noise: kvOf(line.slice(6), true) };
+  if (line.startsWith('#WF ')) {
+    const h = kvOf(line.slice(4), false), o = {};
+    if (h.trig)                        o.trig = h.trig;
+    if (h.mode)                        o.mode = h.mode;
+    if (h.thr !== undefined)           { o.thr = +h.thr; o.rst = +h.rst; }
+    if (h.vth_mv !== undefined)        o.vth = +h.vth_mv;
+    if (h.ofs_mv !== undefined)        o.ofs = +h.ofs_mv;
+    if (h.pwm_duty !== undefined)      o.pwm = +h.pwm_duty;
+    if (h.hold_reset_us !== undefined) o.holdReset = +h.hold_reset_us;
+    return o;
+  }
+  // 自動設定の結果。VTH・OFS・PWM はこのあと GET_X と同じ行でも来るが、TP2 の推定とベースラインはここにしか出ない。
+  if ((m = /^### AUTO_VTH: release (-?[\d.]+) mV \(TP2 ~(-?[\d.]+) mV\), knee (-?[\d.]+) mV, VTH (-?[\d.]+) mV, rate (\d+)\/s/.exec(line)))
+    return { tp2: +m[2], vth: +m[4] };
+  if ((m = /^### AUTO_BASE: ch C (-?[\d.]+) mV, A0 baseline (-?[\d.]+|nan) mV.*, VTH (-?[\d.]+) mV/.exec(line)))
+    return { ofs: +m[1], baseMv: parseFloat(m[2]), vth: +m[3] };
+  if ((m = /^### AUTO_PWM done: duty=(\d+) comp_rate=(\d+)\/s/.exec(line)))
+    return { pwm: +m[1] };
+  return null;
+}
+
+// Sampling Strategy の既定値を「その世代の本番ファームが波高をどう採るか」に合わせる。
+//   v1   : SAMPLE_PEAK（120 µs の窓で analogRead を最大 8 回）。1 読みの時間は BENCH の実測
+//   v2   : トリガの約 55〜60 µs 後に analogRead を 1 回（COIN_SYNC_DELAY_US 50 + ADC_SAMPLE_DELAY_US 5）
+//   v2.1 : DMA（83.3 kHz = 12 µs 間隔）の A0 の [-12, +120] µs の最大値。ピークは約 46 µs 後
+// v2.1 の窓は「位相 + 12k µs（< 120）」の点の最大で再現できるので、1 読み = DMA 周期、W = 120 にする。
+const V21_PEAK_US    = 46;    // v2.1 の整形パルスのピーク（トリガ後、設計値）
+const V21_PEAK_TO_US = 120;   // v2.1 本番ファームの PEAK_TO_US
+const V2_READ_US     = 57;    // v2 本番ファームの読み取り点（55〜60 µs の中ほど）
+
+function simDefaultsFor(gen, header, bench) {
+  const readUs = (bench.analogRead && bench.analogRead.mean > 0) ? bench.analogRead.mean / 1000
+               : (+header.adc_read_ns > 0 ? +header.adc_read_ns / 1000 : 30);
+  if (gen === 'v2.1') {
+    const p = +header.period_ns > 0 ? +header.period_ns / 1000 : 12;
+    return { tread: p, single: V21_PEAK_US, W: V21_PEAK_TO_US, N: Math.floor(V21_PEAK_TO_US / p) + 1 };
+  }
+  if (gen === 'v2') return { tread: readUs, single: V2_READ_US, W: 120, N: 8 };
+  return { tread: readUs, single: readUs, W: 120, N: 8 };
+}
+
+// ============================================================================
+//  行のパース
+// ============================================================================
+// ファーム側の取り決め（スケッチ 1.4 節）:
+//   #WF key=value ...                                     ヘッダ
+//   #WFSTAT evt=.. rate=.. ovf=.. drop=..                  統計
+//   BENCH:<name>,<n>,<min_ns>,<mean_ns>,<max_ns>,<sd_ns>   ベンチ
+//   WF,<evt>,<t_ms>,U,<npre>,<ntot>,<period_ns>,v0,v1,...  等間隔(DMA)
+//   WF,<evt>,<t_ms>,T,<npre>,<ntot>,0,dt0,v0,dt1,v1,...    各点に時刻(POLL)
+//
+// 行が途中で切れた場合に備え、宣言された ntot と実際の項目数が合わない行は捨てる。
+// fromDevice はシリアルから来た行（ファイルの行では接続中のプローブの状態を変えない）。
+function processLine(line, fromDevice) {
+  if (!line) return;
+
+  if (line.startsWith('WF,')) {
+    D.rawLines.push(line);
+    parseEventLine(line);
+    return;
+  }
+
+  D.rawLines.push(line);
+  noteProbeLine(line, fromDevice);
+
+  if (line.startsWith('#WF ')) {
+    D.header = {};
+    line.slice(4).trim().split(/\s+/).forEach(kv => {
+      const i = kv.indexOf('=');
+      if (i > 0) D.header[kv.slice(0, i)] = kv.slice(i + 1);
+    });
+    applyHeaderToUI();
+    log(line);
+    return;
+  }
+
+  if (line.startsWith('#WFSTAT')) {
+    line.slice(7).trim().split(/\s+/).forEach(kv => {
+      const i = kv.indexOf('=');
+      if (i > 0) D.stat[kv.slice(0, i)] = parseFloat(kv.slice(i + 1));
+    });
+    updateCaptureStats();
+    return;
+  }
+
+  if (line.startsWith('BENCH:')) {
+    const p = line.slice(6).split(',');
+    if (p.length >= 6) {
+      D.bench[p[0]] = { n: +p[1], min: +p[2], mean: +p[3], max: +p[4], sd: +p[5] };
+      // BENCH の実測値をシミュレーションの既定値へ流し込む（v2.1 は analogRead を使わないので DMA 周期のまま）
+      if (p[0] === 'analogRead') applyGenDefaults();
+      renderHeaderBox();
+    }
+    log(line);
+    return;
+  }
+
+  log(line);
+}
+
+function parseEventLine(line) {
+  const p = line.split(',');
+  if (p.length < 7) { D.badLines++; return; }
+
+  const evt      = +p[1];
+  const tMs      = +p[2];
+  const kind     = p[3];
+  const npre     = +p[4];
+  const ntot     = +p[5];
+  const periodNs = +p[6];
+
+  if (!(ntot > 0) || !(npre >= 0) || npre >= ntot) { D.badLines++; return; }
+
+  const t = new Float32Array(ntot);
+  const v = new Float32Array(ntot);
+
+  if (kind === 'U') {
+    // 等間隔。値だけが並ぶ。t_i = (i - npre) * period
+    if (p.length !== 7 + ntot) { D.badLines++; return; }
+    const dtUs = periodNs / 1000;
+    for (let i = 0; i < ntot; i++) {
+      t[i] = (i - npre) * dtUs;
+      v[i] = +p[7 + i];
+    }
+  } else if (kind === 'T') {
+    // 各点に時刻。dt は 0.1µs 単位の符号付き整数。
+    if (p.length !== 7 + 2 * ntot) { D.badLines++; return; }
+    for (let i = 0; i < ntot; i++) {
+      t[i] = (+p[7 + 2 * i]) / 10;
+      v[i] = +p[8 + 2 * i];
+    }
+  } else { D.badLines++; return; }
+
+  // 補間には単調増加が要る。ファームは順に記録しているので普通は満たされる。
+  for (let i = 1; i < ntot; i++) {
+    if (!(t[i] > t[i - 1]) || !isFinite(v[i])) { D.badLines++; return; }
+  }
+
+  const ev = { evt, tMs, kind, npre, periodNs, t, v };
+  deriveEvent(ev);
+  D.events.push(ev);
+  if (D.events.length > MAX_EVENTS) D.events.shift();
+}
+
+// イベントごとの派生量。取り込み時に 1 回だけ計算する。
+function deriveEvent(ev) {
+  const { t, v, npre } = ev;
+  const n = t.length;
+
+  // ベースライン: トリガ前サンプルの平均。無ければトレースの最小値で代用する。
+  let base = 0;
+  if (npre > 0) {
+    let s = 0;
+    for (let i = 0; i < npre; i++) s += v[i];
+    base = s / npre;
+  } else {
+    base = v[0];
+    for (let i = 1; i < n; i++) if (v[i] < base) base = v[i];
+  }
+  ev.base = base;
+
+  let peak = -Infinity, tPeak = 0;
+  for (let i = 0; i < n; i++) {
+    const a = v[i] - base;
+    if (a > peak) { peak = a; tPeak = t[i]; }
+  }
+  ev.peak = peak;
+  ev.tPeak = tPeak;
+
+  // しきい値交差時刻。トリガ点の 1 つ前とトリガ点のあいだを線形補間する。
+  // サンプリング周期より速い立ち上がりだと補間は原理的に不正確だが、
+  // それでも「トリガ点そのまま」よりは揃う。
+  ev.tCross = 0;
+  if (npre > 0) {
+    const v0 = v[npre - 1], v1 = v[npre];
+    const thr = (D.header.thr !== undefined) ? +D.header.thr : (base + peak * 0.5);
+    if (v1 > v0) {
+      const f = (thr - v0) / (v1 - v0);
+      if (f >= 0 && f <= 1) ev.tCross = t[npre - 1] + f * (t[npre] - t[npre - 1]);
+    }
+  }
+}
+
+// 時刻 tq における値（ベースライン減算済み）。範囲外は NaN。
+function interpAt(ev, tq) {
+  const t = ev.t, v = ev.v, n = t.length;
+  if (!(tq >= t[0]) || !(tq <= t[n - 1])) return NaN;
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (t[mid] <= tq) lo = mid; else hi = mid;
+  }
+  const dt = t[hi] - t[lo];
+  const a = v[lo] - ev.base;
+  if (!(dt > 0)) return a;
+  return a + ((tq - t[lo]) / dt) * ((v[hi] - ev.base) - a);
+}
+
+// ============================================================================
+//  Web Serial
+// ============================================================================
+async function connectSerial() {
+  if (!('serial' in navigator)) { alert('このブラウザは Web Serial に対応していません（Chrome / Edge を使ってください）。'); return; }
+  try {
+    const port = await navigator.serial.requestPort();
+    await port.open({ baudRate: parseInt($('baudRate').value) || 115200 });
+    state.port = port;
+    state.connected = true;
+
+    const encoder = new TextEncoderStream();
+    encoder.readable.pipeTo(port.writable);
+    state.writer = encoder.writable.getWriter();
+
+    probe = newProbe();
+    D.stat = { evt: 0, rate: 0, ovf: 0, drop: 0 };
+    applyProbeUI();
+    readLoop(port);
+    // 世代は GET_BOARD で聞く。答えない古いビルドでも GET_CFG のヘッダ（board_rev）で決まる。
+    setTimeout(async () => {
+      await sendCommand('GET_BOARD');
+      await sendCommand('GET_CFG');
+    }, 700);
+    setTimeout(() => {
+      if (state.connected && !probe.gen) {
+        log('! プローブの世代がまだ分からない。起動中なら終わるまで待つ（バナーか #WF ヘッダが来れば決まる）。' +
+            'ずっとこのままなら Baud と書き込んだファームを確認。');
+      }
+    }, 3000);
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+async function readLoop(port) {
+  const decoder = new TextDecoderStream();
+  port.readable.pipeTo(decoder.writable);
+  const reader = decoder.readable.getReader();
+  state.reader = reader;
+  let buffer = '';
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += value;
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      for (const l of lines) processLine(l.trim(), true);
+      scheduleLiveUpdate();
+    }
+  } catch (e) {
+    if (state.connected) { console.error(e); disconnect(); }
+  }
+}
+
+async function disconnect() {
+  state.connected = false;
+  try {
+    if (state.reader) { await state.reader.cancel(); state.reader = null; }
+    if (state.writer) { await state.writer.close(); state.writer = null; }
+    if (state.port)   { await state.port.close();   state.port = null; }
+  } catch (e) { console.error(e); }
+  probe = newProbe();
+  applyProbeUI();
+}
+
+async function sendCommand(cmd) {
+  if (!state.writer) return;
+  try { await state.writer.write(cmd + '\n'); log('> ' + cmd); }
+  catch (e) { console.error(e); }
+}
+
+// UI のボタンから送るとき用。未接続なら黙らずにログへ出す。
+function probeCmd(cmd) {
+  if (!state.connected) { log('! 未接続です'); return; }
+  sendCommand(cmd);
+}
+
+function setConnUI(on) {
+  $('btnConnect').disabled = on;
+  $('btnDisconnect').disabled = !on;
+  const b = $('connBadge');
+  const g = (probe.gen && probe.gen !== 'other') ? ` · ${probe.gen}` : '';
+  b.textContent = on ? 'USB接続中' + g : '未接続';
+  b.classList.toggle('on', on);
+}
+
+// ============================================================================
+//  プローブの世代ごとの UI
+// ============================================================================
+const GEN_NAME = {
+  'v1':   'v1 プローブ（A0 = アンプの生パルス）',
+  'v2':   'v2 プローブ（A0 = ピークホールド）',
+  'v2.1': 'v2.1 プローブ（A0 = 整形パルス、τ 47 µs）',
+};
+
+// 世代の判定と、設定系の応答の読み取り。行そのものはこのあと普通にログへ出る。
+function noteProbeLine(line, fromDevice) {
+  const g = genFromLine(line);
+  if (g && g !== 'other' && g !== D.gen) { D.gen = g; applyGenDefaults(); }
+  if (!fromDevice) return;
+  if (g) setProbeGen(g, line);
+  const r = parseProbeReply(line);
+  if (r) {
+    Object.assign(probe, r);
+    reflectProbeValues(r);
+    renderProbeStatus();
+  }
+}
+
+function setProbeGen(g, line) {
+  if (line.startsWith('BOARD:')) probe.board = line.slice(6);
+  if (probe.gen === g) return;
+  probe.gen = g;
+  log(g === 'other' ? `! 波形プローブのファームではない（${line}）`
+                    : `（${g} プローブとして扱う）`);
+  applyProbeUI();
+}
+
+// data-gen に、その要素を出す世代を空白区切りで書いてある（未判定は none、プローブ以外は other）。
+function applyProbeUI() {
+  const key = probe.gen || 'none';
+  document.querySelectorAll('[data-gen]').forEach(el => {
+    el.style.display = el.dataset.gen.split(' ').includes(key) ? '' : 'none';
+  });
+  // 取得モードは v1 プローブだけ（v2 は SET_MODE を知らず、v2.1 は DMA 固定）
+  $('cfgMode').disabled = (probe.gen !== 'v1');
+  if (probe.gen === 'v2' || probe.gen === 'v2.1') $('cfgMode').value = 'DMA';
+  $('probeGenHint').textContent =
+    !state.connected        ? '未接続' :
+    probe.gen === 'other'   ? `波形プローブではない（BOARD:${probe.board}）` :
+    probe.gen               ? GEN_NAME[probe.gen] : '世代を判定中…';
+  setConnUI(state.connected);
+  renderProbeStatus();
+}
+
+// 装置が答えた値を入力欄へ戻す（ファームが範囲で丸めた値が見える）。打ち込み中の欄は触らない。
+function reflectProbeValues(r) {
+  const put = (id, v) => {
+    const el = $(id);
+    if (v !== undefined && isFinite(v) && document.activeElement !== el) el.value = v;
+  };
+  if (r.trig) $('cfgTrig').value = r.trig;
+  if (r.mode) $('cfgMode').value = r.mode;
+  put('cfgThresh', r.thr);
+  put('cfgVth', r.vth);
+  put('cfgOfs', r.ofs);
+  put('cfgPwm', r.pwm);
+  put('cfgHoldReset', r.holdReset);
+}
+
+function renderProbeStatus() {
+  const p = probe, s = D.stat;
+  const f = (v, d = 1) => (v === undefined || !isFinite(v)) ? '-' : (+v).toFixed(d);
+  const thr = (p.thr !== undefined) ? `${p.thr},${p.rst}` : '-';
+  const out = [];
+  if (p.gen === 'v2.1') {
+    out.push(`TRIG=${p.trig || '-'}  VTH=${f(p.vth)} mV  OFS=${f(p.ofs)} mV  THRESH=${thr}`);
+  } else if (p.gen === 'v2') {
+    out.push(`TRIG=${p.trig || '-'}  PWM=${f(p.pwm, 0)}/255  HOLDRESET=${f(p.holdReset, 0)} µs  THRESH=${thr}`);
+  } else if (p.gen === 'v1') {
+    out.push(`MODE=${p.mode || '-'}  THRESH=${thr}`);
+  }
+  if (p.gen === 'v2' || p.gen === 'v2.1') {
+    // コンパレータの発火レート。しきい値を振りながらこれを見る（宇宙線だけなら数 /s 以下）
+    let st = `comp_rate=${f(s.comp_rate)}/s  波高ゲートで捨てた窓=${f(s.noise, 0)}`;
+    st += (p.gen === 'v2.1')
+      ? `  ピーク時刻の平均=${f(s.peak_mean_us)} µs（n=${f(s.peak_n, 0)}、設計値 約 ${V21_PEAK_US} µs）`
+      : `  整定の平均=${f(s.settle_mean_us)} µs（n=${f(s.settle_n, 0)}）`;
+    out.push(st);
+  }
+  if (p.gen === 'v2.1') {
+    if (isFinite(p.tp2)) out.push(`AUTO_VTH: TP2 の推定 ${f(p.tp2)} mV`);
+    if (p.baseMv !== undefined) {
+      out.push(`AUTO_BASE: A0 のベースライン ${f(p.baseMv)} mV` + (p.baseMv < 55 ? '  ← 55 mV 未満（AN-10）' : ''));
+    }
+    if (p.noise) {
+      const n = p.noise;
+      let t = `NOISE（n=${f(n.n, 0)}）: mean=${f(n.mean, 2)} rms=${f(n.rms, 2)} ` +
+              `p2/p50/p98=${f(n.p2, 0)}/${f(n.p50, 0)}/${f(n.p98, 0)} min=${f(n.min, 0)} mV  zero=${f(n.zero, 0)}`;
+      if (n.zero > 0)      t += '  ← 下側が ADC の 0 に当たっている（AN-08）';
+      else if (n.trim < 55) t += '  ← ベースラインが 55 mV 未満（AN-10）';
+      out.push(t);
+    }
+  }
+  $('probeStatus').textContent = out.join('\n') || '応答待ち…';
+}
+
+// Sampling Strategy の入力欄の既定値。手で変えた欄（data-touched）はそのまま残す。
+function setSimDefault(id, v) {
+  const el = $(id);
+  if (!el.dataset.touched) el.value = v;
+}
+
+function applyGenDefaults() {
+  const s = simDefaultsFor(D.gen, D.header, D.bench);
+  setSimDefault('sTread',   s.tread.toFixed(2));
+  setSimDefault('sSingleD', s.single.toFixed(2));
+  setSimDefault('sPeakW',   s.W);
+  setSimDefault('sPeakN',   s.N);
+  $('sTreadHint').textContent = (D.gen === 'v2.1') ? 'DMA 周期' : 'BENCH';
+}
+
+// 受信中は毎行描き直すと重いので、統計だけ 500ms ごとに更新する。
+let liveTimer = null;
+function scheduleLiveUpdate() {
+  if (liveTimer) return;
+  liveTimer = setTimeout(() => {
+    liveTimer = null;
+    updateCaptureStats();
+    if ($('tab2').classList.contains('active')) renderWaveform();
+  }, 500);
+}
+
+function updateCaptureStats() {
+  $('sEvents').textContent = D.events.length;
+  $('sRate').textContent   = (D.stat.rate !== undefined) ? (+D.stat.rate).toFixed(1) : '-';
+  $('sOvf').textContent    = D.stat.ovf || 0;
+  $('sDrop').textContent   = D.stat.drop || 0;
+  $('sBad').textContent    = D.badLines;
+  renderProbeStatus();
+}
+
+function applyHeaderToUI() {
+  if (D.header.mode)    $('cfgMode').value    = D.header.mode;
+  if (D.header.thr)     $('cfgThresh').value  = D.header.thr;
+  if (D.header.pre)     $('cfgPre').value     = D.header.pre;
+  if (D.header.post)    $('cfgPost').value    = D.header.post;
+  if (D.header.fs_hz)   $('cfgFs').value      = D.header.fs_hz;
+  if (D.header.maxrate) $('cfgMaxRate').value = D.header.maxrate;
+  applyGenDefaults();   // adc_read_ns（v1・v2）か period_ns（v2.1）をシミュレーションの既定値へ
+  renderHeaderBox();
+}
+
+function renderHeaderBox() {
+  const h = D.header;
+  let s = '';
+  if (Object.keys(h).length) {
+    s += `mode=${h.mode}  fs=${h.fs_hz}Hz  period=${h.period_ns}ns\n`;
+    s += `pre=${h.pre}  post=${h.post}  maxrate=${h.maxrate}/s\n`;
+    s += `thr=${h.thr}  rst=${h.rst}  base=${h.base}  bits=${h.bits}\n`;
+    s += `board=${h.board}  cpu=${h.cpu_mhz}MHz\n`;
+    if (h.board_rev === 'v2.1') {
+      s += `board_rev=v2.1  trig=${h.trig}  vth=${h.vth_mv}mV  ofs=${h.ofs_mv}mV  tau=${h.tau_us}µs  fs_act=${h.fs_act_hz}Hz\n`;
+    } else if (h.board_rev === 'v2') {
+      s += `board_rev=v2  trig=${h.trig}  pwm_duty=${h.pwm_duty}  hold_reset=${h.hold_reset_us}µs\n`;
+    }
+  }
+  for (const k in D.bench) {
+    const b = D.bench[k];
+    s += `BENCH ${k}: mean=${(b.mean/1000).toFixed(2)}µs  min=${(b.min/1000).toFixed(2)}  max=${(b.max/1000).toFixed(2)}  sd=${(b.sd/1000).toFixed(2)}\n`;
+  }
+  $('hdrBox').textContent = s || 'まだ受信していません。';
+}
+
+// ============================================================================
+//  Tab2: 波形
+// ============================================================================
+// 整列とフィルタを適用したイベント集合と、そのシフト量を返す。
+function selectEvents() {
+  const align   = $('wAlign').value;
+  const ampMin  = parseFloat($('wAmpMin').value);
+  const ampMax  = parseFloat($('wAmpMax').value);
+  const out = [];
+  for (const ev of D.events) {
+    if (isFinite(ampMin) && ev.peak < ampMin) continue;
+    if (isFinite(ampMax) && ev.peak > ampMax) continue;
+    let shift = 0;
+    if (align === 'cross') shift = ev.tCross;
+    else if (align === 'peak') shift = ev.tPeak;
+    out.push({ ev, shift });
+  }
+  return out;
+}
+
+function renderWaveform() {
+  const sel = selectEvents();
+  $('wN').textContent = sel.length;
+  if (!sel.length) { clearWaveform(); return; }
+
+  const baseSub = $('wBaseSub').checked;
+  const norm    = $('wNorm').value === 'peak';
+  const binW    = Math.max(0.05, num('wBin', 2));
+
+  // 時間レンジ
+  let t0 = parseFloat($('wT0').value), t1 = parseFloat($('wT1').value);
+  if (!isFinite(t0) || !isFinite(t1)) {
+    let lo = Infinity, hi = -Infinity;
+    for (const s of sel) {
+      const a = s.ev.t[0] - s.shift, b = s.ev.t[s.ev.t.length - 1] - s.shift;
+      if (a < lo) lo = a;
+      if (b > hi) hi = b;
+    }
+    if (!isFinite(t0)) t0 = lo;
+    if (!isFinite(t1)) t1 = hi;
+  }
+  if (!(t1 > t0)) { clearWaveform(); return; }
+
+  const nBins = Math.min(4000, Math.max(4, Math.ceil((t1 - t0) / binW)));
+  const cnt = new Float64Array(nBins);
+  const sum = new Float64Array(nBins);
+  const sq  = new Float64Array(nBins);
+
+  // 値レンジ（persistence 用）
+  let vLo = Infinity, vHi = -Infinity;
+
+  // 1 パス目: 平均のビン統計と値レンジ。
+  // 点列そのものは溜めない（2 万イベント x 320 点 = 640 万点で数百 MB になる）。
+  // persistence は同じ変換をもう一度回して密度配列へ直接積む。
+  for (const s of sel) {
+    const ev = s.ev;
+    const scale = norm ? (ev.peak > 0 ? 1 / ev.peak : 0) : 1;
+    const off   = baseSub ? ev.base : 0;
+    for (let i = 0; i < ev.t.length; i++) {
+      const tt = ev.t[i] - s.shift;
+      if (tt < t0 || tt >= t1) continue;
+      const y = (ev.v[i] - off) * scale;
+      const b = Math.floor((tt - t0) / (t1 - t0) * nBins);
+      if (b < 0 || b >= nBins) continue;
+      cnt[b] += 1; sum[b] += y; sq[b] += y * y;
+      if (y < vLo) vLo = y;
+      if (y > vHi) vHi = y;
+    }
+  }
+  if (!isFinite(vLo) || !isFinite(vHi) || vHi <= vLo) { clearWaveform(); return; }
+
+  const bt = new Float64Array(nBins), bm = new Float64Array(nBins), bs = new Float64Array(nBins);
+  const keep = [];
+  for (let b = 0; b < nBins; b++) {
+    if (cnt[b] < 1) continue;
+    const m = sum[b] / cnt[b];
+    const varr = Math.max(0, sq[b] / cnt[b] - m * m);
+    bt[b] = t0 + (b + 0.5) * (t1 - t0) / nBins;
+    bm[b] = m;
+    bs[b] = Math.sqrt(varr / cnt[b]);   // 標準誤差
+    keep.push(b);
+  }
+
+  drawPersistence(sel, { baseSub, norm }, t0, t1, vLo, vHi,
+                  keep.map(b => bt[b]), keep.map(b => bm[b]));
+  drawAverage(keep.map(b => bt[b]), keep.map(b => bm[b]), keep.map(b => bs[b]));
+  computeShapeStats(keep.map(b => bt[b]), keep.map(b => bm[b]));
+  drawDtHistogram(sel);
+}
+
+function clearWaveform() {
+  const c = $('persCanvas').getContext('2d');
+  c.clearRect(0, 0, $('persCanvas').width, $('persCanvas').height);
+  Plotly.purge('avgDiv'); Plotly.purge('dtDiv');
+  ['wTPeak', 'wRise', 'wFwhm', 'wTau'].forEach(id => $(id).textContent = '-');
+}
+
+// --- persistence（自前 canvas）---
+// Plotly に数千本の trace を渡すと固まるので、2D ヒストグラムを自分で積んで
+// ImageData として一度に描く。オシロの残光表示と同じ考え方。
+function drawPersistence(sel, opts, t0, t1, vLo, vHi, mt, mv) {
+  const cv = $('persCanvas');
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const padL = 62, padR = 14, padT = 12, padB = 34;
+  const pw = W - padL - padR, ph = H - padT - padB;
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#0d2b32';
+  ctx.fillRect(padL, padT, pw, ph);
+
+  const vPad = (vHi - vLo) * 0.05;
+  const yLo = vLo - vPad, yHi = vHi + vPad;
+  const xOf = t => padL + (t - t0) / (t1 - t0) * pw;
+  const yOf = v => padT + (1 - (v - yLo) / (yHi - yLo)) * ph;
+
+  // 密度を積む（描画解像度そのままのビンなので、点列を溜める必要がない）
+  const acc = new Uint32Array(pw * ph);
+  let maxC = 0;
+  for (const s of sel) {
+    const ev = s.ev;
+    const scale = opts.norm ? (ev.peak > 0 ? 1 / ev.peak : 0) : 1;
+    const off   = opts.baseSub ? ev.base : 0;
+    for (let i = 0; i < ev.t.length; i++) {
+      const tt = ev.t[i] - s.shift;
+      if (tt < t0 || tt >= t1) continue;
+      const y = (ev.v[i] - off) * scale;
+      const px = Math.floor((tt - t0) / (t1 - t0) * pw);
+      const py = Math.floor((1 - (y - yLo) / (yHi - yLo)) * ph);
+      if (px < 0 || px >= pw || py < 0 || py >= ph) continue;
+      const c = ++acc[py * pw + px];
+      if (c > maxC) maxC = c;
+    }
+  }
+
+  if (maxC > 0) {
+    const img = ctx.createImageData(pw, ph);
+    const dat = img.data;
+    const lmax = Math.log(maxC + 1);
+    for (let i = 0; i < acc.length; i++) {
+      const c = acc[i];
+      const o = i * 4;
+      dat[o + 3] = 255;
+      if (c === 0) { dat[o] = 13; dat[o + 1] = 43; dat[o + 2] = 50; continue; }
+      // 対数スケール。宇宙線の裾のような 1 カウントの領域も潰さずに見せるため。
+      const f = Math.log(c + 1) / lmax;
+      // 濃紺(13,43,50) -> ティール(13,188,212) -> 明るい黄(255,245,120)
+      let r, g, b;
+      if (f < 0.5) {
+        const u = f / 0.5;
+        r = 13;
+        g = 43 + u * (188 - 43);
+        b = 50 + u * (212 - 50);
+      } else {
+        const u = (f - 0.5) / 0.5;
+        r = 13 + u * (255 - 13);
+        g = 188 + u * (245 - 188);
+        b = 212 - u * (212 - 120);
+      }
+      dat[o] = r; dat[o + 1] = g; dat[o + 2] = b;
+    }
+    ctx.putImageData(img, padL, padT);
+  }
+
+  // 平均波形を重ねる
+  ctx.strokeStyle = '#FFD54F';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 0; i < mt.length; i++) {
+    const x = xOf(mt[i]), y = yOf(mv[i]);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // t=0 の線
+  if (t0 <= 0 && 0 <= t1) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(xOf(0), padT); ctx.lineTo(xOf(0), padT + ph); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // 軸
+  ctx.strokeStyle = '#90A4AE';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(padL, padT, pw, ph);
+  ctx.fillStyle = '#546E7A';
+  ctx.font = '11px -apple-system, Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  for (let k = 0; k <= 6; k++) {
+    const t = t0 + (t1 - t0) * k / 6;
+    ctx.fillText(t.toFixed(t1 - t0 < 20 ? 1 : 0), xOf(t), padT + ph + 15);
+  }
+  ctx.fillText('time from alignment point [µs]', padL + pw / 2, H - 4);
+  ctx.textAlign = 'right';
+  for (let k = 0; k <= 5; k++) {
+    const v = yLo + (yHi - yLo) * k / 5;
+    ctx.fillText(v.toFixed(Math.abs(yHi - yLo) < 5 ? 2 : 0), padL - 6, yOf(v) + 4);
+  }
+}
+
+function drawAverage(t, m, sem) {
+  const up = m.map((y, i) => y + sem[i]);
+  const dn = m.map((y, i) => y - sem[i]);
+  const band = {
+    x: t.concat(t.slice().reverse()),
+    y: up.concat(dn.slice().reverse()),
+    fill: 'toself', fillcolor: 'rgba(0,188,212,0.25)',
+    line: { color: 'transparent' }, hoverinfo: 'skip',
+    name: '± SEM', type: 'scatter'
+  };
+  const line = {
+    x: t, y: m, mode: 'lines', type: 'scatter',
+    line: { color: '#00838F', width: 2 }, name: 'mean'
+  };
+  Plotly.react('avgDiv', [band, line], {
+    margin: { l: 62, r: 20, t: 10, b: 46 },
+    xaxis: { title: 'time [µs]', gridcolor: '#eee', zerolinecolor: '#bbb' },
+    yaxis: { title: 'ADC', gridcolor: '#eee', type: $('wLogY').checked ? 'log' : 'linear' },
+    showlegend: false, plot_bgcolor: '#fff', paper_bgcolor: '#fff'
+  }, { responsive: true, displayModeBar: false });
+}
+
+// 平均波形からパルスの特徴量を出す（DOM に依存しない本体）。
+function shapeStatsOf(t, m) {
+  const out = { tPeak: NaN, rise: NaN, fwhm: NaN, tau: NaN };
+  if (t.length < 4) return out;
+
+  let pk = -Infinity, pi = 0;
+  for (let i = 0; i < m.length; i++) if (m[i] > pk) { pk = m[i]; pi = i; }
+  if (!(pk > 0)) return out;
+  out.tPeak = t[pi];
+
+  const cross = (frac, from, to) => {
+    const lvl = pk * frac;
+    const step = to > from ? 1 : -1;
+    for (let i = from; i !== to; i += step) {
+      const a = m[i], b = m[i + step];
+      if ((a < lvl && b >= lvl) || (a > lvl && b <= lvl)) {
+        const f = (lvl - a) / (b - a);
+        return t[i] + f * (t[i + step] - t[i]);
+      }
+    }
+    return NaN;
+  };
+
+  const t10 = cross(0.1, pi, 0), t90 = cross(0.9, pi, 0);
+  if (isFinite(t10) && isFinite(t90)) out.rise = t90 - t10;
+
+  const hl = cross(0.5, pi, 0), hr = cross(0.5, pi, m.length - 1);
+  if (isFinite(hr)) {
+    // 左半値が拾えないのは、ピークが記録範囲の先頭（トリガ点）に張り付いている場合。
+    // その場合でも右半値までの幅は半値半幅として意味があるので 2 倍して使う。
+    out.fwhm = isFinite(hl) ? (hr - hl) : (hr - t[pi]) * 2;
+  }
+
+  // 減衰 τ: ピーク後、90%〜10% の区間で ln(m) を直線フィット
+  let sx = 0, sy = 0, sxx = 0, sxy = 0, n = 0;
+  for (let i = pi + 1; i < m.length; i++) {
+    if (m[i] <= pk * 0.1 || m[i] >= pk * 0.9 || m[i] <= 0) continue;
+    const x = t[i], y = Math.log(m[i]);
+    sx += x; sy += y; sxx += x * x; sxy += x * y; n++;
+  }
+  if (n >= 3) {
+    const slope = (n * sxy - sx * sy) / (n * sxx - sx * sx);
+    if (slope < 0) out.tau = -1 / slope;
+  }
+  return out;
+}
+
+function computeShapeStats(t, m) {
+  const s = shapeStatsOf(t, m);
+  const fmt = v => (isFinite(v) ? v.toFixed(1) : '-');
+  $('wTPeak').textContent = fmt(s.tPeak);
+  $('wRise').textContent  = fmt(s.rise);
+  $('wFwhm').textContent  = fmt(s.fwhm);
+  $('wTau').textContent   = fmt(s.tau);
+}
+
+// サンプル間隔の中央値。「そのサンプラでパルスが分解できているか」の基準になる。
+function medianSampleInterval(evs) {
+  const dts = [];
+  const lim = Math.min(evs.length, 200);
+  for (let k = 0; k < lim; k++) {
+    const t = evs[k].t;
+    for (let i = 1; i < t.length; i++) dts.push(t[i] - t[i - 1]);
+  }
+  if (!dts.length) return NaN;
+  dts.sort((a, b) => a - b);
+  return dts[Math.floor(dts.length / 2)];
+}
+
+// トリガ点整列・各イベントのピークで正規化した集団平均。
+// イベントごとにサンプリング位相が違うので、多数重ねると 1 サンプル間隔より
+// 細かい構造まで見える（等価時間サンプリング）。パルス幅の判定にはこれを使う。
+function ensembleAvg(evs, binW) {
+  const map = new Map();
+  for (const ev of evs) {
+    if (!(ev.peak > 0)) continue;
+    for (let i = 0; i < ev.t.length; i++) {
+      const b = Math.round(ev.t[i] / binW);
+      const y = (ev.v[i] - ev.base) / ev.peak;
+      let e = map.get(b);
+      if (!e) { e = [0, 0]; map.set(b, e); }
+      e[0]++; e[1] += y;
+    }
+  }
+  const keys = [...map.keys()].sort((a, b) => a - b);
+  const t = [], m = [];
+  for (const k of keys) {
+    const e = map.get(k);
+    if (e[0] < 3) continue;           // 統計が薄いビンは形を歪めるので落とす
+    t.push(k * binW);
+    m.push(e[1] / e[0]);
+  }
+  return { t, m };
+}
+
+// サンプル間隔の実測分布。POLL なら analogRead の実所要時間そのもの。
+function drawDtHistogram(sel) {
+  const dts = [];
+  const lim = Math.min(sel.length, 400);
+  for (let k = 0; k < lim; k++) {
+    const t = sel[k].ev.t;
+    for (let i = 1; i < t.length; i++) dts.push(t[i] - t[i - 1]);
+  }
+  if (!dts.length) { Plotly.purge('dtDiv'); return; }
+  dts.sort((a, b) => a - b);
+  const lo = dts[0], hi = dts[Math.floor(dts.length * 0.99)];
+  const nb = 60, w = Math.max(1e-3, (hi - lo) / nb);
+  const h = new Array(nb).fill(0), xs = [];
+  for (let i = 0; i < nb; i++) xs.push(lo + (i + 0.5) * w);
+  for (const d of dts) { const b = Math.floor((d - lo) / w); if (b >= 0 && b < nb) h[b]++; }
+  const med = dts[Math.floor(dts.length / 2)];
+  Plotly.react('dtDiv', [{ x: xs, y: h, type: 'bar', marker: { color: '#4DD0E1' } }], {
+    margin: { l: 62, r: 20, t: 10, b: 46 },
+    xaxis: { title: `Δt [µs]   (中央値 ${med.toFixed(2)} µs)`, gridcolor: '#eee' },
+    yaxis: { title: 'count', gridcolor: '#eee' },
+    bargap: 0.02, showlegend: false, plot_bgcolor: '#fff', paper_bgcolor: '#fff'
+  }, { responsive: true, displayModeBar: false });
+}
+
+// ============================================================================
+//  Tab3: サンプリング方式のシミュレーション
+// ============================================================================
+// 時間原点は常にトリガ点（ファームがしきい値超えを検出した瞬間）。
+// r = 採れた値 / そのイベントの真のピーク。
+
+function simSingle(ev, d) { return interpAt(ev, d); }
+
+// ファームの SAMPLE_PEAK 相当:
+//   int peak = trig;                       ← トリガ点の値を初期値に持つ
+//   for (i < N) { if (経過 >= W) break; peak = max(peak, analogRead()); }
+// 実機では読み出しの位相がイベントごとにランダムなので、それも再現する。
+function simPeak(ev, W, N, Tread, phase) {
+  let best = interpAt(ev, 0);
+  if (!isFinite(best)) best = -Infinity;
+  for (let k = 0; k < N; k++) {
+    const d = phase + k * Tread;
+    if (d >= W) break;
+    const x = interpAt(ev, d);
+    if (isFinite(x) && x > best) best = x;
+  }
+  return isFinite(best) ? best : NaN;
+}
+
+function statsOf(arr) {
+  let n = 0, s = 0, sq = 0;
+  for (const x of arr) { if (!isFinite(x)) continue; n++; s += x; sq += x * x; }
+  if (!n) return { n: 0, mean: NaN, sd: NaN };
+  const m = s / n;
+  return { n, mean: m, sd: Math.sqrt(Math.max(0, sq / n - m * m)) };
+}
+
+function runSimulation() {
+  const evs = D.events.filter(e => e.peak > 0);
+  if (!evs.length) { $('recBox').textContent = 'まだデータがありません。'; return; }
+
+  const dMax   = num('sDMax', 300);
+  const dStep  = Math.max(0.05, num('sDStep', 2));
+  const Tread  = Math.max(0.05, num('sTread', 30));
+  const singleD = num('sSingleD', Tread);
+  const W = num('sPeakW', 120);
+  const N = Math.max(1, Math.round(num('sPeakN', 8)));
+
+  // --- 遅延スキャン ---
+  // 全イベント x 全遅延ステップだと数千万回の補間になるので、
+  // スキャンだけは最大 5000 イベントに間引く（平均値の推定にはこれで十分）。
+  const SCAN_MAX = 5000;
+  const scanEvs = evs.length > SCAN_MAX
+    ? evs.filter((_, i) => i % Math.ceil(evs.length / SCAN_MAX) === 0)
+    : evs;
+
+  const ds = [], rMean = [], rHi = [], rLo = [], rRel = [];
+  let bestD = 0, bestMean = -Infinity, bestRelD = 0, bestRel = Infinity;
+  for (let d = 0; d <= dMax; d += dStep) {
+    const rs = [];
+    for (const ev of scanEvs) {
+      const x = simSingle(ev, d);
+      if (isFinite(x)) rs.push(x / ev.peak);
+    }
+    if (rs.length < Math.max(5, scanEvs.length * 0.5)) continue;  // 端で統計が落ちる領域は出さない
+    const st = statsOf(rs);
+    ds.push(d); rMean.push(st.mean);
+    rHi.push(st.mean + st.sd); rLo.push(st.mean - st.sd);
+    const rel = st.mean > 0 ? st.sd / st.mean : NaN;
+    rRel.push(rel);
+    if (st.mean > bestMean) { bestMean = st.mean; bestD = d; }
+    if (isFinite(rel) && rel < bestRel) { bestRel = rel; bestRelD = d; }
+  }
+
+  Plotly.react('delayDiv', [
+    { x: ds.concat(ds.slice().reverse()), y: rHi.concat(rLo.slice().reverse()),
+      fill: 'toself', fillcolor: 'rgba(0,188,212,0.22)', line: { color: 'transparent' },
+      hoverinfo: 'skip', type: 'scatter', showlegend: false },
+    { x: ds, y: rMean, mode: 'lines', type: 'scatter', name: 'mean(r)',
+      line: { color: '#00838F', width: 2.5 } },
+    { x: ds, y: rRel, mode: 'lines', type: 'scatter', name: 'sd(r)/mean(r)', yaxis: 'y2',
+      line: { color: '#EF6C60', width: 2, dash: 'dot' } },
+  ], {
+    margin: { l: 62, r: 62, t: 10, b: 46 },
+    xaxis: { title: 'トリガからの遅延 d [µs]', gridcolor: '#eee' },
+    yaxis: { title: 'mean(r) = 採れた値 / 真のピーク', gridcolor: '#eee', rangemode: 'tozero' },
+    yaxis2: { title: '相対ばらつき', overlaying: 'y', side: 'right', showgrid: false, rangemode: 'tozero' },
+    legend: { orientation: 'h', y: 1.12 }, plot_bgcolor: '#fff', paper_bgcolor: '#fff'
+  }, { responsive: true, displayModeBar: false });
+
+  // --- 方式の比較 ---
+  const rand = mulberry32(12345);   // 位相は乱数だが結果を再現できるよう固定シード
+  const strategies = [];
+
+  // 基準は「このサンプリングで捕捉できた最大値」であって、真のアナログ波高ではない。
+  // パルスがサンプル間隔より速いと基準そのものが崩れるので、
+  // 下の undersampled 判定と必ずセットで読むこと。
+  const rTrue = evs.map(() => 1);
+  strategies.push({ name: '捕捉できた最大値（このサンプラの上限）', vals: evs.map(e => e.peak), rs: rTrue });
+
+  const names = strategyNames(D.gen, singleD, W, N, Tread);
+  const vSingle = evs.map(e => simSingle(e, singleD));
+  strategies.push({
+    name: names[0],
+    vals: vSingle, rs: vSingle.map((x, i) => x / evs[i].peak)
+  });
+
+  const vPeak = evs.map(e => simPeak(e, W, N, Tread, rand() * Tread));
+  strategies.push({
+    name: names[1],
+    vals: vPeak, rs: vPeak.map((x, i) => x / evs[i].peak)
+  });
+
+  const vBest = evs.map(e => simSingle(e, bestD));
+  strategies.push({
+    name: `最良の単発遅延 (d=${bestD.toFixed(1)}µs)`,
+    vals: vBest, rs: vBest.map((x, i) => x / evs[i].peak)
+  });
+
+  const tb = $('stratTable').querySelector('tbody');
+  tb.innerHTML = '';
+  let bestRelIdx = -1, bestRelVal = Infinity;
+  const sts = strategies.map(s => statsOf(s.rs));
+  sts.forEach((st, i) => {
+    if (i === 0) return;
+    const rel = st.mean > 0 ? st.sd / st.mean : Infinity;
+    if (rel < bestRelVal) { bestRelVal = rel; bestRelIdx = i; }
+  });
+  strategies.forEach((s, i) => {
+    const st = sts[i];
+    const rel = st.mean > 0 ? st.sd / st.mean : NaN;
+    const tr = document.createElement('tr');
+    const cls = (i === bestRelIdx) ? ' class="best"' : '';
+    tr.innerHTML = `<td${cls}>${s.name}</td><td${cls}>${st.mean.toFixed(3)}</td>` +
+                   `<td${cls}>${st.sd.toFixed(3)}</td><td${cls}>${isFinite(rel) ? (rel * 100).toFixed(1) + '%' : '-'}</td>`;
+    tb.appendChild(tr);
+  });
+
+  // --- スペクトル ---
+  drawSpectra(strategies);
+
+  // --- パルスが分解できているかの独立判定 ---
+  // r = 採れた値 / 捕捉できた最大値 は、パルスがサンプル間隔より速いと
+  // 分母も一緒に潰れるため 1 に張り付き、「よく採れている」と誤読させる。
+  // そこで集団平均から求めた実際のパルス幅とサンプル間隔を直接比べる。
+  const dtMed = medianSampleInterval(evs);
+  const ens = ensembleAvg(evs, Math.max(dtMed / 4, 0.05));
+  const sh = shapeStatsOf(ens.t, ens.m);
+  // v2 のホールドは放電（HOLDRESET）が窓の外だと半値まで戻らず FWHM が出ない。それは「十分長い」側なので分解できている扱い。
+  const undersampled = (D.gen === 'v2')
+    ? (isFinite(sh.fwhm) && !(sh.fwhm > 2 * dtMed))
+    : (!isFinite(sh.fwhm) || !(sh.fwhm > 2 * dtMed));
+
+  // --- 結論 ---
+  writeRecommendation(evs, {
+    bestD, bestMean, bestRelD, bestRel, Tread, W, N, sts, strategies, bestRelIdx,
+    dtMed, fwhm: sh.fwhm, tPeakEns: sh.tPeak, undersampled
+  });
+}
+
+function drawSpectra(strategies) {
+  let hi = 0;
+  for (const s of strategies) for (const v of s.vals) if (isFinite(v) && v > hi) hi = v;
+  if (!(hi > 0)) { Plotly.purge('specDiv'); return; }
+  const nb = 80, w = hi / nb;
+  const traces = strategies.map((s, i) => {
+    const h = new Array(nb).fill(0), xs = [];
+    for (let k = 0; k < nb; k++) xs.push((k + 0.5) * w);
+    for (const v of s.vals) { if (!isFinite(v)) continue; const b = Math.floor(v / w); if (b >= 0 && b < nb) h[b]++; }
+    const colors = ['#263238', '#EF6C60', '#00BCD4', '#8BC34A'];
+    return { x: xs, y: h, mode: 'lines', type: 'scatter', name: s.name,
+             line: { color: colors[i % colors.length], width: i === 0 ? 2.5 : 1.8,
+                     dash: i === 0 ? 'solid' : 'solid' } };
+  });
+  Plotly.react('specDiv', traces, {
+    margin: { l: 56, r: 16, t: 10, b: 42 },
+    xaxis: { title: 'ADC (baseline 減算後)', gridcolor: '#eee' },
+    yaxis: { title: 'count', gridcolor: '#eee' },
+    legend: { orientation: 'h', y: -0.28, font: { size: 10 } },
+    plot_bgcolor: '#fff', paper_bgcolor: '#fff'
+  }, { responsive: true, displayModeBar: false });
+}
+
+// 方式の比較表の行の名前。SAMPLE_SINGLE / SAMPLE_PEAK は v1 の本番ファームの呼び方なので v1 だけに使う。
+function strategyNames(gen, singleD, W, N, Tread) {
+  if (gen === 'v2.1') return [`単発サンプル (d=${singleD.toFixed(1)}µs)`,
+                              `窓の最大値 (W=${W}µs, N=${N}, ${Tread.toFixed(1)}µs 間隔)`];
+  if (gen === 'v2')   return [`単発 analogRead (d=${singleD.toFixed(1)}µs)`,
+                              `窓内の最大値 (W=${W}µs, N=${N}, ${Tread.toFixed(1)}µs/読)`];
+  return [`SAMPLE_SINGLE (d=${singleD.toFixed(1)}µs)`,
+          `SAMPLE_PEAK (W=${W}µs, N=${N}, ${Tread.toFixed(1)}µs/読)`];
+}
+
+const relOf = st => (st.mean > 0 ? st.sd / st.mean : NaN);
+const pct = (x, d = 1) => (isFinite(x) ? (x * 100).toFixed(d) + '%' : '-');
+
+function writeRecommendation(evs, r) {
+  // 平均波形の特徴量（タブ2の計算とは独立に、トリガ点整列で出す）
+  const tPeaks = evs.map(e => e.tPeak).sort((a, b) => a - b);
+  r.medTPeak = tPeaks[Math.floor(tPeaks.length / 2)];
+  r.p99TPeak = tPeaks[Math.min(tPeaks.length - 1, Math.floor(tPeaks.length * 0.99))];
+
+  // 結論は、その世代の本番ファームの採り方と比べて書く（SW-06）。世代の分からないファイルは v1 として読む。
+  const gen = D.gen || 'v1';
+  let html = (gen === 'v2.1') ? recV21(evs, r) : (gen === 'v2') ? recV2(evs, r) : recV1(evs, r);
+
+  if (!D.gen) {
+    html += `<br><br><span style="color:#888;font-size:0.85rem;">
+      ※ #WF ヘッダが無いのでプローブの世代が分からない。v1 プローブのデータとして読んでいる。</span>`;
+  }
+  html += `<br><br><span style="color:#888;font-size:0.85rem;">
+    ※ この判定は取得したイベント集合に対するもの。振幅スライス（Waveform タブ）を変えて、
+    大振幅と小振幅で結論が変わらないか必ず確認すること。変わるならアンプが飽和している。</span>`;
+
+  $('recBox').innerHTML = html;
+}
+
+// 3 世代に共通の数字: イベント数、パルス幅とサンプル間隔、単発サンプルの最良遅延
+function recCommon(evs, r) {
+  const fwhm = isFinite(r.fwhm) ? r.fwhm.toFixed(1) + ' µs'
+             : (r.undersampled ? '測定不能' : '記録範囲より長い（半値まで戻らない）');
+  return `イベント数 <b>${evs.length}</b>。ピーク到達時刻の中央値は
+    トリガ点から <code>${r.medTPeak.toFixed(1)} µs</code>。<br>` +
+  `集団平均から求めたパルス幅 FWHM = <code>${fwhm}</code>、
+    サンプル間隔の中央値 = <code>${r.dtMed.toFixed(2)} µs</code>
+    → <b>${r.undersampled ? 'パルスを分解できていない' : 'パルスを分解できている'}</b>
+    （FWHM がサンプル間隔の 2 倍を超えているかで判定）。<br><br>` +
+  `単発サンプルの最良遅延は <code>d = ${r.bestD.toFixed(1)} µs</code>
+    （そこで真のピークの <b>${(r.bestMean * 100).toFixed(1)}%</b> が採れる）。
+    ばらつきが最小になるのは <code>d = ${r.bestRelD.toFixed(1)} µs</code>
+    （相対ばらつき <b>${(r.bestRel * 100).toFixed(1)}%</b>）。<br><br>`;
+}
+
+function recRow(label, st) {
+  return `&nbsp;&nbsp;• ${label} : mean(r)=${st.mean.toFixed(3)}, 相対ばらつき ${pct(relOf(st))}<br>`;
+}
+
+// v2.1: A0 は整形パルス（τ 47 µs、ピークはトリガの約 46 µs 後）。本番（COSMICRAY_DETECTOR_ESP32-S3-Nano-v2.1）は
+// 遅延を使わず、DMA（83.3 kHz、12 µs 間隔）の A0 からトリガの −12〜+120 µs の最大値を採る。
+function recV21(evs, r) {
+  const singleSt = r.sts[1], winSt = r.sts[2];
+  const comp = (D.header.trig || 'COMP') === 'COMP';
+  const dev = r.medTPeak - V21_PEAK_US;
+  // LEVEL では t=0 が立ち上がりの途中なので、ピーク時刻を設計値と比べるのは COMP のときだけ。2 サンプル以上ずれたら外れ。
+  const offPeak = comp && Math.abs(dev) > 2 * r.dtMed;
+  // 窓の最後の点でピークを採ったイベント。本番ではログの Flags=4 になる。
+  const lateFrom = V21_PEAK_TO_US - r.dtMed;
+  const late = evs.filter(e => e.tPeak > lateFrom).length;
+  const lateFrac = late / evs.length;
+  const ok = !r.undersampled && !offPeak && winSt.mean >= 0.97 && lateFrac < 0.01;
+
+  let html = `<span class="verdict">${
+    r.undersampled ? 'パルスがサンプル間隔に比べて細い。整形段（τ 47 µs）の出力ならこうはならない。'
+    : offPeak      ? `ピーク時刻が設計値（約 ${V21_PEAK_US} µs）から ${dev > 0 ? '+' : ''}${dev.toFixed(0)} µs ずれている。`
+    : ok           ? '本番ファームの窓（トリガの −12〜+120 µs の最大値）でピークを採れている。'
+    :                '本番ファームの窓でピークを採りきれていないイベントがある。'
+  }</span>`;
+  html += recCommon(evs, r);
+  html += `設計値はピーク約 ${V21_PEAK_US} µs、FWHM 約 115 µs（v ≈ (t/τ)·e<sup>1−t/τ</sup>、τ = 47 µs）。<br><br>`;
+
+  html += `本番ファーム（<code>COSMICRAY_DETECTOR_ESP32-S3-Nano-v2.1</code>）は遅延を使わず、
+    DMA（83.3 kHz、12 µs 間隔）の A0 から <code>PEAK_FROM_US</code>〜<code>PEAK_TO_US</code>
+    （−12〜+120 µs）の最大値を採る。表の「窓の最大値」（既定 W=120 µs、DMA 周期）がこれに当たる:<br>`;
+  html += recRow(r.strategies[2].name, winSt);
+  html += recRow(r.strategies[1].name + '（参考）', singleSt);
+  html += `&nbsp;&nbsp;• 窓の最後の点（+${lateFrom.toFixed(0)} µs より後）でピークを採ったイベント:
+    ${late}（${pct(lateFrac)}）。本番ではログの Flags=4 になる。<br><br>`;
+
+  if (!comp) {
+    html += `<b>注意:</b> いまは LEVEL トリガで、t=0 は A0 がしきい値を越えた点（立ち上がりの途中）。
+      ピーク時刻は本番の PeakT より短く出るので、本番と比べるときは <code>SET_TRIG:COMP</code> で取り直すこと。<br>`;
+  }
+  if (r.undersampled) {
+    html += `<b>読み方:</b> A0 に整形段（U2B）の出力が来ていないか（TP3 を確認）、SET_FS が低すぎる。
+      <code>SET_FS:83333</code> で取り直し、それでも細ければ整形段の部品を確認すること（review.html 14 章）。`;
+  } else if (offPeak) {
+    html += `<b>読み方:</b> 整形パルスのピーク時刻はほぼ τ で決まる。τ が設計（47 µs）より
+      ${dev > 0 ? '大きい' : '小さい'}ので、整形段の R・C を確認すること（review.html 14 章）。`;
+  } else if (lateFrac >= 0.01) {
+    html += `<b>推奨:</b> 窓の最後の点でピークを採ったイベントが ${pct(lateFrac)} ある。
+      本番の <code>PEAK_TO_US</code>（既定 120）を
+      <code>${Math.ceil((r.p99TPeak + r.dtMed) / 12) * 12}</code> 程度に広げるか、τ を確認すること。`;
+  } else if (winSt.mean < 0.97) {
+    html += `<b>読み方:</b> 窓の最大値でも mean(r) = ${winSt.mean.toFixed(3)} しか採れていない。
+      ノイズで掛かった窓（VTH が低い。comp_rate を確認）か、窓の後ろで重なったパルスが混ざっている。
+      Peak 下限で小振幅を外して見直すか、<code>AUTO_VTH</code> で VTH を合わせ直すこと。`;
+  } else {
+    html += `<b>推奨:</b> <code>PEAK_FROM_US</code> / <code>PEAK_TO_US</code>（−12 / +120 µs）は変えなくてよい。
+      12 µs 間隔で窓の最大を採ると頂上を外して低く出るが、τ 47 µs ならその差は 1 % 未満
+      （ここでは mean(r) = ${winSt.mean.toFixed(3)}）。`;
+  }
+  return html;
+}
+
+// v2: A0 はピークホールドの出力。本番（COSMICRAY_DETECTOR_ESP32-S3-Nano-v2）はトリガの約 55〜60 µs 後に
+// analogRead を 1 回だけ読む（extEnabled が既定で true なので COIN_SYNC_DELAY_US 50 + ADC_SAMPLE_DELAY_US 5）。
+function recV2(evs, r) {
+  const prodSt = r.sts[1], winSt = r.sts[2];
+  const feasible = !r.undersampled && r.bestMean > 0.7;
+  // 最良の遅延より 2 % 以上落ちていなければ、本番の読み取り点はホールドの平らな区間に入っている
+  const prodOk = feasible && prodSt.mean >= r.bestMean - 0.02;
+  const hold = (+D.header.hold_reset_us >= 0) ? `（今は ${D.header.hold_reset_us} µs）` : '';
+
+  let html = `<span class="verdict">${
+    r.undersampled ? 'ホールドの出力がサンプル間隔ほどしか保たれていない。ホールドが働いていない。'
+    : !feasible    ? 'どの遅延で読んでも、捕捉できた最大値の 70% 未満しか採れない。ホールドが値を保てていない。'
+    : prodOk       ? '本番ファームの読み取り点（トリガの約 55〜60 µs 後）でホールドの値を採れている。'
+    :                '本番ファームの読み取り点が、ホールドの平らな区間から外れている。'
+  }</span>`;
+  html += recCommon(evs, r);
+  html += `ピーク到達時刻（ホールドが最大になる時刻）が読み取り遅延の下限の目安で、
+    上限はドループ（垂れ）と放電 <code>SET_HOLDRESET</code>${hold} で決まる。<br><br>`;
+
+  html += `本番ファーム（<code>COSMICRAY_DETECTOR_ESP32-S3-Nano-v2</code>）はトリガの約 55〜60 µs 後に 1 回だけ読む
+    （<code>COIN_SYNC_DELAY_US</code> 50 µs + <code>ADC_SAMPLE_DELAY_US</code> 5 µs）。
+    SINGLE 遅延の既定 ${V2_READ_US} µs がこれに当たる:<br>`;
+  html += recRow(r.strategies[1].name, prodSt);
+  html += recRow(r.strategies[2].name + '（参考）', winSt) + '<br>';
+
+  if (r.undersampled) {
+    html += `<b>読み方:</b> 段差がすぐ戻っている。<code>SET_HOLDRESET</code>${hold} が短すぎないか、
+      TRIG_RESET（D8）が放電したままになっていないか、ピーク検出（D3 BAT54S）と U5 を確認すること。`;
+  } else if (!feasible) {
+    html += `<b>読み方:</b> 整定のあとすぐ垂れているか、整定する前に放電している。
+      <code>SET_HOLDRESET</code> を延ばし、<code>SET_FS:8333</code> と <code>SET_POST:256</code> で長く取って、
+      平らな区間があるか確かめること。`;
+  } else if (prodOk) {
+    html += `<b>推奨:</b> <code>ADC_SAMPLE_DELAY_US</code> は今の 5 のままでよい。`;
+  } else {
+    const d = r.bestRelD;
+    html += `<b>推奨:</b> 読み取り点を <code>d ≈ ${d.toFixed(0)} µs</code> へ動かす。
+      extEnabled のときは <code>COIN_SYNC_DELAY_US</code>（50 µs）のあとに <code>ADC_SAMPLE_DELAY_US</code> が入るので、
+      <code>ADC_SAMPLE_DELAY_US ≈ ${Math.max(0, Math.round(d - 52))}</code> が目安（今の 5 で約 55〜60 µs）。
+      ${d < 55 ? '55 µs より前で読むには、extEnabled を切るか <code>COIN_SYNC_DELAY_US</code> を短くする必要がある。' : ''}`;
+  }
+  html += `<br><span style="color:#888;font-size:0.85rem;">
+    ※ 本番 v2 の既定のトリガ（ANALOG_ONLY）はループで A0 を見ているので、検出がさらに遅れる。
+    その見え方は <code>SET_TRIG:LEVEL</code> で取ると再現できる。</span>`;
+  return html;
+}
+
+// v1: A0 はアンプの生パルス。本番（COSMICRAY_DETECTOR_ESP32-S3-Nano）は SAMPLE_PEAK（既定）か SAMPLE_SINGLE。
+function recV1(evs, r) {
+  const singleSt = r.sts[1], peakSt = r.sts[2];
+  const feasible = !r.undersampled && r.bestMean > 0.7;
+
+  let html = `<span class="verdict">${
+    r.undersampled
+      ? 'パルスがサンプリング周期に対して速すぎる。遅延の調整では解決しない。'
+      : (feasible
+          ? '遅延を選べばピークをほぼ採れる。'
+          : 'トリガ検出の時点で既にピークを過ぎており、遅延をどう選んでも波高を採りきれない。')
+  }</span>`;
+  html += recCommon(evs, r);
+
+  html += `現行ファームの設定との比較:<br>`;
+  html += recRow(`<code>SAMPLE_SINGLE</code>`, singleSt);
+  html += recRow(`<code>SAMPLE_PEAK(W=${r.W}, N=${r.N})</code>`, peakSt) + '<br>';
+
+  if (r.undersampled) {
+    html += `<b>読み方:</b> パルス幅がサンプル間隔（${r.dtMed.toFixed(2)} µs）と同程度以下しかない。
+      1 発ごとに ADC が波形のどこを踏むかは運任せで、波高の情報はサンプリングの時点で失われている。
+      <b>この状態では上の表は当てにならない</b>——
+      比較の基準にしている「捕捉できた最大値」自体が崩れているため、
+      どの方式も見かけ上 r≈1 になってしまう。<br>
+      ファームのパラメータ調整では解決しない領域なので、
+      <b>ハードウェア側のピークホールド（v2 基板）か、
+      パルスを引き伸ばす整形段（v2.1 基板）が必要</b>という結論になる。
+      現行ファームは <code>SAMPLE_PEAK</code> のまま据え置くのが妥当
+      （窓内の最大値を採るぶん、単発サンプルよりは取りこぼしが減る）。<br>
+      まず <code>SET_MODE:DMA</code> かつ <code>SET_FS:83333</code> で
+      取り直して同じ結論が出るか確認すること。POLL モードで見ているだけなら、
+      DMA（12 µs）に上げると分解できる可能性がある。`;
+  } else if (!feasible) {
+    html += `<b>読み方:</b> パルス自体は分解できているが、トリガを検出した時点で
+      すでにピークを過ぎている。最良の遅延でも真の波高の
+      ${(r.bestMean * 100).toFixed(0)}% しか採れない。
+      トリガ検出そのものが遅い（ポーリング周期が長い）のが原因なので、
+      <code>SET_MODE:DMA</code> で取り直して比較すること。
+      DMA でも同じなら、ハードウェアのピークホールドが必要という結論になる。`;
+  } else if (r.bestRelIdx === 2) {
+    html += `<b>推奨:</b> <code>SAMPLE_PEAK</code> を維持し、
+      <code>PEAK_WINDOW_US</code> は最良遅延を確実に含む
+      <code>${Math.ceil((r.bestD + r.Tread * 2) / 10) * 10}</code> 程度、
+      <code>PEAK_SAMPLES</code> はその窓を埋めるのに要る
+      <code>${Math.max(2, Math.ceil((r.bestD + r.Tread * 2) / r.Tread))}</code> 点に設定する
+      （<code>COSMICRAY_DETECTOR_ESP32-S3-Nano.ino</code> の <code>PEAK_WINDOW_US</code> /
+      <code>PEAK_SAMPLES</code>）。`;
+  } else {
+    html += `<b>推奨:</b> 単発サンプルのほうが安定している。
+      <code>SAMPLE_SINGLE</code> 相当に固定遅延 <code>${r.bestRelD.toFixed(1)} µs</code>
+      を入れる形が最も分解能がよい。現行の <code>SAMPLE_PEAK</code> は
+      窓内の最大値を採るためノイズの正側だけを拾い、系統的に上振れしている可能性がある。`;
+  }
+  return html;
+}
+
+// 再現性のある擬似乱数（読み出し位相の再現に使う）
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+// ============================================================================
+//  ファイル入出力
+// ============================================================================
+function loadText(text, name) {
+  D.events = [];
+  D.rawLines = [];
+  D.badLines = 0;
+  D.header = {};
+  D.bench = {};
+  D.gen = null;
+  for (const line of text.split(/\r?\n/)) processLine(line.trim(), false);
+  applyGenDefaults();
+  $('fileName').textContent = `${name} — ${D.events.length} events` +
+    (D.badLines ? ` / 壊れた行 ${D.badLines}` : '');
+  updateCaptureStats();
+  renderWaveform();
+  runSimulation();
+}
+
+function download(filename, text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function stamp() {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+
+// ============================================================================
+//  イベント配線
+// ============================================================================
+$('btnConnect').addEventListener('click', connectSerial);
+$('btnDisconnect').addEventListener('click', disconnect);
+$('btnStart').addEventListener('click', () => sendCommand('START'));
+$('btnStop').addEventListener('click', () => sendCommand('STOP'));
+$('btnAuto').addEventListener('click', () => sendCommand('AUTO_THRESH'));
+$('btnBench').addEventListener('click', () => sendCommand('BENCH'));
+$('btnGetCfg').addEventListener('click', () => sendCommand('GET_CFG'));
+
+// --- トリガ / しきい値 ---
+// 範囲はファームと同じ（v2.1: VTH・OFS 0〜2047.5 mV、v2: PWM 0〜255、HOLDRESET 0 以上）。
+// 範囲外はファームが黙って捨てて今の値を返すだけなので、送る前に止めて理由を出す。
+function numIn(id, name, lo, hi, intOnly) {
+  const v = parseFloat($(id).value);
+  if (!isFinite(v) || v < lo || v > hi || (intOnly && v !== Math.round(v))) {
+    log(`! ${name} は ${lo}〜${hi}${intOnly ? ' の整数' : ''}で入れてください`);
+    return null;
+  }
+  return v;
+}
+$('btnSetTrig').addEventListener('click', () => probeCmd('SET_TRIG:' + $('cfgTrig').value));
+$('btnSetVth').addEventListener('click', () => {
+  const v = numIn('cfgVth', 'VTH [mV]', 0, 2047.5, false);
+  if (v !== null) probeCmd('SET_VTH:' + v);
+});
+$('btnAutoVth').addEventListener('click', () => probeCmd('AUTO_VTH'));
+$('btnSetOfs').addEventListener('click', () => {
+  const v = numIn('cfgOfs', 'OFS [mV]', 0, 2047.5, false);
+  if (v !== null) probeCmd('SET_OFS:' + v);
+});
+$('btnAutoBase').addEventListener('click', () => probeCmd('AUTO_BASE'));
+$('btnNoise').addEventListener('click', () => {
+  const v = numIn('cfgNoiseMs', '静止値 [ms]', 100, 60000, true);
+  if (v !== null) probeCmd('NOISE:' + v);
+});
+$('btnSetPwm').addEventListener('click', () => {
+  const v = numIn('cfgPwm', 'PWM duty', 0, 255, true);
+  if (v !== null) probeCmd('SET_PWM:' + v);
+});
+$('btnAutoPwm').addEventListener('click', () => probeCmd('AUTO_PWM'));
+$('btnSetHoldReset').addEventListener('click', () => {
+  const v = numIn('cfgHoldReset', 'HOLDRESET [µs]', 0, 10000000, true);
+  if (v !== null) probeCmd('SET_HOLDRESET:' + v);
+});
+$('btnHoldResetNow').addEventListener('click', () => probeCmd('HOLDRESET_NOW'));
+
+// --- 任意コマンド送信 ---
+// よく使うものは上に UI を置いたが、プローブ側のコマンドは世代ごとに違って増えるので、
+// 残りは素で打てるようにしておく。応答はログに出る（未知コマンドはファームが黙殺する）。
+const cmdHistory = [];
+let cmdHistIdx = -1;
+function sendRawCommand() {
+  const el = $('cmdInput');
+  const cmd = el.value.trim();
+  if (!cmd) return;
+  if (!state.connected) { log('! 未接続です'); return; }
+  sendCommand(cmd);
+  if (cmdHistory[cmdHistory.length - 1] !== cmd) cmdHistory.push(cmd);
+  if (cmdHistory.length > 50) cmdHistory.shift();
+  cmdHistIdx = cmdHistory.length;
+  el.value = '';
+}
+$('btnSendCmd').addEventListener('click', sendRawCommand);
+$('cmdInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); sendRawCommand(); return; }
+  if (e.key === 'ArrowUp') {
+    if (!cmdHistory.length) return;
+    e.preventDefault();
+    cmdHistIdx = Math.max(0, cmdHistIdx - 1);
+    $('cmdInput').value = cmdHistory[cmdHistIdx] || '';
+  } else if (e.key === 'ArrowDown') {
+    if (!cmdHistory.length) return;
+    e.preventDefault();
+    cmdHistIdx = Math.min(cmdHistory.length, cmdHistIdx + 1);
+    $('cmdInput').value = cmdHistory[cmdHistIdx] || '';
+  }
+});
+
+$('btnApplyCfg').addEventListener('click', async () => {
+  // SET_MODE は v1 プローブにしか無い（v2 は黙殺、v2.1 は DMA 固定）ので v1 のときだけ送る（SW-06）。
+  // モード切替は ADC の再初期化を伴うので最初に送る。
+  if (probe.gen === 'v1') await sendCommand('SET_MODE:' + $('cfgMode').value);
+  const t = $('cfgThresh').value;
+  if (t !== '') await sendCommand('SET_THRESH:' + parseInt(t));
+  await sendCommand('SET_PRE:' + parseInt($('cfgPre').value));
+  await sendCommand('SET_POST:' + parseInt($('cfgPost').value));
+  await sendCommand('SET_FS:' + parseInt($('cfgFs').value));
+  await sendCommand('SET_MAXRATE:' + parseInt($('cfgMaxRate').value));
+  await sendCommand('GET_CFG');
+});
+
+$('fileInput').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const rd = new FileReader();
+  rd.onload = ev => loadText(ev.target.result, f.name);
+  rd.readAsText(f);
+});
+
+$('btnSave').addEventListener('click', () => {
+  if (!D.rawLines.length) { alert('保存するデータがありません。'); return; }
+  download(`waveform_${stamp()}.wfm`, D.rawLines.join('\n') + '\n');
+});
+
+$('btnClear').addEventListener('click', () => {
+  D.events = []; D.rawLines = []; D.badLines = 0;
+  $('fileName').textContent = 'ファイル未読込';
+  updateCaptureStats();
+  clearWaveform();
+  $('recBox').textContent = 'まだデータがありません。';
+});
+
+$('btnRedraw').addEventListener('click', renderWaveform);
+['wAlign', 'wNorm', 'wBaseSub', 'wLogY'].forEach(id =>
+  $(id).addEventListener('change', renderWaveform));
+
+$('btnSim').addEventListener('click', runSimulation);
+// 手で変えた欄は、BENCH やヘッダ、世代の既定値で上書きしない
+['sTread', 'sSingleD', 'sPeakW', 'sPeakN'].forEach(id =>
+  $(id).addEventListener('input', () => { $(id).dataset.touched = '1'; }));
+
+$('btnExpAvg').addEventListener('click', () => {
+  const sel = selectEvents();
+  if (!sel.length) { alert('データがありません。'); return; }
+  // 画面と同じ条件で平均を取り直して出す
+  const rows = ['t_us,mean,sem,n'];
+  const binW = Math.max(0.05, num('wBin', 2));
+  const map = new Map();
+  for (const s of sel) {
+    for (let i = 0; i < s.ev.t.length; i++) {
+      const tt = s.ev.t[i] - s.shift;
+      const y = s.ev.v[i] - ($('wBaseSub').checked ? s.ev.base : 0);
+      const b = Math.round(tt / binW);
+      let e = map.get(b);
+      if (!e) { e = [0, 0, 0]; map.set(b, e); }
+      e[0]++; e[1] += y; e[2] += y * y;
+    }
+  }
+  [...map.keys()].sort((a, b) => a - b).forEach(b => {
+    const [n, s, sq] = map.get(b);
+    const m = s / n, sem = Math.sqrt(Math.max(0, sq / n - m * m) / n);
+    rows.push(`${(b * binW).toFixed(3)},${m.toFixed(3)},${sem.toFixed(4)},${n}`);
+  });
+  download(`avg_waveform_${stamp()}.csv`, rows.join('\n') + '\n');
+});
+
+$('btnExpPeaks').addEventListener('click', () => {
+  if (!D.events.length) { alert('データがありません。'); return; }
+  const rows = ['event,t_ms,peak_adc,t_peak_us,baseline,t_cross_us'];
+  for (const e of D.events) {
+    rows.push(`${e.evt},${e.tMs},${e.peak.toFixed(2)},${e.tPeak.toFixed(2)},${e.base.toFixed(2)},${e.tCross.toFixed(2)}`);
+  }
+  download(`event_peaks_${stamp()}.csv`, rows.join('\n') + '\n');
+});
+
+window.addEventListener('resize', () => {
+  ['avgDiv', 'dtDiv', 'delayDiv', 'specDiv'].forEach(id => {
+    const el = $(id);
+    if (el && el.data) Plotly.Plots.resize(el);
+  });
+});
+
+applyProbeUI();
+updateCaptureStats();
+</script>
+</body>
+</html>
