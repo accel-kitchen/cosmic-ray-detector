@@ -80,9 +80,9 @@
 // コンソールはこの 2 つを比べて、基板のファームが古ければ知らせる。
 static constexpr const char* FW_VERSION = "2.0.0";
 static constexpr const char* FW_BOARD   = "v2";
-// リング版は本体の BUILD に "-ring" を付ける。本体と同じ BUILD の manifest より新しいと比べられるので、
-// コンソールは更新を勧めない (書き込みページの bin は本体ファームで、書くとリングが消える)。
-static constexpr const char* FW_BUILD   = "2026-12-14b-ring";
+// リング版は BUILD の日付に "-ring" を付ける。コンソールは日付だけではない BUILD には更新を勧めない
+// (書き込みページの bin は本体ファームで、書くとリングが消える)。
+static constexpr const char* FW_BUILD   = "2026-12-23-ring";
 
 // ==========================================
 //   設定
@@ -2349,7 +2349,7 @@ void setup() {
   applyThresholdPwm();
 
   initBLE();
-  initSdLogging();
+  if (sdEnabled) initSdLogging();   // SET_SD:OFF は再起動しても守る（ON に戻せば applySdEnable() が始める）
   if (gpsEnabled) initGps();
   Wire.begin(11, 12);
 
@@ -2913,6 +2913,16 @@ bool scopeSetOn(bool on) {
 // ==========================================
 // Trigger event handling
 // ==========================================
+// COIN_OUT を下げる。記録の出力（SD の flush・BLE の分割送信）は 1 件で十数 ms かかることがあるので、
+// その前に必ず呼ぶ。loop() 任せにすると出力が終わるまで HIGH が続き、相手の基板が
+// 無関係なイベントを「同時」と数える。幅は COIN_OUT_PULSE_US 以上（出力の前までの処理が長ければその分）。
+static inline void coinOutEnd() {
+  if (!coinOffUs) return;
+  while ((int32_t)(micros() - coinOffUs) < 0) {}
+  digitalWrite(COIN_OUT_PIN, LOW);
+  coinOffUs = 0;
+}
+
 void handleTriggerEvent(bool fromDigitalTrigger, uint64_t tEdgeUs) {
   unsigned long measurement_t1 = micros();
 
@@ -2922,7 +2932,7 @@ void handleTriggerEvent(bool fromDigitalTrigger, uint64_t tEdgeUs) {
   if (extEnabled) {
     // まず COIN_OUT を HIGH に立てる (相手ボードに自トリガを通知)。
     // 相手も対称に動作するので、両者が「相手の COIN_OUT HIGH」を観測できる。
-    // LOW に戻すのは loop() 内で非同期に行う (micros() ベース)。
+    // LOW に戻すのは記録を出力する直前（下の coinOutEnd()）。
     digitalWrite(COIN_OUT_PIN, HIGH);
     coinOffUs = micros() + COIN_OUT_PULSE_US;
 
@@ -3021,6 +3031,7 @@ void handleTriggerEvent(bool fromDigitalTrigger, uint64_t tEdgeUs) {
            dig[0], dig[1], dig[2], ana[0], ana[1], ana[2],
            (unsigned long)ppsUtc, (long)ppsDtUs, (unsigned long)ppsPeriodUs,
            hasPos ? gpsLat : (double)NAN, hasPos ? gpsLon : (double)NAN);
+  coinOutEnd();
   dualPrintln(eventBuf);
 
   total_deadtime_us += micros() - measurement_t1;

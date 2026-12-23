@@ -390,7 +390,7 @@ function fwClockLines() {
     out.push(s);
   } else if (c.fwState === 'fetching') {
     out.push(`${t('conn.firmware')}: ${t('conn.addrFetching')}`);
-  } else if (c.fwState === 'none') {
+  } else if (c.fwState === 'none' && !c.foreign) {
     out.push(`${t('conn.firmware')}: ${t('conn.fwOld')}`);
   }
   const k = c.clock;
