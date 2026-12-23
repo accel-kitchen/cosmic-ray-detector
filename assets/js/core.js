@@ -988,8 +988,8 @@ let refreshGen = 0;
 //   ring       : OTAMA（LED リング版）。GET_RING / SET_RING_* / RING_TEST が使える。ファームは v2 の本体に
 //                リングを足したもの（RING-PROTOCOL.md）。リングの設定の画面を出す
 //   pwm        : コンパレータの PWM（SET_PWM）がある。v2 と OTAMA。GPS は v2 だけ（OTAMA は GPIO21 をリングが使う）
-//   fwCheck    : 書き込みページの manifest（v2 のファーム）と版を比べて更新を知らせる。OTAMA は別のファーム
-//                （リング版）なので比べない（v2 のファームを書くとリングが消える）
+//   fwCheck    : 書き込みページの manifest と版を比べて更新を知らせる。v2 と OTAMA。比べる manifest は基板の
+//                BUILD で決まる（-ring はリング版。v2 のファームを書くとリングが消えるので、取り違えない）
 const MODEL_PROFILES = {
   v2: {
     id: 'v2',
@@ -1005,7 +1005,7 @@ const MODEL_PROFILES = {
     bleDefault: 'CosmicRay', blePrefix: false, bleKey: 'bleName_otama',
     refresh: REFRESH_COMMANDS.filter(c => c !== 'GET_GPS').concat('GET_VER', 'GET_RING', 'GET_LED'),
     hv: false, fmt3: false, scopeTrig: true, scopePausesCount: true, scopeExt: true, esp32: true, ver: true, led: true,
-    ring: true, pwm: true, gps: false, fwCheck: false,
+    ring: true, pwm: true, gps: false, fwCheck: true,
   },
   okome: {
     id: 'okome',
@@ -1057,7 +1057,7 @@ async function refreshDeviceState() {
   if (modelProfile.ring) { state.ring = newRingState(); Bus.emit('device', 'ring'); }
   // 版と時計も聞き直す（再起動で PC の時刻は消える）。
   const c = state.conn;
-  c.fw = null; c.fwBuild = null; c.fwState = modelProfile.ver ? 'fetching' : null; c.fwChecked = false;
+  c.fw = null; c.fwBuild = null; c.fwState = modelProfile.ver ? 'fetching' : null; c.fwChecked = false; c.fwLatest = null;
   c.clock = null;
   Bus.emit('connDetail');
   // Give a board that is still booting a moment before the first GET.
@@ -1294,18 +1294,22 @@ function noteFirmware(kv) {
 }
 
 // 書き込みページ（flash.html）の manifest の "version" と、基板が名乗った BUILD を比べ、
-// 基板のほうが古ければ 1 接続に 1 回だけ知らせる。manifest は 1 ページで 1 回だけ読む。
-// file:// で開いたときなど読めなければ（fetch が失敗する）何も言わない。デモと v2 以外の機種は対象外。
-let fwManifestPromise = null;
-function latestFirmwareBuild() {
-  if (!fwManifestPromise) {
-    fwManifestPromise = fetch('firmware/manifest-v2.json', { cache: 'no-cache' })
+// 基板のほうが古ければ 1 接続に 1 回だけ知らせる。manifest は 1 ページで種類ごとに 1 回だけ読む。
+// どの manifest と比べるかは、選んだ機種ではなく基板の BUILD で決める（"-ring" は OTAMA の manifest-otama.json、
+// 日付だけのものは v2）。file:// で開いたときなど読めなければ何も言わない。デモと、v2・OTAMA 以外の機種は対象外。
+const fwManifestPromises = {};
+function latestFirmwareBuild(kind) {
+  if (!fwManifestPromises[kind]) {
+    fwManifestPromises[kind] = fetch('firmware/manifest-' + kind + '.json', { cache: 'no-cache' })
       .then(r => (r.ok ? r.json() : null))
       .then(j => (j && typeof j.version === 'string' ? j.version : null))
       .catch(() => null);
   }
-  return fwManifestPromise;
+  return fwManifestPromises[kind];
 }
+
+// LED リング版（OTAMA）のファームは、BUILD の末尾が -ring
+const isRingBuild = build => /-ring$/.test(build || '');
 
 async function checkFirmwareUpdate() {
   const c = state.conn;
@@ -1313,17 +1317,21 @@ async function checkFirmwareUpdate() {
   if (c.fwState !== 'known' && c.fwState !== 'none') return;
   if (c.foreign) return;   // 違う機種の基板（V1・OKOME は版を答えない）。v2 の書き込みを勧めない
   if (c.fwState === 'known' && c.board && c.board !== 'v2') return;   // 別の機種のファーム
-  // OTAMA の "2026-12-23-ring" のような派生版は比べない（書き込みページの v2 を書くとリングが光らなくなる）
-  if (c.fwState === 'known' && c.fwBuild && !/^\d{4}-\d{2}-\d{2}[a-z]?$/.test(c.fwBuild)) return;
+  // 日付の形でない版（開発中のもの）は比べない
+  if (c.fwState === 'known' && c.fwBuild && !/^\d{4}-\d{2}-\d{2}[a-z]?(-ring)?$/.test(c.fwBuild)) return;
+  const ring = isRingBuild(c.fwBuild);
+  // OTAMA を選んでいても、基板がリング版を名乗らなければ（版を答えない・リングの無い v2 のファーム）、
+  // どちらを書けばよいか決められないので知らせない
+  if (modelProfile.ring && !ring) return;
   c.fwChecked = true;
-  const latest = await latestFirmwareBuild();
+  const latest = await latestFirmwareBuild(ring ? 'otama' : 'v2');
   if (!latest || !state.isConnected) return;
   c.fwLatest = latest;
   Bus.emit('connDetail');
   // 先に出ている知らせ（別の基板につながった、など）は上書きしない
   if (pageNoticeMsg) return;
   if (c.fwState === 'none') showNotice('notice.fwNoVersion', { latest });
-  else if (c.fwBuild && c.fwBuild < latest) showNotice('notice.fwUpdate', { have: c.fwBuild, latest });
+  else if (c.fwBuild && c.fwBuild < latest) showNotice(ring ? 'notice.fwUpdateRing' : 'notice.fwUpdate', { have: c.fwBuild, latest });
 }
 
 // ========== v2.1 (FW 2.1.x, FMT:3) ==========
