@@ -402,6 +402,8 @@ function fwClockLines() {
 }
 
 function renderConnDetail() {
+  // 書き込みページは基板に合うタブで開く。LED リング版の基板には、v2 を選んでいても OTAMA のタブを出す
+  $('linkFlash').href = 'flash.html#' + (state.isConnected && isRingBuild(state.conn.fwBuild) ? 'otama' : modelProfile.id);
   const list = $('connDetail');
   const show = state.isConnected || state.reconnecting;
   $('connDetailGroup').hidden = !show;
