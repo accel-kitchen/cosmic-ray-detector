@@ -270,6 +270,9 @@ function newConnState() {
     // ファームの版（GET_VER の "VER:FW=.. BOARD=.. BUILD=.."）。
     // fwState: null（聞いていない）| 'fetching' | 'known' | 'none'（答えない古いファーム）
     fw: null, fwBuild: null, fwState: null, fwLatest: null, fwChecked: false,
+    // 新しいファームの知らせ { key, params } | null。ほかの知らせ（microSD など）と欄を取り合わないよう、別に持つ。
+    // 接続ごと。× で閉じたら、同じ接続のあいだ（Bluetooth のつなぎ直しを含む）は出さない
+    fwNotice: null, fwNoticeClosed: false,
     // 基板の時計（SET_TIME / GET_TIME の応答 "TIME:<utc s> SRC:GPS|PC|NONE"）{ src, utc, atMs } | null
     clock: null,
   };
@@ -469,6 +472,16 @@ function clearNotice() {
 
 function renderNotice() {
   Bus.emit('messages');
+}
+
+function setFwNotice(notice) {
+  state.conn.fwNotice = notice;
+  renderNotice();
+}
+
+function closeFwNotice() {
+  state.conn.fwNoticeClosed = true;
+  setFwNotice(null);
 }
 
 function errMsg(e) {
@@ -1058,6 +1071,7 @@ async function refreshDeviceState() {
   // 版と時計も聞き直す（再起動で PC の時刻は消える）。
   const c = state.conn;
   c.fw = null; c.fwBuild = null; c.fwState = modelProfile.ver ? 'fetching' : null; c.fwChecked = false; c.fwLatest = null;
+  if (c.fwNotice) setFwNotice(null);   // 聞き直して、まだ古ければまた出す（Bluetooth のまま USB で書き換えたときに残さない）
   c.clock = null;
   Bus.emit('connDetail');
   // Give a board that is still booting a moment before the first GET.
@@ -1282,9 +1296,10 @@ function noteFirmware(kv) {
   const c = state.conn;
   if (kv.FW) c.fw = kv.FW;
   if (kv.BUILD) c.fwBuild = kv.BUILD;
+  const late = c.fwState === 'none';   // 答えない古いファームだと一度判断したあとで届いた
   if (kv.FW || kv.BUILD) c.fwState = 'known';
   // 版が後から分かったら、「版を答えない」という知らせは取り下げて、比べ直す
-  if (c.fwState === 'known' && pageNoticeMsg && pageNoticeMsg.key === 'notice.fwNoVersion') { clearNotice(); c.fwChecked = false; }
+  if (c.fwState === 'known' && (late || (c.fwNotice && c.fwNotice.key === 'notice.fwNoVersion'))) { c.fwChecked = false; setFwNotice(null); }
   // v2.1 の画面と保存ファイルの先頭（"Detector model: v2.1 (FW …)"）が使う値。以前から VER: で入れていた
   if (kv.FW) state.v21.fw = kv.FW;
   if (kv.BOARD) { state.v21.board = kv.BOARD; noteBoardModel(kv.BOARD); }
@@ -1324,14 +1339,15 @@ async function checkFirmwareUpdate() {
   // どちらを書けばよいか決められないので知らせない
   if (modelProfile.ring && !ring) return;
   c.fwChecked = true;
+  const { fwState, fwBuild } = c;
   const latest = await latestFirmwareBuild(ring ? 'otama' : 'v2');
-  if (!latest || !state.isConnected) return;
+  if (!latest || !state.isConnected || state.conn !== c) return;
+  if (c.fwState !== fwState || c.fwBuild !== fwBuild) return;   // 待つ間に版が分かった。そのときの呼び出しに任せる
   c.fwLatest = latest;
   Bus.emit('connDetail');
-  // 先に出ている知らせ（別の基板につながった、など）は上書きしない
-  if (pageNoticeMsg) return;
-  if (c.fwState === 'none') showNotice('notice.fwNoVersion', { latest });
-  else if (c.fwBuild && c.fwBuild < latest) showNotice(ring ? 'notice.fwUpdateRing' : 'notice.fwUpdate', { have: c.fwBuild, latest });
+  if (c.foreign || c.fwNoticeClosed) return;   // 待つ間に違う機種の基板と分かった／もう × で閉じた
+  if (fwState === 'none') setFwNotice({ key: 'notice.fwNoVersion', params: { latest } });
+  else if (fwBuild && fwBuild < latest) setFwNotice({ key: ring ? 'notice.fwUpdateRing' : 'notice.fwUpdate', params: { have: fwBuild, latest } });
 }
 
 // ========== v2.1 (FW 2.1.x, FMT:3) ==========
@@ -1362,6 +1378,7 @@ function looksLikeV2Event(parts) {
 function noteForeignBoard(kind) {
   if (state.conn.foreign === kind) return;
   state.conn.foreign = kind;
+  if (state.conn.fwNotice) setFwNotice(null);   // v2 の書き込みを勧めない
   showNotice(kind === 'v1' ? 'notice.boardIsV1' : kind === 'okome' ? 'notice.boardIsOkome' : 'notice.boardNotV1', {});
 }
 
@@ -2223,6 +2240,7 @@ function buildDiagnosticReport(includePrivate) {
   }
   L.push(`Auto-save: ${state.autoSave.enabled ? 'on' : 'off'}  upload: ${state.upload && state.upload.enabled ? 'on' : 'off'}  demo data on page: ${state.events.some(e => e.demo) ? 'yes' : 'no'}`);
   if (pageNoticeMsg) L.push(`Notice on screen: ${pageNoticeMsg.key}`);
+  if (c.fwNotice) L.push(`Firmware notice on screen: ${c.fwNotice.key}`);
   if (connErrorMsg) L.push(`Error on screen: ${connErrorMsg.key}`);
   L.push('');
   L.push(`[Last ${state.rawLines.length} lines received]`);
@@ -3494,7 +3512,9 @@ function applyConnectionState(connected) {
     state.vibMax = null;
     // A pending reconnect is the same board: keep its identity for the header.
     if (!retrying) {
-      state.conn = newConnState();
+      state.conn = newConnState();   // 新しいファームの知らせもここで消える
+      // microSD の知らせは、切った基板のもの。次の基板に持ち越さない
+      if (pageNoticeMsg && pageNoticeMsg.key === 'notice.sdFail') clearNotice();
       if (measTimer.active) { measTimer.active = false; Bus.emit('timer'); }   // 切断したら予約も終わり
       sdFinish(new Error('disconnected'));
       sdx.files = null; sdx.progress = null; sdx.error = null;

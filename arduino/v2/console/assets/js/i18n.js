@@ -320,9 +320,9 @@ const I18N = {
     'notice.silentReset': '検出器から返事がないので、基板をリセットして起動し直しています（書き込み待ちのモードで止まっていたときの対処です）。計数は 0 からになりますが、設定は基板に残っています。',
     'notice.stillSilent': 'リセットしても検出器から返事がありません。書き込んだファームが本番のファーム（v2.1 なら FW 2.1.x）か、Arduino IDE の「USB CDC On Boot」が Enabled になっていたかを確かめてください。',
     'notice.scopeIdle@v21': 'オシロスコープが {min} 分間操作されなかったので、閉じました。',
-    'notice.fwUpdate': '検出器のファーム（{have}）より新しい版（{latest}）があります。ヘッダーの「書き込み」から更新できます。',
-    'notice.fwUpdateRing': '検出器のファーム（{have}）より新しい版（{latest}）があります。ヘッダーの「書き込み」の OTAMA（お玉）のタブから更新できます。v2 のタブで書くと、リングが光らなくなります。',
-    'notice.fwNoVersion': 'この検出器のファームは版を答えない古いものです（2026-11-20 より前）。新しい版（{latest}）では、SD のログに PC の時刻が残ります。ヘッダーの「書き込み」から更新できます。',
+    'notice.fwUpdate': '検出器のファーム（{have}）より新しい版（{latest}）があります。「その他」の「ファームウェア書き込み」を開き、この画面で「切断」を押してから書き込んでください。',
+    'notice.fwUpdateRing': '検出器のファーム（{have}）より新しい版（{latest}）があります。「その他」の「ファームウェア書き込み」を開いて OTAMA（お玉）のタブを選び、この画面で「切断」を押してから書き込んでください。v2 のタブで書くと、リングが光らなくなります。',
+    'notice.fwNoVersion': 'この検出器のファームは版を答えない古いものです（2026-11-20 より前）。新しい版（{latest}）では、SD のログに PC の時刻が残ります。「その他」の「ファームウェア書き込み」を開き、この画面で「切断」を押してから書き込んでください。',
 
     // --- 計測画面 ---
     'stat.totalEvents': '総イベント数',
@@ -1148,9 +1148,9 @@ const I18N = {
     'notice.silentReset': 'The detector did not answer, so the board is being reset and started again (it was probably stuck waiting for a firmware upload). Counting starts from 0; the settings stay on the board.',
     'notice.stillSilent': 'The detector still does not answer after the reset. Check that the production firmware is on the board (FW 2.1.x for v2.1) and that "USB CDC On Boot" was Enabled in the Arduino IDE.',
     'notice.scopeIdle@v21': 'The oscilloscope was left alone for {min} minutes, so it was closed.',
-    'notice.fwUpdate': 'A newer firmware ({latest}) than the detector\'s ({have}) is available. Use "Flash" in the header to update.',
-    'notice.fwUpdateRing': 'A newer firmware ({latest}) than the detector\'s ({have}) is available. Use "Flash" in the header and pick the OTAMA tab. The v2 firmware would stop the LED ring from working.',
-    'notice.fwNoVersion': 'This detector runs older firmware that does not report its version (before 2026-11-20). The new version ({latest}) also writes the PC time into the SD log. Use "Flash" in the header to update.',
+    'notice.fwUpdate': 'A newer firmware ({latest}) than the detector\'s ({have}) is available. Open "Flash firmware" under "More", press "Disconnect" on this page, then flash it.',
+    'notice.fwUpdateRing': 'A newer firmware ({latest}) than the detector\'s ({have}) is available. Open "Flash firmware" under "More" and pick the OTAMA tab, press "Disconnect" on this page, then flash it. The v2 firmware would stop the LED ring from working.',
+    'notice.fwNoVersion': 'This detector runs older firmware that does not report its version (before 2026-11-20). The new version ({latest}) also writes the PC time into the SD log. Open "Flash firmware" under "More", press "Disconnect" on this page, then flash it.',
 
     'stat.totalEvents': 'Total events',
     'stat.avgRate': 'Average count rate',
