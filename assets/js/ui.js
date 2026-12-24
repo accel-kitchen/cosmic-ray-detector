@@ -327,6 +327,8 @@ function renderMessages() {
   if (state.autoSave.enabled && state.autoSave.lastError) add('error', 'alert', t('autosave.errorBar', { msg: state.autoSave.lastError }));
   if (state.reconnecting) add('notice', 'info', t('conn.reconnectInfo'));
   if (pageNoticeMsg) add('notice', 'info', t(pageNoticeMsg.key, pageNoticeMsg.params), clearNotice);
+  const fwNotice = state.conn.fwNotice;
+  if (fwNotice) add('notice', 'info', t(fwNotice.key, fwNotice.params), closeFwNotice);
   syncHeights();
 }
 
