@@ -41,7 +41,7 @@ const TEXT = {
     paused: '止めている（多すぎ）',
     vscanQuiet: 'ノイズで反応する範囲の上端: {v} mV（「静かな点+20」で {w} mV）', vscanNoisyTop: 'スキャンの上端までノイズで反応しています。終了をもっと上にしてください。',
     thrBelow: 'しきい値がベースラインのゆらぎ（3σ）の中にあります。ノイズでトリガーがかかり続けます。',
-    thrAuto: 'ベースライン+{d}', vscan: 'VTH を掃引', vscanRun: '掃引する', vscanStop: '中止', from: '開始', to: '終了', step: '刻み', dwell: '1 点の時間',
+    thrAuto: 'ベースライン+{k}σ', thrAutoTip: '直近 10 秒のノイズの幅 σ の {k} 倍上（少なくとも +150）にします: 今なら {v}（ベースライン {b}、σ {s}）。押したあと数秒かけて測り直し、値を整えます。線源を離し、光が入っていない状態で押してください。', thrAutoWait: 'ノイズの幅を測っています（表示していないチャンネルでは測れません）。', vscan: 'VTH を掃引', vscanRun: '掃引する', vscanStop: '中止', from: '開始', to: '終了', step: '刻み', dwell: '1 点の時間',
     vscanLead: 'VTH を少しずつ変え、比較器の出力が High の割合と立ち上がりの数を測ります。比較器が動いていれば、ベースライン付近で割合が 1 から 0 に落ちます。',
     vscanHalf: '50 % を横切る VTH: {v} mV', vscanNoCross: '割合が 0.5 を横切りませんでした（ずっと {s}）。', always0: '0', always1: '1',
     toolsTitle: '基板の設定', toolsLead: '変えた値は基板の電源を切ると消えます。「設定を基板に保存」で、次の起動からその値を使います。',
@@ -195,7 +195,7 @@ const TEXT = {
     paused: 'paused (too many)',
     vscanQuiet: 'Top of the noisy range: {v} mV ("quiet+20" sets {w} mV)', vscanNoisyTop: 'The comparator reacts to noise up to the end of the scan: scan higher.',
     thrBelow: 'The trigger level is within the baseline noise (3σ): noise will keep triggering.',
-    thrAuto: 'Baseline+{d}', vscan: 'Scan VTH', vscanRun: 'Scan', vscanStop: 'Stop', from: 'From', to: 'To', step: 'Step', dwell: 'Dwell',
+    thrAuto: 'Baseline+{k}σ', thrAutoTip: 'Sets THR {k} times the noise width σ of the last 10 s above the baseline (at least +150): now {v} (baseline {b}, σ {s}). After the click it measures again for a few seconds and corrects the value. Use it with no source nearby and no light getting in.', thrAutoWait: 'Measuring the noise width (not possible for a channel that is not shown).', vscan: 'Scan VTH', vscanRun: 'Scan', vscanStop: 'Stop', from: 'From', to: 'To', step: 'Step', dwell: 'Dwell',
     vscanLead: 'Steps VTH and measures how long the comparator output is high and how many rising edges it makes. A working comparator drops from 1 to 0 near the baseline.',
     vscanHalf: 'VTH at 50 %: {v} mV', vscanNoCross: 'The fraction never crossed 0.5 (always {s}).', always0: '0', always1: '1',
     toolsTitle: 'Board settings', toolsLead: 'Changes are lost when the board is powered off. "Save to board" makes them the values used at the next boot.',
@@ -572,7 +572,7 @@ function onSt(line) {
   const h = S.st.hist;
   if (h.length && ms < h[h.length - 1].ms) h.length = 0;      // the board restarted
   const raw = p.length > 29 ? p.slice(26, 30).map(Number) : null;
-  h.push({ ms, edges, sw, raw, mask: p[2] === '1' ? S.scope.mask : 15 });
+  h.push({ ms, edges, sw, raw, mask: p[2] === '1' ? S.scope.mask : 15, base: S.st.base.slice(), sd: S.st.sd.slice(), key: S.cfg.map(noiseKey) });
   while (h.length > 2 && ms - h[0].ms > 10000) h.shift();
   const o = h[0];
   for (let c = 0; c < 4; c++) {
@@ -584,6 +584,7 @@ function onSt(line) {
     const sampledAll = h.every(x => x.mask & (1 << c));
     S.st.rateSw[c] = dt > 0.4 && sampledAll && S.st.base[c] >= 0 ? (sw[c] - o.sw[c]) / dt : null;
   }
+  thrSettle();
   renderStatus();
   for (let c = 0; c < 4; c++) renderCh(c);
   healthTick(ms, sw);
@@ -1179,7 +1180,7 @@ function buildChannels() {
     // not "baseline + 30": the comparator sees the amplifier output, whose level differs from the ADC baseline
     // (CH4 of the first board flipped at 83 mV with an ADC baseline of 49 mV), so use the measured 50 % point
     E.vthB.onclick = () => { const x = S.vscan[c].quiet; if (x != null) setVth(Math.round(x + 20)); };
-    E.thrB.onclick = () => { const b = S.st.base[c]; if (b >= 0) setThr(b + 150); };
+    E.thrB.onclick = () => { const a = thrAuto(c); if (!a) return; setThr(a.thr); thrRe[c] = { thr: a.thr, left: 4 }; };
     E.show.onchange = () => { const b = chips()[c]; b.click(); };
     E.vsToggle.onclick = () => { const vs = S.vscan[c]; vs.open = !vs.open; if (vs.open && !E.vsFrom.value) presetVscan(c); renderVscan(c); };
     E.vsRun.onclick = () => {
@@ -1280,6 +1281,35 @@ function renderAutoBanner() {
   el.hidden = !(stuck && S.tab === 'tune' && !S.avDismissed && !autoVthRun);
 }
 
+// THR suggestion: THR_K x the noise width above the baseline, at least +150 (what the button did before; right for a quiet channel).
+// Means over the status lines of the last 10 s: a single 0.5 s line scatters by about 10 % (60.5..68.1 counts on the second board).
+// THR_K is a starting value from the bench, not a promised rate: the first board counts 4-5 /s per channel at about 9 sigma. Dark pulses are not Gaussian.
+// The board takes baseline and width from the samples below THR - rearm only (fourch.ino, ADC task), so a THR inside the noise makes both read low;
+// with THR below the noise there is no width at all (-1). So one click sets a value and thrSettle() repeats it on the lines measured with that value.
+const THR_K = 10;
+const noiseKey = x => x.ofs + '/' + x.thr;
+function thrLines(c) {                      // status lines whose whole 0.5 s was measured with the present OFS and THR
+  const h = S.st.hist, k = noiseKey(S.cfg[c]);
+  return h.filter((x, i) => x.key[c] === k && (i === 0 || h[i - 1].key[c] === k) && x.base[c] >= 0);
+}
+function thrAuto(c) {
+  const a = thrLines(c), w = a.some(x => x.sd[c] >= 0) ? a.filter(x => x.sd[c] >= 0) : a; if (!w.length || !(S.st.base[c] >= 0)) return null;
+  const mean = k => w.reduce((q, x) => q + x[k][c], 0) / w.length, base = mean('base'), sd = mean('sd');      // sd < 0: not known yet
+  return { base, sd, thr: Math.min(4095, Math.round(base + Math.max(150, THR_K * sd))) };
+}
+const thrRe = [null, null, null, null];     // { thr, left }: value set by the button, repeats left
+function thrSettle() {
+  for (let c = 0; c < 4; c++) {
+    const R = thrRe[c]; if (!R) continue;
+    if (!S.mode || S.cfg[c].thr !== R.thr) { thrRe[c] = null; continue; }        // changed by hand meanwhile: leave it alone
+    if (thrLines(c).length < 4) continue;
+    const a = thrAuto(c); thrRe[c] = null;
+    if (!a || Math.abs(a.thr - R.thr) < 15) continue;
+    S.cfg[c].thr = a.thr; send(`SET_THR:${c + 1},${a.thr}`); renderCh(c, true); drawSoon();
+    if (R.left > 1) thrRe[c] = { thr: a.thr, left: R.left - 1 };
+  }
+}
+
 function renderCh(c, all) {
   const E = chEls[c]; if (!E) return;
   const cfg = S.cfg[c];
@@ -1288,7 +1318,7 @@ function renderCh(c, all) {
     E.lBase.textContent = t('baseline'); E.lCmp.textContent = t('cmpRate'); E.lDuty.textContent = t('duty'); E.lSw.textContent = t('swRate'); E.lFired.textContent = t('cmpInWf');
     E.vsToggle.textContent = t('vscan'); E.vsLead.textContent = t('vscanLead'); E.vsRun.textContent = t('vscanRun'); E.vsStop.textContent = t('vscanStop');
     E.lFrom.textContent = t('from'); E.lTo.textContent = t('to'); E.lStep.textContent = t('step'); E.lDwell.textContent = t('dwell');
-    E.thrB.textContent = t('thrAuto', { d: 150 });
+    E.thrB.textContent = t('thrAuto', { k: THR_K });
     E.vthB.textContent = lang === 'ja' ? '静かな点+20' : 'quiet+20'; E.vthB.title = t('vthScanTip');
     renderVscan(c);
   }
@@ -1316,7 +1346,8 @@ function renderCh(c, all) {
   E.thrHint.hidden = !(b >= 0 && cfg.thr <= b + 3 * Math.max(sd, 1));
   E.thrHint.textContent = t('thrBelow');
   for (const k of ['vthR', 'vthN', 'vthM', 'vthP', 'vthB', 'vthOff', 'ofsR', 'ofsN', 'thrR', 'thrN', 'thrB', 'vsRun', 'vsStop']) E[k].disabled = !on;
-  E.thrB.disabled = !on || !(b >= 0);
+  const ta = thrAuto(c); E.thrB.disabled = !on || !ta;
+  E.thrB.title = ta ? t('thrAutoTip', { k: THR_K, v: ta.thr, b: ta.base.toFixed(0), s: ta.sd >= 0 ? ta.sd.toFixed(0) : '?' }) : t('thrAutoWait');
   E.vthB.disabled = !on || S.vscan[c].quiet == null || S.vscan[c].running;
   E.storm.hidden = !(on && S.st.stormT && Date.now() - S.st.stormT[c] < 3000); E.storm.textContent = t('storm');
 }
