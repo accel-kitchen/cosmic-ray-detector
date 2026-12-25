@@ -16,6 +16,7 @@
     .article .table-wrap { max-height: none; }          /* console.css の高さの上限を外す（表が途中で切れて見えるため） */
     .al td:first-child { min-width: 15em; }
     .shot-s { max-width: 540px; }
+    @media (max-width: 640px) { .fig-wide { overflow-x: auto; } .fig-wide .dg { min-width: 640px; } }   /* 図は横に動かして読む */
     @media (max-width: 640px) {                          /* 警告の表は 1 件ずつ縦に並べる */
       .al thead { display: none; }
       .al tr { display: block; padding: 10px 0 12px; border-bottom: 1px solid var(--rule-strong); }
@@ -71,15 +72,27 @@
   <article class="article">
     <p class="eyebrow">CosmicRay Recorder · 4ch 基板（試験用）</p>
     <h1>4ch のマニュアル</h1>
-    <p class="lead">4 つのセンサーを 1 枚の基板で同時に読む検出器の使い方です。はじめて使う人は、<a href="#connect">02</a> と <a href="#setup">03</a> を順に進めれば測定を始められます。</p>
+    <p class="lead">4 つのセンサーを 1 枚の基板で同時に読む検出器の使い方です。はじめて使う人は、<a href="#first">はじめての測定の流れ</a>のとおりに進めてください。</p>
 
     <!-- ============================================================ -->
     <h2 id="about"><span class="no">01</span>はじめに</h2>
-    <p>4ch の検出器には、光を感じるセンサーを 4 つまでつなげます。それぞれを <strong>CH1〜CH4</strong> と呼びます。放射線がシンチレーター（光る結晶やプラスチック）に当たると一瞬だけ光り、基板がその光を数えます。このページは、その結果をパソコンに表示して保存するためのものです。</p>
+    <p>4ch の検出器には、光を感じるセンサーを 4 つまでつなげます。それぞれを <strong>CH1〜CH4</strong> と呼びます。放射線がシンチレーター（光る結晶やプラスチック）に当たると、一瞬だけ光ります。センサーがその光を電気の信号に変え、基板が「決めた高さを超えた信号」を数えます。4ch の計測ページは、その結果をパソコンに表示して保存するためのものです。</p>
+    <p>宇宙や地面から来る自然の放射線は、いつも身のまわりにあります。そのため、放射線源がなくても数は増えていきます。設定が合っていないと、放射線ではない電気の雑音もたくさん数えてしまいます。それを減らすために、<a href="#setup">03</a> で設定を合わせます。</p>
+    <h3 id="first">はじめての測定の流れ</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th></th><th>すること</th><th>うまくいったしるし</th><th>説明</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>検出器を覆い、USB でパソコンにつなぐ</td><td>上の帯が「接続中（USB）」になる</td><td><a href="#connect">02</a></td></tr>
+        <tr><td>2</td><td>しきい値（数えはじめる高さ）を合わせて、基板に保存する</td><td>「ソフトトリガー」が毎秒 1〜15 回くらいになる</td><td><a href="#setup">03</a></td></tr>
+        <tr><td>3</td><td><span class="ui">RESET（数え直す）</span> を押して、放射線源なしで 5 分測る</td><td>「計数中」と出て、イベントの数が増えていく</td><td><a href="#first-run">03 の最後</a></td></tr>
+        <tr><td>4</td><td><span class="ui">ログを保存</span> を押してから、切断する</td><td>ダウンロード先に <code>.txt</code> のファイルがある</td><td><a href="#first-run">03 の最後</a></td></tr>
+      </tbody>
+    </table></div>
+    <h3>画面の 4 つのタブ</h3>
     <div class="table-wrap"><table>
       <thead><tr><th>タブ</th><th>使うとき</th></tr></thead>
       <tbody>
-        <tr><td><span class="ui">計測</span></td><td>ふだんはここ。数えた数、光の大きさの分布、保存</td></tr>
+        <tr><td><span class="ui">計測</span></td><td>ふだんはここ。数えた数、信号の高さの分布、保存</td></tr>
         <tr><td><span class="ui">位置</span></td><td>4 つのセンサーで 1 つの検出器を囲んだとき、どこで光ったかを見る</td></tr>
         <tr><td><span class="ui">調整</span></td><td>最初の設定と、波形の確認。<strong>波形を出しているあいだは数えません</strong></td></tr>
         <tr><td><span class="ui">設定</span></td><td>音・LED・SD カード・測定メモなど</td></tr>
@@ -93,7 +106,38 @@
 
     <!-- ============================================================ -->
     <h2 id="connect"><span class="no">02</span>つなぐ</h2>
-    <p>パソコンの <strong>Google Chrome</strong> か <strong>Microsoft Edge</strong> で開いてください。スマートフォンや Safari では USB でつなげません。</p>
+    <p>用意するのは、センサーをつないだ検出器、データ通信のできる USB ケーブル、パソコンの 3 つです。ブラウザは、パソコンの <strong>Google Chrome</strong> か <strong>Microsoft Edge</strong> を使ってください。スマートフォンや Safari では USB でつなげません。</p>
+    <figure class="fig fig-wide">
+      <svg class="dg" viewBox="0 0 780 226" role="img" aria-label="つなぎ方。CH1 から CH4 のセンサーを、基板の J102、J202、J302、J402 の差し込み口につなぎ、基板を USB ケーブルでパソコンにつなぐ。センサーとシンチレーターは光が入らないように覆う">
+        <rect class="box-soft" x="6" y="26" width="214" height="194" rx="8" stroke-dasharray="6 4"/>
+        <text class="t-s t-c" x="113" y="16">光が入らないように覆う</text>
+        <rect class="box-sig" x="22" y="44" width="76" height="160" rx="6"/>
+        <text class="t-b t-c" x="60" y="120">シンチ</text><text class="t-b t-c" x="60" y="137">レーター</text>
+        <rect class="box" x="108" y="44" width="98" height="31" rx="4"/><text class="t-c" x="157" y="64">CH1 センサー</text>
+        <rect class="box" x="108" y="87" width="98" height="31" rx="4"/><text class="t-c" x="157" y="107">CH2 センサー</text>
+        <rect class="box" x="108" y="130" width="98" height="31" rx="4"/><text class="t-c" x="157" y="150">CH3 センサー</text>
+        <rect class="box" x="108" y="173" width="98" height="31" rx="4"/><text class="t-c" x="157" y="193">CH4 センサー</text>
+        <path class="ln" d="M206 59.5H330M206 102.5H330M206 145.5H330M206 188.5H330"/>
+        <text class="t-s t-c" x="275" y="50">ケーブル</text>
+        <rect class="box-soft" x="330" y="26" width="210" height="194" rx="8"/>
+        <rect class="box" x="330" y="44" width="62" height="31" rx="4"/><text class="t-m t-c" x="361" y="64">J102</text>
+        <rect class="box" x="330" y="87" width="62" height="31" rx="4"/><text class="t-m t-c" x="361" y="107">J202</text>
+        <rect class="box" x="330" y="130" width="62" height="31" rx="4"/><text class="t-m t-c" x="361" y="150">J302</text>
+        <rect class="box" x="330" y="173" width="62" height="31" rx="4"/><text class="t-m t-c" x="361" y="193">J402</text>
+        <text class="t-b t-c" x="466" y="120">4ch の基板</text>
+        <path class="ln" d="M540 124H648"/>
+        <text class="t-s t-c" x="594" y="114">USB</text>
+        <rect class="box" x="648" y="88" width="124" height="72" rx="6"/><text class="t-b t-c" x="710" y="120">パソコン</text><text class="t-s t-c" x="710" y="140">Chrome か Edge</text>
+      </svg>
+      <figcaption>つなぎ方。基板の差し込み口のそばに <code>J102</code> 〜 <code>J402</code> と印刷されています。最初の数字がチャンネルの番号です。センサーの置き方は検出器によって違います。</figcaption>
+    </figure>
+    <div class="note note-warn"><svg class="i"><use href="#i-alert"/></svg><div>
+      <b>始める前に</b>
+      <ul>
+        <li>センサーのケーブルを抜き差しするときは、<strong>必ず先に USB ケーブルを抜いて、電源を切ります</strong>。</li>
+        <li>放射線源は、はじめての測定には要りません。使うときは、担当の先生や検出器を用意した人の指示に従ってください。</li>
+      </ul>
+    </div></div>
     <figure class="shot">
       <a class="shot-frame" href="assets/img/manual/fourch-connect.webp?v=20261226" target="_blank" rel="noopener">
         <img src="assets/img/manual/fourch-connect.webp?v=20261226" width="1366" height="420" alt="つなぐ前の 4ch の画面。右上に「USB でつなぐ」「デモ」「使い方」「ほかの機種」のボタンが並ぶ" loading="lazy">
@@ -115,34 +159,24 @@
       <figcaption>つなぐ前の画面。まだデータはありません。</figcaption>
     </figure>
     <ol class="steps-list">
-      <li>センサーに光が入らないように、検出器を覆います。</li>
+      <li>光が入らないように、検出器を覆います。光を通さない黒い布を重ねるか、箱に入れます。ケースに入った検出器なら、ふたのすき間を見ます。センサーはとても弱い光を見ているので、部屋の明かりが少し入るだけで、正しく数えられなくなります。ケーブルの出口のすき間にも気をつけてください。</li>
       <li>基板を USB ケーブルでパソコンにつなぎます。充電専用のケーブルでは動きません。</li>
+      <li><a href="fourch.html" target="_blank" rel="noopener">4ch の計測ページ</a>を開きます（このマニュアルは別のタブに残ります）。</li>
       <li><span class="ui">USB でつなぐ</span> を押し、ブラウザの一覧から基板を選んで <span class="ui-b">接続</span> を押します。どれが基板か分からないときは、USB ケーブルを抜き差しして、出たり消えたりする行を選びます。</li>
-      <li>上の帯が「接続中（USB）」になり、<b>HV</b> が 29 V 前後（目安）、<b>DAC</b> が ok と出れば、つながっています。</li>
+      <li>上の帯が「接続中（USB）」になれば、つながっています。帯の <b>HV</b>（センサーにかけている電圧）が 29 V 前後（目安）、<b>DAC</b>（基板の中で電圧を作る部品）が ok なら正常です。</li>
     </ol>
     <p>電源を入れてから 20 秒ほどは「自動調整中」と出て、まだ数えません。基板が自分で準備をしているだけなので、「計数中」に変わるまで待ってください。</p>
-
-    <h3 id="linux">Linux でつなぐとき</h3>
-    <p>Linux では、最初に 1 回だけ、自分のユーザーにシリアルポートを使う許可を付ける必要があることが多いです。</p>
-    <ol class="steps-list">
-      <li>基板をつないだ状態で、ターミナルに次を入力します。
-        <pre><code>ls -l /dev/ttyACM*</code></pre>
-        <code>crw-rw---- 1 root dialout …</code> のように出ます。<code>root</code> の次の名前（この例では <code>dialout</code>）が、ポートを使えるグループです。何も出ないときは、ケーブルか基板の電源を確かめてください。</li>
-      <li>そのグループに自分を加えます。Ubuntu や Debian ではふつう <code>dialout</code>、Arch 系ではふつう <code>uucp</code> です。上で出た名前に合わせてください。
-        <pre><code>sudo usermod -aG dialout $USER</code></pre></li>
-      <li><strong>いったんログアウトして、ログインし直します</strong>（うまくいかなければ再起動）。<code>groups</code> と入力して、加えた名前が出れば完了です。</li>
-    </ol>
-    <div class="note note-warn"><svg class="i"><use href="#i-alert"/></svg><div>
-      <b>snap 版の Firefox と Chromium では、一覧に基板が出ません</b>
-      <p>Ubuntu に最初から入っている Firefox は、ふつう snap 版です。許可を正しく付けても、ポートの一覧が空のままになります。Mozilla に<a href="https://bugzilla.mozilla.org/show_bug.cgi?id=2038075" target="_blank" rel="noopener">不具合 2038075</a> として登録されていて、2026 年 12 月 26 日の時点では直っていません。同じ記録に、snap 版の Chromium でも同じことが起きるとあります。<strong>Google Chrome か Microsoft Edge を、それぞれの公式サイトから入れて</strong>使ってください。snap を使っているかどうかは <code style="white-space:nowrap">snap list</code> で分かります。</p>
-    </div></div>
-    <p>snap 版でない Firefox（151 以降）は USB でつなぐ仕組みを持っています。ただし、<a href="#record">長時間の記録</a>のボタンは、フォルダーへの保存に対応していないブラウザでは出ません。測定には Chrome か Edge をおすすめします。</p>
+    <p class="hint">Linux のパソコンでは、最初に 1 回だけ準備が要ることが多いです。<a href="#linux">Linux でつなぐとき</a>を先に見てください。</p>
 
     <!-- ============================================================ -->
     <h2 id="setup"><span class="no">03</span>最初の設定</h2>
-    <p>センサーは、放射線が来なくても小さな雑音を出しています。そこで「この高さを超えたら数える」という線を決めます。この線を <strong>しきい値（THR）</strong> と呼びます。新しい基板の THR は 400 で、そのままだと雑音をたくさん数えてしまうことがあります。次の手順で 1 回だけ合わせてください。</p>
+    <p>センサーは、光が来なくても小さな雑音を出しています。そこで「信号がこの高さを超えたら数える」という線を決めます。この線を <strong>しきい値（THR）</strong> と呼びます。THR の数字は、基板が信号の高さを測る目盛り（0〜4095）です。大きくするほど、大きな信号だけを数えます。</p>
+    <p>新しい基板の THR は 400 で、そのままだと雑音をたくさん数えてしまうことがあります。次の手順で合わせて、基板に保存してください。次からは同じ設定で始まります。</p>
 
-    <h3>1. しきい値を決める</h3>
+    <h3>1. 使うチャンネルを選ぶ</h3>
+    <p>センサーを 4 つともつないでいるなら、2 へ進んでください。つないでいないチャンネルがあるときは、<span class="ui">設定</span> タブの「トリガーに使う CH」で、そのチャンネルのチェックを外します。これは「どのチャンネルの信号をきっかけ（トリガー）にして 1 件と数えるか」を選ぶ欄です。</p>
+
+    <h3>2. しきい値を決める</h3>
     <div class="side">
       <figure class="shot">
         <a class="shot-frame" href="assets/img/manual/fourch-card.webp?v=20261226" target="_blank" rel="noopener">
@@ -156,17 +190,31 @@
       </figure>
       <div>
         <ol class="steps-list">
-          <li>放射線源を遠ざけ、検出器に光が入っていないことを確かめます。</li>
-          <li><span class="ui">調整</span> タブを開きます。「オシロを動かしているあいだ、基板は計数を止めます」と聞かれたら <span class="ui-b">OK</span> を押します。</li>
-          <li>下のほうに CH1〜CH4 のカードがあります。数秒待ってから、使うチャンネルの <span class="ui">ベースライン+10σ</span>（写真の <span class="legend-n">4</span>）を 1 つずつ押します。</li>
-          <li>10 秒ほど待ちます。基板が雑音を測り直して、<b>THR</b>（<span class="legend-n">3</span>）の数字を自動で少し直すことがあります。</li>
-          <li><b>ソフトトリガー</b>（<span class="legend-n">2</span>）を見ます。線源がないときに毎秒数回くらいに落ち着けば、うまくいっています。</li>
+          <li>検出器が覆われていて、近くに放射線源がないことを確かめます。</li>
+          <li><span class="ui">調整</span> タブを開きます。「オシロを動かしているあいだ、基板は計数を止めます」と聞かれたら <span class="ui-b">OK</span> を押します。オシロは、信号の形を線で見せる表示です。</li>
+          <li>下のほうに CH1〜CH4 のカードがあります。数秒待ってから、使うチャンネルの <span class="ui">ベースライン+10σ</span>（写真の <span class="legend-n">4</span>）を続けて押します。1 つごとに待つ必要はありません。</li>
+          <li>全部押したら 20 秒ほど待ちます。基板が雑音を測り直して、<b>THR</b>（<span class="legend-n">3</span>）の数字を自動で少し直すことがあります。</li>
+          <li><b>ソフトトリガー</b>（<span class="legend-n">2</span>）を見て、下の表で確かめます。信号が THR を超えた回数です（1 秒あたり、最近 10 秒の平均）。</li>
         </ol>
       </div>
     </div>
-    <p>ボタンの意味は「ふだんの高さ（ベースライン <span class="legend-n">1</span>）に、雑音の幅 σ の 10 倍を足す」です。10 倍は出発点の目安で、検出器によって合う値は違います。まだ雑音を数えすぎるようなら THR を少し上げ、小さい信号を逃したくないなら少し下げてください。<b>VTH</b> と <b>OFS</b> は、ふつう触る必要がありません。</p>
+    <p><span class="ui">ベースライン+10σ</span> は、信号がないときの高さ（ベースライン <span class="legend-n">1</span>）に、雑音のゆれの幅（σ、シグマ）の 10 倍を足した値を THR に入れるボタンです。雑音はほとんど超えない高さになります。</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>ソフトトリガー（線源なし）</th><th>考えられること</th><th>すること</th></tr></thead>
+      <tbody>
+        <tr><td><b>毎秒 1〜15 回くらい</b></td><td>うまくいっている</td><td>3 へ進む</td></tr>
+        <tr><td><b>それより多い</b></td><td>雑音を数えているか、光が入っている</td><td>部屋の明かりを消してみる。減れば、覆いのすき間をふさぐ。変わらなければ、THR を 50 大きくして 20 秒待つ。5 回くり返しても落ち着かなければ、検出器を用意した人に相談する</td></tr>
+        <tr><td><b>1 分待っても 0</b></td><td>信号が届いていないか、THR が高すぎる</td><td>USB を抜いてから、センサーのケーブルの差し込みを確かめる。つなぎ直して、この章を最初からやり直す。それでも 0 なら、検出器を用意した人に相談する</td></tr>
+      </tbody>
+    </table></div>
+    <p>回数はだいたいの目安です。THR を変えるときは、カードの THR の右にある数字を書きかえて、<kbd>Enter</kbd> キーを押します。</p>
+    <div class="note"><svg class="i"><use href="#i-info"/></svg><div>
+      <b>実際に測った例</b>
+      <p>1 cm 角の CsI（ヨウ化セシウム）の結晶を 25 個並べ、4 つのセンサーで囲んだ検出器では、線源なしで、どのチャンネルも毎秒 4〜5 回、全体では毎秒 13〜14 件でした（約 8 分の測定、THR は 805〜914）。ほぼ同時に光ったチャンネルはまとめて 1 件と数えるので、全体の件数は 4 つの合計より少なくなります。この数は、シンチレーターの大きさや種類、センサーの向きで変わります。</p>
+    </div></div>
+    <p>カードにある <b>VTH</b> と <b>OFS</b> は、ふつうの測定では変えません。</p>
 
-    <h3>2. 基板に保存する</h3>
+    <h3>3. 設定を基板に保存する</h3>
     <figure class="shot shot-s">
       <a class="shot-frame" href="assets/img/manual/fourch-board.webp?v=20261226" target="_blank" rel="noopener">
         <img src="assets/img/manual/fourch-board.webp?v=20261226" width="558" height="416" alt="調整タブの「基板の設定」の欄。「設定を基板に保存」「初期値に戻す」などのボタンがある" loading="lazy">
@@ -174,15 +222,21 @@
       </a>
       <figcaption>調整タブのいちばん下にある「基板の設定」（デモの画面）。枠で囲んだボタンを押します。</figcaption>
     </figure>
-    <p><span class="ui">設定を基板に保存</span> を押します。<strong>押さないと、電源を切ったときに THR が元に戻ります。</strong>隣の「シリアルの記録」に <code>### SAVE_CFG</code> で始まる行が出れば、保存できています。</p>
+    <p><span class="ui">設定を基板に保存</span> を押します。<strong>押さないと、電源を切ったときに THR が元に戻ります。</strong>隣の「シリアルの記録」に <code>### SAVE_CFG</code> で始まる行が出れば、保存できています。ここで保存されるのは設定だけです。測ったデータは、あとで別に保存します。</p>
 
-    <h3>3. 数え直す</h3>
-    <p><span class="ui">計測</span> タブに戻り、<span class="ui">RESET（数え直す）</span> を押して <span class="ui-b">OK</span> を選びます。設定を変える前と後の数が混ざらないようにするためです。件数・波高分布・位置の図は、このボタンでまとめて 0 に戻ります。「分布だけ消す」を別に押す必要はありません。</p>
+    <h3>4. 数え直す</h3>
+    <p><span class="ui">計測</span> タブに戻り、<span class="ui">RESET（数え直す）</span> を押して <span class="ui-b">OK</span> を選びます。設定を変える前と後の数が混ざらないようにするためです。件数も分布図も、このボタンでまとめて 0 に戻ります。1 件ずつのログは消えず、RESET の前のデータも <span class="ui">ログを保存</span> のファイルに入ります（前と後は、見出しの行で区切られます）。</p>
+
+    <h3 id="first-run">5. はじめての測定をする</h3>
+    <ol class="steps-list">
+      <li>上の帯が「計数中」になっているのを確かめて、<span class="ui">計測</span> タブのまま 5 分ほど待ちます。放射線源は使いません。イベントの数が増え、波高分布のグラフが少しずつできていきます。</li>
+      <li><span class="ui">ログを保存</span> を押します。ブラウザのダウンロード先に、日付の入った <code>.txt</code> のファイルができます。</li>
+      <li><span class="ui">切断</span> を押してから、USB ケーブルを抜きます。</li>
+    </ol>
     <div class="note note-ok"><svg class="i"><use href="#i-check"/></svg><div>
-      <b>これで準備完了です</b>
-      <p>次からは、つなぐだけで同じ設定から始められます。センサーやケーブルを替えたとき、基板のトリマ（増幅の調整つまみ）を回したときは、もう一度この章をやり直してください。</p>
+      <b>次からは、しきい値を合わせ直さなくても測れます</b>
+      <p>覆いを確かめる → つなぐ → RESET → 測る → 保存、の順です。計数率がいつもと大きく違わないかは、毎回見てください。センサーやケーブルを替えたとき、基板のトリマ（増幅の調整つまみ）を回したときは、もう一度この章をやり直します。</p>
     </div></div>
-    <p>センサーをつないでいないチャンネルがあるときは、<span class="ui">設定</span> タブの「トリガーに使う CH」で、そのチャンネルのチェックを外しておきます。</p>
 
     <!-- ============================================================ -->
     <h2 id="measure"><span class="no">04</span>計測タブの見方</h2>
@@ -203,33 +257,44 @@
       </a>
       <ol class="legend">
         <li><span class="n">1</span><span><b>いまの状態</b> — 「計数中」なら数えている</span></li>
-        <li><span class="n">2</span><span><b>RESET（数え直す）</b> — 全部 0 に戻す</span></li>
-        <li><span class="n">3</span><span><b>イベント</b> — 数えた件数</span></li>
-        <li><span class="n">4</span><span><b>有効時間</b> — 本当に数えていた時間。「デッド」は数えられなかった割合</span></li>
-        <li><span class="n">5</span><span><b>全体の計数率</b> — 1 秒あたりの件数。± は統計による誤差</span></li>
-        <li><span class="n">6</span><span><b>2ch 以上</b> — 2 つ以上のチャンネルが同時に光った件数</span></li>
+        <li><span class="n">2</span><span><b>RESET（数え直す）</b> — 数えた結果を 0 に戻す</span></li>
+        <li><span class="n">3</span><span><b>イベント</b> — 数えた件数。ほぼ同時に光ったチャンネルは、まとめて 1 件</span></li>
+        <li><span class="n">4</span><span><b>有効時間</b> — 本当に数えていた時間。「デッド」は、基板がほかの処理をしていて数えられなかった割合</span></li>
+        <li><span class="n">5</span><span><b>全体の計数率</b> — 1 秒あたりの件数。放射線は不規則に来るので、測るたびに少し変わる。± はそのばらつきの目安</span></li>
+        <li><span class="n">6</span><span><b>2ch 以上</b> — 2 つ以上のチャンネルがほぼ同時（1 万分の 1 秒以内）に光った件数。偶然重なったものも入る</span></li>
         <li><span class="n">7</span><span><b>HV</b> — センサーにかける電圧</span></li>
         <li><span class="n">8</span><span><b>チャンネルごとの計数率</b>・数・平均の波高</span></li>
-        <li><span class="n">9</span><span><b>波高分布</b> — 光の大きさごとの件数</span></li>
-        <li><span class="n">10</span><span><b>ログを保存</b> — ここまでの全部のデータを保存</span></li>
+        <li><span class="n">9</span><span><b>波高分布</b> — 信号を高さで分けて、それぞれ何件あったかを並べたグラフ</span></li>
+        <li><span class="n">10</span><span><b>ログを保存</b> — ここまでのデータを 1 件ずつ保存（最大で新しいほうから 50 万行）</span></li>
         <li><span class="n">11</span><span><b>長時間記録を始める…</b>（<a href="#record">06</a>）</span></li>
       </ol>
       <figcaption>計測タブ。デモの模擬データで、実際の測定ではありません。</figcaption>
     </figure>
 
     <h3>波高分布の使い方</h3>
-    <p>横軸は光の大きさ、縦軸はその大きさのイベントが何回あったかです。右へ行くほど大きな信号です。</p>
+    <p>横軸は信号の高さ（波高）、縦軸はその高さのイベントが何件あったかです。光が強いほど、右のほうに入ります。横軸は放射線のエネルギーそのものではありません。エネルギーに直すには、エネルギーの分かっている放射線で目盛りを合わせる作業（校正）が別に要ります。</p>
     <ul>
       <li>グラフの上を横にドラッグすると、その範囲が大きくなります。ダブルクリックで元に戻ります。</li>
-      <li>数が少ない部分も見たいときは <span class="ui">縦軸を対数に</span> にチェックを入れます。</li>
+      <li>数が少ない部分も見たいときは <span class="ui">縦軸を対数に</span> にチェックを入れます。目盛りが 1、10、100 … と 10 倍ずつになります。</li>
       <li>山の位置と幅を調べるときは、<span class="ui">ピーク</span> を押してから、山を含む範囲をドラッグします。</li>
-      <li>線源なしの分布と比べるときは、先に <span class="ui">いまの分布を基準にする</span> を押しておきます。次に線源を置いて <span class="ui">分布だけ消す</span> を押し、「表示」を <span class="ui">重ねる</span> か <span class="ui">引く</span> にします。</li>
+      <li>線源なしの分布と比べるときは、先に <span class="ui">いまの分布を基準にする</span> を押しておきます。次に線源を置いて <span class="ui">分布だけ消す</span> を押し、「表示」を <span class="ui">重ねる</span> か <span class="ui">引く</span> にします。測った時間が違っても、ページが有効時間の比で合わせてから比べます。</li>
     </ul>
+
+    <h3>消すボタンの違い</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>ボタン</th><th>件数・有効時間</th><th>波高分布</th><th>位置の図</th></tr></thead>
+      <tbody>
+        <tr><td><span class="ui">RESET（数え直す）</span></td><td>0 に戻る</td><td>消える</td><td>消える</td></tr>
+        <tr><td><span class="ui">分布だけ消す</span></td><td>残る</td><td>消える</td><td>残る</td></tr>
+        <tr><td><span class="ui">分布図だけ消す</span>（位置タブ）</td><td>残る</td><td>残る</td><td>消える</td></tr>
+      </tbody>
+    </table></div>
+    <p>どれを押しても、<span class="ui">ログを保存</span> で書き出す 1 件ずつのデータは残ります。</p>
 
     <h3>下のほうにあるもの</h3>
     <ul>
       <li><b>計数率の移り変わり</b> — 時間とともに増減していないかを見ます。急な変化があったら、光もれや線源の移動を疑います。</li>
-      <li><b>何チャンネル同時か</b> — 同時に光った組み合わせの件数です。</li>
+      <li><b>何チャンネル同時か</b> — ほぼ同時に光った組み合わせごとの件数です。</li>
       <li><b>最近のイベント</b> — 1 件ずつの表です。「飽」は信号が大きすぎて測りきれなかったもの、「重」は前後の信号と重なったものです。</li>
     </ul>
     <div class="note"><svg class="i"><use href="#i-info"/></svg><div>
@@ -240,6 +305,18 @@
     <!-- ============================================================ -->
     <h2 id="map"><span class="no">05</span>位置タブの見方</h2>
     <p>4 つのセンサーで 1 つの検出器を<strong>四方から囲んだとき</strong>に使います。明るく見えたセンサーのほうへ点が寄るので、どのあたりで光ったかが分かります。センサーを別々に置いているときは、この図に意味はありません。</p>
+    <figure class="fig" style="max-width:540px">
+      <svg class="dg" viewBox="0 0 500 236" role="img" aria-label="センサーの並べ方と、分布図での向き。右が CH1、左が CH3、上が CH2、下が CH4">
+        <rect class="box-sig" x="180" y="58" width="140" height="120" rx="4"/><text class="t-b t-c" x="250" y="123">シンチレーター</text>
+        <rect class="box" x="332" y="84" width="58" height="68" rx="4"/><text class="t-b t-c" x="361" y="123">CH1</text>
+        <rect class="box" x="110" y="84" width="58" height="68" rx="4"/><text class="t-b t-c" x="139" y="123">CH3</text>
+        <rect class="box" x="216" y="12" width="68" height="34" rx="4"/><text class="t-b t-c" x="250" y="34">CH2</text>
+        <rect class="box" x="216" y="190" width="68" height="34" rx="4"/><text class="t-b t-c" x="250" y="212">CH4</text>
+        <text class="t-s" x="400" y="123">図の右</text><text class="t-s t-e" x="100" y="123">図の左</text>
+        <text class="t-s" x="294" y="34">図の上</text><text class="t-s" x="294" y="212">図の下</text>
+      </svg>
+      <figcaption>センサーの並べ方と、分布図での向き。CH1 の向かいに CH3、CH2 の向かいに CH4 を置きます。CH2 と CH4 が逆だと、図は裏返しになります。</figcaption>
+    </figure>
     <figure class="shot">
       <a class="shot-frame" href="assets/img/manual/fourch-map.webp?v=20261226" target="_blank" rel="noopener">
         <img src="assets/img/manual/fourch-map.webp?v=20261226" width="1366" height="1100" alt="位置タブ。左に点の集まりが十字に並んだ図、右に件数と表示の設定がある" loading="lazy">
@@ -259,7 +336,6 @@
       <figcaption>位置タブ。デモの模擬データです。本物の検出器で、点の集まりがこのようにきれいに分かれるとは限りません。</figcaption>
     </figure>
     <ul>
-      <li><strong>センサーの並べ方</strong> — CH1 の向かいに CH3、CH2 の向かいに CH4 を置きます。図では右が CH1、左が CH3、上が CH2、下が CH4 です。実物とは裏返しに見えることがあります。</li>
       <li><strong>点が出ないとき</strong> — 右に「下限以下」の件数が出ています。それが多ければ、<span class="ui">波高の下限</span> を下げます。</li>
       <li><strong>中央に点が集まって広がらないとき</strong> — どの場所の光も 4 つのセンサーに同じくらい届いていて、図では場所の違いが見えていません。センサーの並べ方が左右・上下の組になっているかを確かめてください。</li>
     </ul>
@@ -269,7 +345,7 @@
     <p>一晩など長く測るときは、手で保存するのではなく、フォルダーへ自動で書き続ける方法を使います。</p>
     <ol class="steps-list">
       <li><span class="ui">計測</span> タブの <span class="ui">長時間記録を始める…</span> を押します。</li>
-      <li>3 つの項目に緑の印がつくまで、20 秒ほど待ちます。検出器のようすをページが確かめています。</li>
+      <li>「実機につながっている」「基板が数えている」「ようすは普段どおり」の 3 つに緑の印がつくまで、20 秒ほど待ちます。つかないときは、そこに出る文のとおりに直します。警告が出ているときは <a href="#alarm">07</a> を見てください。</li>
       <li>「線源は近くにありますか？」に答えます。答えるまでは始められません。必要ならメモも書きます。</li>
       <li><span class="ui">保存先を選んで始める</span> を押し、フォルダーを選びます。ブラウザに書き込みの許可を聞かれたら、許可します。</li>
       <li>「記録中」の帯が出れば始まっています。終わるときは <span class="ui">記録を止める</span> を押します。</li>
@@ -303,6 +379,8 @@
       <p><span class="ui">いまを普段の状態にする</span> は、線源を置いたなど、変わった理由が分かっているときだけ押します。原因が分からないまま押すと、おかしい状態を「普段」と覚えてしまいます。</p>
     </div></div>
 
+    <p>ケーブルに触るときは、どの場合も<strong>先に USB ケーブルを抜いて、電源を切ってください</strong>。</p>
+
     <h3>赤い帯：検出器のようすがおかしい</h3>
     <div class="table-wrap"><table class="al">
       <thead><tr><th>画面の文</th><th>どういうことか</th><th>すること</th></tr></thead>
@@ -310,8 +388,8 @@
         <tr><td><span class="onscreen">多くのチャンネルで、同時にベースラインか雑音が上がっています。光が入っているかもしれません。検出器の覆いを確かめてください</span></td><td>3 つ以上のチャンネルが一度に変わった。光もれが疑わしい</td><td>部屋の明かりを消してみる。消えれば光もれなので、覆いのすき間とケーブルの出口をふさぐ</td></tr>
         <tr><td><span class="onscreen">多くのチャンネルで、しきい値が雑音の中に入っています。光が入っているか、しきい値が低すぎます</span></td><td>雑音を信号として数えている</td><td>覆いを確かめる。光が入っていなければ、<a href="#setup">最初の設定</a>をやり直す</td></tr>
         <tr><td><span class="onscreen">CH◯ のベースラインか雑音が高くなっています。覆いとケーブルを確かめてください</span></td><td>1〜2 チャンネルだけで起きている</td><td>そのチャンネルのセンサーの覆いと、ケーブルの差し込みを確かめる。両方問題なければ、しきい値を合わせ直す</td></tr>
-        <tr><td><span class="onscreen">CH◯ の値が上限に張り付いています。ケーブルの向き（HV と SIG の入れ替わり）を確かめてください</span></td><td>値が測れる上限近くから動かない。ケーブルの両端で線の順番が逆になっているおそれがある</td><td><strong>すぐに USB を抜いて電源を切り</strong>、そのチャンネルのケーブルの線の順番を確かめる</td></tr>
-        <tr><td><span class="onscreen">CH◯ の雑音が急に小さくなりました。ヘッドのケーブルが抜けたかもしれません</span></td><td>センサーがつながっていれば必ずある雑音が消えた</td><td>電源を切ってから、センサー側と基板側の両方を差し直す</td></tr>
+        <tr><td><span class="onscreen">CH◯ の値が上限に張り付いています。ケーブルの向き（HV と SIG の入れ替わり）を確かめてください</span></td><td>値が測れる上限近くから動かない。センサーへ電圧を送る線（HV）と、信号が戻る線（SIG）が入れ替わっているおそれがある</td><td><strong>すぐに USB を抜いて電源を切る。</strong>線の順番は自分で直さず、検出器を用意した人に見てもらう。自分で組み立てた人は、ケーブルの両端で線の順番（HV・GND・SIG）が同じか確かめる</td></tr>
+        <tr><td><span class="onscreen">CH◯ の雑音が急に小さくなりました。ヘッドのケーブルが抜けたかもしれません</span></td><td>センサーがつながっていれば必ずある雑音が消えた</td><td>USB を抜いてから、センサー側と基板側の両方を差し直す</td></tr>
         <tr><td><span class="onscreen">CH◯ が急に反応しなくなりました。ケーブルとしきい値を確かめてください</span></td><td>数えていたチャンネルが 0 件になった</td><td>ケーブルを確かめる。THR を高くしすぎていないか見る。線源をどけたあとなら、それが理由のこともある</td></tr>
         <tr><td><span class="onscreen">バイアス電圧が ◯ V です（いつもは ◯ V）。電源とケーブルを確かめてください</span></td><td>センサーにかける電圧が 20 V より低いか、いつもより 1 V を超えてずれた</td><td>USB ハブを使わずにパソコンへ直接つなぐ。電源を切ってケーブルを確かめる。直らなければ使用をやめて、担当者に知らせる</td></tr>
       </tbody>
@@ -331,7 +409,7 @@
     <div class="table-wrap"><table class="al">
       <thead><tr><th>画面の文</th><th>どういうことか</th><th>すること</th></tr></thead>
       <tbody>
-        <tr><td><span class="onscreen">計数が 1 秒 ◯ 件から ◯ 件に急に増えました。線源を近づけたのなら問題ありません</span></td><td>件数だけが 5 倍を超えて増えた</td><td>線源を置いたのなら <span class="ui">いまを普段の状態にする</span> を押す。心当たりがなければ、覆いを確かめる</td></tr>
+        <tr><td><span class="onscreen">計数が 1 秒 ◯ 件から ◯ 件に急に増えました。線源を近づけたのなら問題ありません</span></td><td>件数だけが 5 倍を超えて増えた</td><td>自分で線源を置いたのなら、ほかの警告が出ていないことを見てから <span class="ui">いまを普段の状態にする</span> を押す。心当たりがなければ、覆いを確かめる</td></tr>
       </tbody>
     </table></div>
     <div class="note"><svg class="i"><use href="#i-info"/></svg><div>
@@ -345,7 +423,7 @@
     <div class="table-wrap"><table>
       <thead><tr><th>ボタン</th><th>場所</th><th>中身</th></tr></thead>
       <tbody>
-        <tr><td><span class="ui">ログを保存</span></td><td>計測</td><td>1 件ずつの全部のデータ（<code>.txt</code>）。<strong>迷ったらこれ</strong></td></tr>
+        <tr><td><span class="ui">ログを保存</span></td><td>計測</td><td>ページに残っている 1 件ずつのデータ（<code>.txt</code>、最大で新しいほうから 50 万行）。<strong>迷ったらこれ</strong></td></tr>
         <tr><td><span class="ui">長時間記録を始める…</span></td><td>計測</td><td>ログと同じものを自動で書き続ける（<code>_p001.txt</code> …）</td></tr>
         <tr><td><span class="ui">CSV を保存</span></td><td>計測の波高分布</td><td>波高分布の表。表計算ソフトで開ける。あとで <span class="ui">基準を読み込む</span> で使える</td></tr>
         <tr><td><span class="ui">PNG を保存</span></td><td>計測の波高分布・位置</td><td>いま見えている図の画像</td></tr>
@@ -375,7 +453,7 @@
       <thead><tr><th>欄</th><th>できること</th></tr></thead>
       <tbody>
         <tr><td><b>4ch 生波形の保存（RAW4・診断）</b></td><td>開発者が調べるための機能。<span class="ui">OFF</span> のままにする（電源を入れ直すと OFF に戻る）</td></tr>
-        <tr><td><b>トリガー</b></td><td>何をきっかけに数えるか。<span class="ui">ADC</span> のままでよい。使わないチャンネルは「トリガーに使う CH」のチェックを外す</td></tr>
+        <tr><td><b>トリガー</b></td><td>何をきっかけに数えるか。信号の高さを数字にして THR と比べる方式（<span class="ui">ADC</span>）のままでよい。使わないチャンネルは「トリガーに使う CH」のチェックを外す</td></tr>
         <tr><td><b>測定メモ</b></td><td>センサーの番号、シンチレーターの種類、置き方などを書く。保存するファイルの先頭に入る</td></tr>
         <tr><td><b>表示・音・振動・SD</b></td><td>LED、ブザー、振動、画面（OLED）、SD カードへの記録の ON / OFF と、音の高さや LED の明るさ</td></tr>
         <tr><td><b>つながっている部品</b></td><td>温度センサーなどが見つかっているか。時計合わせはつないだときに自動で行う</td></tr>
@@ -398,7 +476,7 @@
       <ul>
         <li>データ通信のできる USB ケーブルに替えてください。充電専用のケーブルでは出ません。</li>
         <li>USB ハブを使わずに、パソコンへ直接つないでください。</li>
-        <li>Linux では、snap 版の Firefox や Chromium を使っていないか確かめてください（<a href="#linux">02</a>）。</li>
+        <li>Linux では、snap 版の Firefox や Chromium を使っていないか確かめてください（<a href="#linux">Linux でつなぐとき</a>）。</li>
       </ul>
     </details>
     <details><summary>「ポートを開けませんでした」と出る<svg class="i"><use href="#i-chevron"/></svg></summary>
@@ -420,9 +498,9 @@
     </details>
 
     <h3>数がおかしい</h3>
-    <details><summary>毎秒何百件も数える<svg class="i"><use href="#i-chevron"/></svg></summary>
+    <details><summary>線源がないのに、毎秒何十件、何百件も数える<svg class="i"><use href="#i-chevron"/></svg></summary>
       <ul>
-        <li>しきい値が低くて雑音を数えています。<a href="#setup">最初の設定</a>をやり直してください。THR が 400 のままなら、まだ合わせていないか、保存を忘れています。</li>
+        <li>しきい値が低くて、雑音を数えている場合が多いです。<a href="#setup">最初の設定</a>をやり直してください。THR が 400 のままなら、まだ合わせていないか、保存を忘れています。</li>
         <li>光が入っていないか、部屋の明かりを消して確かめてください。</li>
       </ul>
     </details>
@@ -454,7 +532,8 @@
     </details>
     <details><summary>「受信欠番」と出る<svg class="i"><use href="#i-chevron"/></svg></summary>
       <ul>
-        <li>基板は数えたのに、パソコンが受け取れなかったデータがあります。重いアプリを閉じて、<span class="ui">RESET（数え直す）</span> を押してください。</li>
+        <li>基板は数えたのに、パソコンに届かなかったデータがあります。届かなかった分は、RESET を押しても戻りません。</li>
+        <li>重いアプリやタブを閉じてください。そこまでのデータが要るなら <span class="ui">ログを保存</span> を押し、そのあと <span class="ui">RESET（数え直す）</span> で測り直します。</li>
       </ul>
     </details>
 
@@ -472,10 +551,28 @@
       </ul>
     </details>
 
+    <h3 id="linux">Linux でつなぐとき</h3>
+    <p>Linux では、最初に 1 回だけ、自分のユーザーにシリアルポートを使う許可を付ける必要があることが多いです。</p>
+    <ol class="steps-list">
+      <li>基板をつないだ状態で、ターミナルに次を入力します。
+        <pre><code>ls -l /dev/ttyACM*</code></pre>
+        <code>crw-rw---- 1 root dialout …</code> のように出ます。<code>root</code> の次の名前（この例では <code>dialout</code>）が、ポートを使えるグループです。何も出ないときは、ケーブルか基板の電源を確かめてください。</li>
+      <li>そのグループに自分を加えます。Ubuntu や Debian ではふつう <code>dialout</code>、Arch 系ではふつう <code>uucp</code> です。上で出た名前に合わせてください。
+        <pre><code>sudo usermod -aG dialout $USER</code></pre></li>
+      <li><strong>いったんログアウトして、ログインし直します</strong>（うまくいかなければ再起動）。<code>groups</code> と入力して、加えた名前が出れば完了です。</li>
+    </ol>
+    <div class="note note-warn"><svg class="i"><use href="#i-alert"/></svg><div>
+      <b>snap 版の Firefox と Chromium では、一覧に基板が出ません</b>
+      <p>Ubuntu に最初から入っている Firefox は、ふつう snap 版です。許可を正しく付けても、ポートの一覧が空のままになります。これは <a href="https://bugzilla.mozilla.org/show_bug.cgi?id=2038075" target="_blank" rel="noopener">Mozilla の不具合の記録</a>にあり、2026 年 12 月 26 日の時点では直っていません。同じ記録に、snap 版の Chromium でも起きるとあります。<strong>Google Chrome か Microsoft Edge を、それぞれの公式サイトから入れて</strong>使ってください。snap を使っているかどうかは <code style="white-space:nowrap">snap list</code> で分かります。</p>
+    </div></div>
+    <p>snap 版でない Firefox（151 以降）は USB でつなぐ仕組みを持っています。ただし、<a href="#record">長時間の記録</a>のボタンは、フォルダーへの保存に対応していないブラウザでは出ません。測定には Chrome か Edge をおすすめします。</p>
+
     <!-- ============================================================ -->
     <h2 id="glossary"><span class="no">11</span>用語集</h2>
     <dl class="terms">
       <dt>イベント</dt><dd>数えた 1 件。ほぼ同時に光ったチャンネルは、まとめて 1 件と数えます。</dd>
+      <dt>トリガー</dt><dd>「ここで 1 件と数える」きっかけ。ふつうは、信号が THR を超えたときです。</dd>
+      <dt>ソフトトリガー</dt><dd>信号が THR を超えた回数。調整タブで、しきい値が合っているかを見るのに使います。</dd>
       <dt>計数率</dt><dd>1 秒あたりの件数。</dd>
       <dt>波高</dt><dd>信号の高さ。光が強いほど大きくなります。単位の counts は、基板が測った目盛りの数です。</dd>
       <dt>ベースライン</dt><dd>信号がないときの、ふだんの高さ。</dd>
@@ -483,8 +580,9 @@
       <dt>THR（しきい値）</dt><dd>この高さを超えたら数える、という線。単位は counts。</dd>
       <dt>VTH</dt><dd>基板の「比較器」という部品が使う、別のしきい値。単位は mV。</dd>
       <dt>OFS</dt><dd>ベースラインの高さを動かす設定。ふつうは触りません。</dd>
+      <dt>ADC・DAC</dt><dd>ADC は電圧を数字に直す部品、DAC は数字から電圧を作る部品。</dd>
       <dt>HV</dt><dd>センサーにかける電圧（バイアス電圧）。このページの値は基板が自分で測った目安です。</dd>
-      <dt>有効時間・デッド</dt><dd>有効時間は、実際に数えられた時間。デッドは、処理などで数えられなかった時間の割合です。</dd>
+      <dt>有効時間・デッド</dt><dd>有効時間は、実際に数えていた時間。デッドは、基板がほかの処理をしていて数えられなかった時間の割合です。</dd>
       <dt>ヘッド</dt><dd>センサーを載せた小さな基板。ケーブルで本体につなぎます。</dd>
       <dt>オシロ</dt><dd>信号の形を線で見せる表示（オシロスコープ）。</dd>
     </dl>
