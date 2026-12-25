@@ -79,7 +79,7 @@ pre {
 }
 pre code { padding: 0; background: none; font-size: inherit; }
 
-.table-wrap { overflow-x: auto; margin: 0 0 16px; }
+.table-wrap { overflow-x: auto; max-height: none; margin: 0 0 16px; }   /* no height limit here (console.css has 380px): a table cut at the bottom looks complete */
 .table-wrap table { margin: 0; }
 .article table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .article th, .article td { padding: 8px 12px 8px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule); line-height: 1.65; }
