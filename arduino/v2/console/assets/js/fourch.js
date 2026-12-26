@@ -149,6 +149,16 @@ const TEXT = {
     trigSrcNote: 'ADC = 標本化した波形がしきい値 THR を超えたとき（ソフトトリガー）。CMP = 比較器の出力 TRIG が立ち上がったとき。CMP にする前に「調整」で VTH をノイズより上に決めてください。',
     coinWin: '同時とみなす幅', coinNote: '最初のトリガーからこの時間内にトリガーしたチャンネルを 1 つのイベント（1 行）にまとめます（10〜20000 µs）。',
     chMask: 'トリガーに使う CH',
+    swAUTOTHR: '起動時に THR を自動で決める（u 版から。PC なしでも）',
+    athTitle: 'しきい値（THR）の自動決定', athK: '雑音の何倍か', athGo: 'いま合わせる', athAsk: 'THR を 4 CH とも測り直して決めます（2 秒ほど）。いまの THR は置き換わります。', athNote: 'THR = ベースライン＋（雑音の幅 × この倍率）。雑音がごく小さいときは、ベースライン＋150 にします。手で決めた THR を「設定を基板に保存」で保存すると、起動時の自動は OFF になり、保存した値を使います。「いま合わせる」は 2 秒ほどで終わり、件数は 0 に戻ります。',
+    athDone: '基板が THR を自動で決めました：{list}', athKept: '元のまま：{list}', athStop: 'THR の自動決定は終わりませんでした（{why}）。THR は元のままです。', athOff: '手で決めた THR を保存したので、起動時の THR の自動決定は OFF になりました（設定タブで戻せます）。',
+    athWhy: { SAT: '入力が上限', HAND: '手で決めた値', FAIL: '測れない' }, athHigh: 'CH{m} は雑音がとても大きいままです。光が入っていないか確かめてください。',
+    hdSat: 'CH{m}：ケーブルの HV と信号が逆かもしれません', hdSatSub: '入力が上限に張り付いています。ショートや強い光漏れでも同じようになります。電源を切ってから、ケーブルの両端が 1 番どうし・2 番どうし・3 番どうしになっているか確かめてください。', hdNone: 'CH{m}：ヘッドがつながっていないようです', hdNoneSub: 'TEST パルスには反応しますが、SiPM の雑音が見えません。ケーブルを確かめてください。使わないチャンネルなら、設定タブの「トリガーに使う CH」から外すと、この表示は出なくなります。', hdHide: '閉じる',
+    bdTitle: '基板の記録', bdLead: '基板が自分で調べて残しているものです。PC をつないでいない間のことも、ここで分かります。', hdTitle: 'ヘッドのつなぎ方', hdCols: ['CH', '判定', 'ベースライン', '雑音', 'TEST の波高', '雑音 ÷ TEST'], hdSt: { OK: 'ヘッドあり', NOHEAD: 'ヘッドなし？', SAT: '上限に張り付き（逆差し？）', UNKNOWN: 'まだ（起動の約 1 分後の自己診断で決まります）' },
+    stTitle: '自己診断', stGo: 'いま診断する', stRun: '診断中（20 秒ほど）', stNone: 'まだ', stOk: '異常なし', stNoRef: '比べる基準がまだありません（反応はあります）', stWarn: '確かめてください：{w}', stBoard: '基板', stOffNow: '自動の自己診断は OFF です',
+    alTitle: '警報の記録', alGet: '読み直す', alClr: '記録を消す', alClrAsk: '基板に残っている警報の記録をすべて消します。元に戻せません。消しますか？', alNo: '記録はありません', alCols: ['いつ', '内容', 'CH', '続いた時間', '最高の計数'], alBoot: '日時は不明（起動から {s}）', alOpen: '（途中）',
+    alKind: { LIGHT: '光漏れの疑い', LOW: 'THR が雑音の中', NOISY: '雑音が大きい', STUCK: '上限に張り付き', QUIET: '雑音が消えた（抜け？）', SILENT: '反応しない', HV: 'HV の異常', RATE: '計数の急増' },
+    sdStop: 'SD カードに記録できていません。{s} 秒後にもう一度試します。続くときは、カードの空きと差し込みを確かめてください。',
     setOutTitle: '表示・音・振動・SD', swSD: 'SD に記録', swOLED: 'OLED 表示', swLED: 'LED', swBUZZER: 'ブザー', swVIB: '振動', swFIT: '波高の当てはめ（FIT4、h 版から）', swAUTOVTH: '起動時に VTH を自動で合わせる（m 版から。PC なしでも）',
     hSrc: '波高', hSrcMax: '最大値法', hSrcFit: '当てはめ（FIT4）', hFitPartial: 'FIT の値があるのは、このヒストグラムの {n} 件中 {m} 件だけです。FIT の率は出さず、件数だけ表示します。', hSrcNoFit: '当てはめの値がありません。設定タブの「波高の当てはめ」を ON にしてください（ファーム h 版から）。',
     beepTitle: 'ブザーの音の高さ', low: '低い', high: '高い', length: '長さ', beepTest: '試しに鳴らす', beepCur: '基板: {a}〜{b} Hz、{c} ms',
@@ -303,6 +313,16 @@ const TEXT = {
     trigSrcNote: 'ADC = the sampled waveform goes above THR (software trigger). CMP = a rising edge of the comparator output TRIG. Before choosing CMP set VTH above the noise in Tune.',
     coinWin: 'Coincidence window', coinNote: 'Channels that trigger within this time of the first trigger form one event (one line); 10-20000 µs.',
     chMask: 'Channels that trigger',
+    swAUTOTHR: 'Set THR automatically at every boot (build u on; works without a PC)',
+    athTitle: 'Automatic trigger level (THR)', athK: 'Times the noise', athGo: 'Set it now', athAsk: 'Measure the noise and set THR of all four channels (about 2 s)? The present THR values are replaced.', athNote: 'THR = baseline + (width of the noise x this factor), at least baseline + 150. If you save a THR set by hand with "Save to board", the automatic setting at boot is switched OFF and the saved value is used. "Set it now" takes about 2 s and sets the counts back to 0.',
+    athDone: 'The board has set THR by itself: {list}', athKept: 'unchanged: {list}', athStop: 'The automatic THR setting did not finish ({why}); THR is unchanged.', athOff: 'A THR set by hand was saved, so the automatic THR at boot is now OFF (Settings tab turns it on again).',
+    athWhy: { SAT: 'input at the top', HAND: 'set by hand', FAIL: 'no samples' }, athHigh: 'CH{m} is still very noisy. Check for light.',
+    hdSat: 'CH{m}: HV and signal of the cable may be swapped', hdSatSub: 'The input is stuck at the top of the range. A short or strong light looks the same. Switch the power off, then check that the cable joins pin 1 to 1, 2 to 2 and 3 to 3.', hdNone: 'CH{m}: no head seems to be connected', hdNoneSub: 'The TEST pulse is seen, but not the noise of a SiPM. Check the cable. For a channel you do not use, untick it in "Channels that trigger" (Settings) and this message goes away.', hdHide: 'Close',
+    bdTitle: 'Records of the board', bdLead: 'What the board has checked and kept by itself, also while no PC was connected.', hdTitle: 'Head connections', hdCols: ['CH', 'verdict', 'baseline', 'noise', 'TEST height', 'noise / TEST'], hdSt: { OK: 'head connected', NOHEAD: 'no head?', SAT: 'stuck at the top (swapped?)', UNKNOWN: 'not yet (the self-test about 1 min after a boot decides)' },
+    stTitle: 'Self-test', stGo: 'Test now', stRun: 'running (about 20 s)', stNone: 'not yet', stOk: 'nothing found', stNoRef: 'no reference to compare with yet (all channels react)', stWarn: 'please check: {w}', stBoard: 'board', stOffNow: 'the automatic self-test is OFF',
+    alTitle: 'Alarm records', alGet: 'Read again', alClr: 'Clear the records', alClrAsk: 'This deletes all alarm records kept on the board and cannot be undone. Delete them?', alNo: 'no records', alCols: ['when', 'what', 'CH', 'duration', 'highest rate'], alBoot: 'date unknown ({s} after boot)', alOpen: ' (open)',
+    alKind: { LIGHT: 'light leak suspected', LOW: 'THR inside the noise', NOISY: 'noisy', STUCK: 'stuck at the top', QUIET: 'noise gone (unplugged?)', SILENT: 'no reaction', HV: 'HV fault', RATE: 'rate jumped' },
+    sdStop: 'The SD card is not being written. Next try in {s} s. If this goes on, check the free space and the card.',
     setOutTitle: 'Display, sound, vibration, SD', swSD: 'SD logging', swOLED: 'OLED display', swLED: 'LEDs', swBUZZER: 'Buzzer', swVIB: 'Vibration', swFIT: 'Pulse-height template fit (FIT4, build h on)', swAUTOVTH: 'Set VTH automatically at every boot (build m on; works without a PC)',
     hSrc: 'Height', hSrcMax: 'Max method', hSrcFit: 'Template fit (FIT4)', hFitPartial: 'Fitted heights exist for only {m} of the {n} events in these histograms. No rate is shown for the fit; counts only.', hSrcNoFit: 'No fitted heights yet. Turn on "Pulse-height template fit" in the Settings tab (firmware build h or later).',
     beepTitle: 'Buzzer pitch', low: 'Low', high: 'High', length: 'Length', beepTest: 'Test beep', beepCur: 'board: {a}-{b} Hz, {c} ms',
@@ -373,7 +393,7 @@ const S = {
   meas: { src: null, coin: null, mask: null },          // MEAS4
   dev: null, test: null, time: null, beep: null, vibms: null, ledcfg: null,
   cfgGot: 0, avDismissed: false,
-  sw: { SD: null, OLED: null, LED: null, BUZZER: null, VIB: null, FIT: null, AUTOVTH: null },
+  sw: { SD: null, OLED: null, LED: null, BUZZER: null, VIB: null, FIT: null, AUTOVTH: null, AUTOTHR: null },
   rw4: { cfg: null, stat: null, bytes: 0, n: 0, x: 0, nz: 0, bad: 0 },   // RAW4 diagnostics (build o); per connection
   run: null,               // statistics of this run (newRun)
   lcShow: [true, true, true, true, true, true],         // light curve: CH1-4, total, >=2ch
@@ -514,6 +534,7 @@ function onLine(line) {
     return;
   }
   if (line.startsWith('BUSY4,')) { log(line, 'wn'); S.busySeen = true; return; }     // build n: refused while AUTO_VTH runs
+  if (onBoardLine(line)) return;                                                     // build u: head verdict, automatic THR, self-test, alarm records
   if (line.startsWith('AUTOVTH4')) {
     log(line);
     const p = line.split(',');
@@ -540,6 +561,7 @@ function onLine(line) {
         run.end = () => { clearInterval(run.poll); if (autoVthRun === run) autoVthRun = null; $('autoVthSt').textContent = ''; renderStatus(); };
         $('autoVthSt').textContent = t('avFwRunning'); renderStatus();
       } else if (p[1] === 'IDLE' && autoVthRun && autoVthRun.fw && autoVthRun.observed) autoVthRun.end();
+      if (p[1] === 'IDLE' && S.busySeen) { S.busySeen = false; if (S.mode) applyScopeWant(); }      // refused during an AUTO_THR without a VTH part
       renderState();
     }
     return;
@@ -663,7 +685,8 @@ function healthText(A) {
 }
 function renderHealth() {
   const H = S.hc, A = S.mode && !H.idle ? H.alarm : null, el = $('mAlarm');
-  el.hidden = !A; document.title = (A && !A.soft ? '⚠ ' : '') + (isDemo() ? '[DEMO] ' : '') + PAGE_TITLE;
+  el.hidden = !A || (A.kind === 'stuck' && A.chs.every(c => headChs('SAT').includes(c)));      // the head banner says the same with more help
+  document.title = (A && !A.soft ? '⚠ ' : '') + (isDemo() ? '[DEMO] ' : '') + PAGE_TITLE;
   if (A) {
     el.className = 'f4-banner ' + (A.soft ? 'soft' : 'alarm');
     $('mAlarmTxt').textContent = healthText(A);
@@ -674,6 +697,74 @@ function renderHealth() {
 function healthAccept() {                   // e.g. a source was moved closer on purpose: learn 'normal' again
   const H = S.hc; if (H.alarm) keepLine(`### ALARM (console) taken as normal by the user ${new Date().toISOString()} kind=${H.alarm.kind}`);
   Object.assign(H, { ref: null, alarm: null, bad: null, badMs: null, okMs: null, h: [], ev: [] }); renderHealth();
+}
+
+// ---------------------------------------------------------------- what the board finds by itself (firmware build u): head verdict, automatic THR, self-test, alarm records
+// HEAD4 is the first line only build u sends, so it is also the sign to ask for the alarm records. Older firmware: nothing of this appears.
+const newBoard = () => ({ head: [null, null, null, null], hide: '', k: null, athr: [], self: null, cfg: null, alarms: new Map(), known: false });
+S.bd = newBoard();
+function onBoardLine(line) {
+  const p = line.split(','), B = S.bd, c = +p[1] - 1;
+  switch (p[0]) {
+    case 'HEAD4':        // HEAD4,<ch>,<UNKNOWN|OK|NOHEAD|SAT>,<baseline>,<noise|->,<TEST height|->,<ratio|->,<s since boot>,<channel enabled>
+      log(line); keepLine(line); if (!(c >= 0 && c < 4) || p.length < 9) return true;
+      B.head[c] = { st: p[2], base: p[3], sd: p[4], s: p[5], r: p[6] };
+      if (!B.known) { B.known = true; send('GET_ALARMS'); }
+      renderHead(); renderBoard(); renderHealth(); return true;
+    case 'AUTOTHR4_BEGIN': log(line); B.athr = []; return true;
+    case 'AUTOTHR4':     // AUTOTHR4,<ch>,<baseline>,<noise>,<THR>,<OK|MIN|HIGH|SAT|HAND|FAIL>,<THR before>,<samples>
+      log(line); keepLine(line); if (c >= 0 && c < 4) B.athr[c] = { thr: +p[4], code: p[5] }; return true;
+    case 'AUTOTHR4_END': {   // AUTOTHR4_END,<mask of channels set>,<K>,<0 done | 1 stopped | 2 cancelled>,<reason>
+      log(line); keepLine(line); document.querySelectorAll('.f4-msg[data-key^="ath"]').forEach(x => x.remove());
+      if (p[3] !== '0') notice(t('athStop', { why: p[4] || '?' }), true, 'ath');
+      else {
+        const set = [], kept = [], high = []; B.athr.forEach((a, k) => { if (!a) return; if (+p[1] >> k & 1) set.push(`CH${k + 1} ${a.thr}`); else kept.push(`CH${k + 1} (${t('athWhy')[a.code] || a.code})`); if (a.code === 'HIGH') high.push(k + 1); });
+        if (set.length || kept.length) notice([set.length ? t('athDone', { list: set.join(' / ') }) : '', kept.length ? t('athKept', { list: kept.join(' / ') }) : '', high.length ? t('athHigh', { m: high.join(sep()) }) : ''].filter(Boolean).join(' '), !set.length || !!high.length, 'ath');
+      }
+      send('AUTOVTH_STATE'); return true;                                     // a run without the VTH part has no AUTOVTH4_END: ask whether the board is done
+    }
+    case 'SELF4_BEGIN': log(line); keepLine(line); B.self = { run: true }; renderBoard(); return true;
+    case 'SELF4': log(line); keepLine(line); return true;
+    case 'SELF4_END':    // SELF4_END,<OK|WARN|NOREF|RECHECK|STOPPED>,<mask>,<board flags>, ...
+      log(line); keepLine(line); B.self = p[1] === 'RECHECK' ? { run: true } : p[1] === 'STOPPED' ? null : { res: p[1], mask: +p[2], brd: +p[3], at: Date.now() }; renderBoard(); return true;
+    case 'SELFCFG4':     // SELFCFG4,<ON|OFF>,<hours>,<state>,<reference 0/1>,<s to the next|->,<last result|NONE>,<last mask>,<last board flags>
+      log(line); B.cfg = { on: p[1] === 'ON' }; if (p[3] === 'RUNNING') B.self = { run: true }; else if (/^(OK|WARN|NOREF)$/.test(p[6]) && !(B.self && B.self.at)) B.self = { res: p[6], mask: +p[7], brd: +p[8] }; renderBoard(); return true;
+    case 'ALARM4': {     // ALARM4,<START|CHANGE|END|LOG>,<no>,<kind>,<channels|->,<start s>,<start UTC|0>,<duration s>,<open>,<normal rate>,<highest rate>, ...
+      log(line); if (p[1] !== 'LOG') keepLine(line); if (p.length < 12) return true;
+      B.alarms.set(+p[2], { no: +p[2], kind: p[3], chs: p[4], t0: +p[5], utc: +p[6], dur: +p[7], open: p[8] === '1' && p[1] !== 'END', max: +p[10] }); renderBoard(); return true;
+    }
+    case 'ALARMCFG4': log(line); if (+p[1] === 0) B.alarms.clear(); renderBoard(); return true;
+    case 'CLOCK4': log(line); keepLine(line); return true;
+  }
+  let m;
+  if ((m = line.match(/^THRK:([\d.]+)$/))) { log(line); B.k = +m[1]; renderBoard(); return true; }
+  // sentences of the firmware that the page says in the user's language (or shows as a banner) instead of as an English notice
+  if (/^### WARN: (CH\d is stuck at the top|noise above )/.test(line)) { log(line, 'wn'); return true; }
+  if ((m = line.match(/^### WARN: SD: the log is not being written; next try in (\d+) s/))) { log(line, 'wn'); document.querySelectorAll('.f4-msg[data-key="sdstop"]').forEach(x => x.remove()); notice(t('sdStop', { s: m[1] }), true, 'sdstop'); return true; }
+  if (line.startsWith('### SAVE_CFG: a THR was set by hand')) { log(line); notice(t('athOff'), false, 'athoff'); return true; }
+  return false;
+}
+const sep = () => lang === 'ja' ? '・' : ', ';
+const headChs = st => [0, 1, 2, 3].filter(c => S.bd.head[c] && S.bd.head[c].st === st && (S.meas.mask == null || S.meas.mask >> c & 1));
+function renderHead() {
+  const sat = S.mode ? headChs('SAT') : [], none = S.mode ? headChs('NOHEAD') : [], key = none.join(), el = $('mHead'), two = sat.length > 0;
+  const showNone = none.length > 0 && S.bd.hide !== key; el.hidden = !two && !showNone; if (el.hidden) return;
+  const N = a => a.map(c => c + 1).join(sep());
+  el.className = 'f4-banner ' + (two ? 'alarm' : 'soft');
+  $('mHeadTxt').textContent = [two ? t('hdSat', { m: N(sat) }) : '', showNone ? t('hdNone', { m: N(none) }) : ''].filter(Boolean).join(' / ');
+  $('mHeadSub').textContent = [two ? t('hdSatSub') : '', showNone ? t('hdNoneSub') : ''].filter(Boolean).join(' ');
+  $('mHeadOk').hidden = two || !showNone;
+}
+const durTxt = s => s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.floor(s / 60 % 60)} min` : s >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${Math.round(s)} s`;
+function renderBoard() {
+  const B = S.bd, on = !!S.mode && B.known; $('sBoard').hidden = !on; $('sAthr').hidden = !(S.mode && B.k != null);
+  if (B.k != null) { setIdle($('sThrK'), B.k); $('sThrKCur').textContent = t('boardNow', { v: B.k + ' σ' }); }
+  if (!on) return;
+  $('sHeads').innerHTML = `<tr>${t('hdCols').map(x => `<th>${x}</th>`).join('')}</tr>` + B.head.map((h, c) => `<tr><td>CH${c + 1}</td>` + (h ? `<td>${esc(t('hdSt')[h.st] || h.st)}</td><td>${esc(h.base)}</td><td>${esc(h.sd)}</td><td>${esc(h.s)}</td><td>${esc(h.r)}</td>` : '<td>--</td><td></td><td></td><td></td><td></td>') + '</tr>').join('');
+  const X = B.self, who = X && !X.run ? [...[0, 1, 2, 3].filter(c => X.mask >> c & 1).map(c => 'CH' + (c + 1)), ...(X.brd ? [t('stBoard')] : [])].join(sep()) : '';
+  $('sSelf').textContent = (!X ? t('stNone') : X.run ? t('stRun') : X.res === 'OK' ? t('stOk') : who ? t('stWarn', { w: who }) : t('stNoRef')) + (X && X.at ? ` · ${new Date(X.at).toLocaleTimeString()}` : '') + (B.cfg && !B.cfg.on ? ' · ' + t('stOffNow') : '');
+  const L = [...B.alarms.values()].sort((a, b) => b.no - a.no).slice(0, 16);
+  $('sAlarms').innerHTML = !L.length ? `<tr><td>${t('alNo')}</td></tr>` : `<tr>${t('alCols').map(x => `<th>${x}</th>`).join('')}</tr>` + L.map(a => `<tr><td>${a.utc ? new Date(a.utc * 1000).toLocaleString() : t('alBoot', { s: durTxt(a.t0) })}</td><td>${esc(t('alKind')[a.kind] || a.kind)}</td><td>${esc(a.chs === '-' ? '' : a.chs)}</td><td>${durTxt(a.dur)}${a.open ? t('alOpen') : ''}</td><td>${isFinite(a.max) ? rateTxt(a.max) : '?'} /s</td></tr>`).join('');
 }
 
 function onDacRead(line) {
@@ -809,7 +900,7 @@ async function disconnect() {
     try { await port.close(); } catch (_) {}
     S.port = S.writer = S.reader = null;
   }
-  renderStatus();
+  renderStatus(); renderHead(); renderBoard();
 }
 window.addEventListener('beforeunload', (ev) => {
   // the board would keep the scope on (and not count) after the page goes away
@@ -824,9 +915,9 @@ async function onConnected() {
   S.fired = [[], [], [], []]; S.dac = []; S.dacSwap = null; S.dacSwapSrc = null; renderDac();
   S.vscan.forEach((v, c) => { v.pts = []; v.running = false; v.cross = v.quiet = null; renderVscan(c); });
   S.fwKind = null; S.meas = { src: null, coin: null, mask: null }; S.dev = S.test = S.time = S.beep = S.vibms = S.ledcfg = null; S.cfgGot = 0; S.avDismissed = false;
-  S.sw = { SD: null, OLED: null, LED: null, BUZZER: null, VIB: null, FIT: null, AUTOVTH: null };
+  S.sw = { SD: null, OLED: null, LED: null, BUZZER: null, VIB: null, FIT: null, AUTOVTH: null, AUTOTHR: null };
   S.sd.files = null; S.sd.tmp = []; S.sd.current = null; S.sd.msg = ''; sdAbort();
-  S.run = newRun(); S.lastBoardT = 0; S.hc = newHealth(); $('mLost').hidden = true;
+  S.run = newRun(); S.lastBoardT = 0; S.hc = newHealth(); S.bd = newBoard(); renderHead(); renderBoard(); $('mLost').hidden = true;
   S.rw4 = { cfg: null, stat: null, bytes: 0, n: 0, x: 0, nz: 0, bad: 0 };
   // the log is per connection: a demo session never mixes into a real one
   if (S.save.fh) stopAuto();
@@ -1451,7 +1542,7 @@ function canvasCtx(cvs) {
 const EV_RE = /^\d+ -?\d+ /;
 const isEventLine = s => EV_RE.test(s);
 const EV_HEADER = '### Event Time[us] ADC Deadtime[us] Temp[C] Hum[%] Press[hPa] Dig1 Dig2 Dig3 Ana1 Ana2 Ana3 Mask H1 H2 H3 H4 F1 F2 F3 F4 Dt1[us] Dt2[us] Dt3[us] Dt4[us]';
-const SW_KEYS = ['SD', 'OLED', 'LED', 'BUZZER', 'VIB', 'FIT', 'AUTOVTH'];
+const SW_KEYS = ['SD', 'OLED', 'LED', 'BUZZER', 'VIB', 'FIT', 'AUTOVTH', 'AUTOTHR'];
 
 function onMeasLine(line) {
   let m;
@@ -1495,7 +1586,7 @@ function onMeasLine(line) {
   if (line.startsWith('RAWCFG4,')) { log(line); const p = line.split(','); S.rw4.cfg = { mode: p[1], n: +p[2], noise: +p[3] }; renderRaw(); return true; }
   if (line.startsWith('RAWSTAT4,')) { log(line); const p = line.split(',').slice(1).map(Number); S.rw4.stat = { seen: p[0], q: p[1], sent: p[2], dq: p[3], dh: p[4], nz: p[5], nd: p[6], inq: p[7] }; renderRaw(); return true; }
   if (line.startsWith('FIT4,')) { log(line); onFitLine(line); return true; }
-  if ((m = line.match(/^(SD|OLED|LED|BUZZER|VIB|FIT|AUTOVTH):(ON|OFF)$/))) { log(line); S.sw[m[1]] = m[2] === 'ON'; renderSet(); return true; }
+  if ((m = line.match(/^(SD|OLED|LED|BUZZER|VIB|FIT|AUTOVTH|AUTOTHR):(ON|OFF)$/))) { log(line); S.sw[m[1]] = m[2] === 'ON'; renderSet(); return true; }
   if ((m = line.match(/^LEDCFG:(\d+),(\d+),(FLAT|HEIGHT),(\d)$/))) { log(line); S.ledcfg = { level: +m[1], ms: +m[2], mode: m[3], min: +m[4] }; renderSet('led'); renderStatus(); return true; }
   if ((m = line.match(/^BEEP:(\d+),(\d+),(\d+)$/))) { log(line); S.beep = { min: +m[1], max: +m[2], ms: +m[3] }; renderSet('beep'); return true; }
   if ((m = line.match(/^VIBMS:(\d+),(\d+)$/))) { log(line); S.vibms = { min: +m[1], max: +m[2] }; renderSet('vib'); return true; }
@@ -2557,8 +2648,9 @@ function renderSet(what) {
   $('sCoinCur').textContent = M.coin != null ? t('boardNow', { v: M.coin + ' µs' }) : '';
   [...$('sMask').querySelectorAll('input')].forEach((x, c) => { x.checked = M.mask == null || !!(M.mask & (1 << c)); });
   $('sMaskCur').textContent = M.mask != null ? t('boardNow', { v: 'CH ' + maskTxt(M.mask) }) : '';
+  renderHead(); renderBoard();
   [...$('sSw').children].forEach(d => {
-    const v = S.sw[d.dataset.k];
+    const v = S.sw[d.dataset.k]; if (d.dataset.k === 'AUTOTHR') d.hidden = v == null;      // older firmware does not know it
     d.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(v != null && v === (b.dataset.v === 'ON'))));
   });
   const Lc = S.ledcfg;
@@ -2677,7 +2769,7 @@ class DemoBoard {
     this.fwName = legacy ? '4ch-console-demo' : '4ch-demo';
     // ---- measuring firmware part
     this.meas = { cmp: false, coin: 100, mask: 15 };
-    this.sw = { SD: true, OLED: true, LED: true, BUZZER: false, VIB: true, FIT: false, AUTOVTH: true };
+    this.sw = { SD: true, OLED: true, LED: true, BUZZER: false, VIB: true, FIT: false, AUTOVTH: true, AUTOTHR: true }; this.thrK = 10; this.alarmDemo = true;
     this.beep = [500, 4000, 25]; this.vib = [20, 120]; this.led = [24, 80, 'FLAT', 1];
     this.test = { left: 0, ms: 100, next: 0 };
     this.evRate = [0, 0, 1.5, 3]; this.coinRate = 0.12;   // events/s per channel (CH3 / CH4 have SiPMs); CH3+CH4 together /s
@@ -2743,7 +2835,9 @@ class DemoBoard {
     this.measLine(); this.devLine(); this.testLine();
     for (const k of SW_KEYS) this.swLine(k);
     this.beepLine(); this.vibLine(); this.ledLine(); this.timeLine();
+    this.out('SELFCFG4,ON,24,IDLE,1,86000,OK,0,0'); this.out('THRK:' + this.thrK.toFixed(1)); this.headLines();
   }
+  headLines() { for (let c = 0; c < 4; c++) this.out(`HEAD4,${c + 1},OK,${this.base(c).toFixed(1)},52.0,111.0,0.468,76.0,${this.meas.mask >> c & 1}`); }
   setSd(on) {
     if (on && !this.sw.SD) {
       const idx = Math.max(0, ...Object.keys(this.sdFiles).map(n => +(n.match(/^LOG(\d+)\.TXT$/) || [0, 0])[1])) + 1;
@@ -2800,9 +2894,27 @@ class DemoBoard {
       res.forEach((v, k) => setTimeout(() => { this.cfg[k].vth = v; this.out(`AUTOVTH4,${k + 1},${v - 20},${v},OK,1`); this.out(`CFG4,${k + 1},${v}.0,${this.cfg[k].ofs}.0,${this.cfg[k].thr}`); }, 1200 * (k + 1)));
       setTimeout(() => this.out('AUTOVTH4_END,15,5000,0,all-ok'), 1200 * 5);
     }
+    else if (u === 'AUTO_THR') {
+      this.out('AUTOTHR4_BEGIN');
+      setTimeout(() => {
+        for (let c = 0; c < 4; c++) { const b = this.base(c), q = this.thrK * this.sd[c], old = this.cfg[c].thr; this.cfg[c].thr = Math.round(b + Math.max(150, q)); this.out(`AUTOTHR4,${c + 1},${b.toFixed(1)},${this.sd[c].toFixed(1)},${this.cfg[c].thr},${q > 150 ? 'OK' : 'MIN'},${old},40001`); }
+        this.out(`AUTOTHR4_END,15,${this.thrK.toFixed(1)},0,all-set`);
+        this.cfg.forEach((x, c) => this.out(`CFG4,${c + 1},${x.vth.toFixed(1)},${x.ofs.toFixed(1)},${x.thr}`)); this.cmdMeas('RESET', 'RESET');
+      }, 2000);
+    }
+    else if (u.startsWith('SET_THR_K:') || u === 'GET_THR_K') { const k = +u.slice(10); if (k >= 4 && k <= 20) this.thrK = k; this.out('THRK:' + this.thrK.toFixed(1)); }
+    else if (u === 'GET_HEADS') this.headLines();
+    else if (u === 'SELFTEST') {
+      this.out('SELF4_BEGIN,CMD,400,40');
+      setTimeout(() => { for (let c = 1; c <= 4; c++) this.out(`SELF4,${c},111.20,3.60,${this.base(c - 1).toFixed(1)},52.00,400,110.00,${this.base(c - 1).toFixed(1)},52.00,10.0,OK,0`); this.out('SELF4_END,OK,0,0,28.70,28.70,26.50,26.50,1015.80,16800'); this.headLines(); }, 3000);
+    }
+    else if (u === 'GET_ALARMS' || u === 'ALARMS_CLEAR') {
+      if (u === 'ALARMS_CLEAR') this.alarmDemo = false; else if (this.alarmDemo) this.out('ALARM4,LOG,1,RATE,-,451.9,0,29.0,0,1.2,117.7,1.6');
+      this.out(`ALARMCFG4,${this.alarmDemo ? 1 : 0},NORMAL,-,FLASH,1`);
+    }
     else if (u === 'AUTO_VTH_STOP') { this.out('AUTOVTH4_END,0,0,1,stopped'); }
     else if (u === 'AUTOVTH_STATE') { this.out('AUTOVTH4_STATE,IDLE,0,0,15,0,OK,all-ok,0,0,5000,1'); }
-    else if ((m = u.match(/^(SET|GET)_(SD|OLED|LED|BUZZER|VIB|FIT|AUTOVTH)(?::(ON|OFF))?$/))) {
+    else if ((m = u.match(/^(SET|GET)_(SD|OLED|LED|BUZZER|VIB|FIT|AUTOVTH|AUTOTHR)(?::(ON|OFF))?$/))) {
       if (m[1] === 'SET' && m[3]) { if (m[2] === 'SD') this.setSd(m[3] === 'ON'); else this.sw[m[2]] = m[3] === 'ON'; }
       this.swLine(m[2]);
     }
@@ -3109,6 +3221,12 @@ function init() {
   // RESET_CFG of the measuring firmware also resets the switches but reports only MEAS4: ask for the rest
   $('btnResetCfg').onclick = () => { if (confirm(t('resetConfirm'))) { send('RESET_CFG'); if (S.fwKind === 'meas') send('GET_CFG'); } };
   $('btnAutoVth').onclick = autoVth;
+  $('mHeadOk').onclick = () => { S.bd.hide = headChs('NOHEAD').join(); renderHead(); };
+  $('sThrKSet').onclick = () => { const k = Math.round(+$('sThrK').value * 10) / 10; if (k >= 4 && k <= 20) send('SET_THR_K:' + k); else setIdle($('sThrK'), S.bd.k); };
+  $('sAthrGo').onclick = () => { if (confirm(t('athAsk') + ' ' + t('resetConfirm2'))) send('AUTO_THR'); };
+  $('sSelfGo').onclick = () => send('SELFTEST');
+  $('sAlGet').onclick = () => { S.bd.alarms.clear(); send('GET_ALARMS'); };
+  $('sAlClr').onclick = () => { if (confirm(t('alClrAsk'))) send('ALARMS_CLEAR'); };
   $('btnAutoStop').onclick = () => autoVthStop(true);
   $('aVthGo').onclick = autoVth;
   $('aVthLater').onclick = () => { S.avDismissed = true; renderAutoBanner(); };

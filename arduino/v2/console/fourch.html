@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@600;700&display=swap">
   <link rel="stylesheet" href="assets/css/console.css?v=20261223">
-  <link rel="stylesheet" href="assets/css/fourch.css?v=20261226a">
+  <link rel="stylesheet" href="assets/css/fourch.css?v=20261226b">
 </head>
 <!-- 4ch 基板（cosmic-ray-detector-4ch）のコンソール。相手のファームは 4ch リポジトリの firmware/fourch（計測用）か
      firmware/fourch_console（調整だけの旧版）。プロトコルはそれぞれのスケッチの先頭のコメントが正。
@@ -47,6 +47,7 @@
   <div class="f4-recbar" id="recBar" hidden><i></i><b class="num" id="recOn"></b><span id="recSt"></span><button type="button" class="btn btn-line btn-sm" id="recStop" data-t="autoStop"></button></div>
   <div class="f4-banner alarm" id="mLost" role="alert" hidden><b data-t="recLost"></b><button type="button" class="btn btn-line btn-sm" id="mLostX">OK</button></div>
   <div class="f4-banner alarm" id="mAlarm" role="alert" hidden><div><b id="mAlarmTxt"></b><small id="mAlarmSub"></small></div><button type="button" class="btn btn-line btn-sm" id="mAlarmOk" data-t="hcAccept"></button></div>
+  <div class="f4-banner alarm" id="mHead" role="alert" hidden><div><b id="mHeadTxt"></b><small id="mHeadSub"></small></div><button type="button" class="btn btn-line btn-sm" id="mHeadOk" data-t="hdHide"></button></div>
 
   <div id="runBanners">
     <div class="f4-banner warn" id="mPaused" hidden><span id="mPausedTxt"></span><button type="button" class="btn btn-line btn-sm" id="mScopeOff" data-t="scopeStop">オシロを止める</button></div>
@@ -288,6 +289,13 @@
       <div class="f4-box">
         <h2 data-t="setOutTitle">表示・音・振動・SD</h2>
         <div class="f4-switches" id="sSw"></div>
+        <div id="sAthr" hidden>
+          <h3 data-t="athTitle">しきい値（THR）の自動決定</h3>
+          <div class="f4-ctl-row"><span class="f4-lbl" data-t="athK">雑音の何倍か</span><input type="number" id="sThrK" min="4" max="20" step="0.5" data-need-meas><span class="unit">σ</span>
+            <button type="button" class="btn btn-line btn-sm" id="sThrKSet" data-t="set" data-need-meas>設定</button>
+            <button type="button" class="btn btn-line btn-sm" id="sAthrGo" data-t="athGo" data-need-meas>いま合わせる</button><span class="f4-hint" id="sThrKCur"></span></div>
+          <p class="f4-hint" data-t="athNote"></p>
+        </div>
         <h3 data-t="beepTitle">ブザーの音の高さ</h3>
         <div class="f4-ctl-row"><span class="f4-lbl" data-t="low">低い</span><input type="number" id="sBeepMin" min="50" max="20000" step="10" data-need-meas><span class="unit">Hz</span>
           <span class="f4-lbl" data-t="high">高い</span><input type="number" id="sBeepMax" min="51" max="20000" step="10" data-need-meas><span class="unit">Hz</span></div>
@@ -319,6 +327,19 @@
         <h3 data-t="timeTitle">時刻</h3>
         <div class="f4-ctl-row"><span class="f4-hint" id="sTime">--</span><button type="button" class="btn btn-line btn-sm" id="sTimeSet" data-t="timeSend" data-need-meas>PC の時刻を送る</button></div>
         <p class="f4-hint" data-t="timeNote"></p>
+      </div>
+
+      <div class="f4-box f4-wide" id="sBoard" hidden>
+        <h2 data-t="bdTitle">基板の記録</h2>
+        <p class="f4-hint" data-t="bdLead"></p>
+        <h3 data-t="hdTitle">ヘッドのつなぎ方</h3>
+        <table class="f4-dac" id="sHeads"></table>
+        <h3 data-t="stTitle">自己診断</h3>
+        <div class="f4-ctl-row"><span id="sSelf">--</span><button type="button" class="btn btn-line btn-sm" id="sSelfGo" data-t="stGo" data-need-meas>いま診断する</button></div>
+        <h3 data-t="alTitle">警報の記録</h3>
+        <table class="f4-dac" id="sAlarms"></table>
+        <div class="f4-ctl-row"><button type="button" class="btn btn-line btn-sm" id="sAlGet" data-t="alGet" data-need-meas>読み直す</button>
+          <button type="button" class="btn btn-line btn-sm" id="sAlClr" data-t="alClr" data-need-meas>記録を消す</button></div>
       </div>
 
       <div class="f4-box">
@@ -355,6 +376,6 @@
   <div class="f4-recbtn"><button type="button" class="btn btn-line" id="recCancel" data-t="recCancel"></button><button type="button" class="btn btn-primary" id="recGo" data-t="recGo"></button></div>
 </dialog>
 
-<script src="assets/js/fourch.js?v=20261226b"></script>
+<script src="assets/js/fourch.js?v=20261226c"></script>
 </body>
 </html>

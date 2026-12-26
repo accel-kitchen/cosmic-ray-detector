@@ -235,6 +235,8 @@ body.fourch { background: var(--paper); }
 .f4-banner.soft { background: #FBEFC9; color: var(--ink); font-size: 14px; }
 .f4-banner.alarm > :first-child, .f4-banner.soft > :first-child { flex: 1 1 320px; }
 .f4-banner small { display: block; margin-top: 2px; font-size: 12.5px; }
+.f4-banner .btn[hidden], #sAthr[hidden], #sBoard[hidden], .f4-switches > [hidden] { display: none; }
+#sHeads :is(th, td):nth-child(2), #sAlarms :is(th, td):nth-child(2) { text-align: left; }
 .f4-banner.alarm .btn { background: #fff; color: var(--ink); border-color: #fff; }
 .f4-recbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 7px 12px; margin-bottom: 12px; border-radius: var(--r); background: var(--paper-2); font-size: 13px; }
 .f4-recbar i { width: 10px; height: 10px; border-radius: 50%; background: var(--coral-2); animation: f4rec 1.6s infinite; }
