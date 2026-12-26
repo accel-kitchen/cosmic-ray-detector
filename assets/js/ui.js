@@ -1239,7 +1239,7 @@ function scopeStats() {
 function renderScopeBadge() {
   const el = $('scopeBadge');
   // v2.1 はオシロ中も計数が止まらないので、残っていても知らせることはない（core が OFF にする）
-  const on = scope.deviceOn && state.isConnected && !scope.active && modelProfile.scopePausesCount;
+  const on = scope.deviceOn && state.isConnected && !scope.active && scopePauses();
   el.hidden = !on;
   if (!on) return;
   const since = scope.deviceOnSinceMs ? formatTime(Date.now() - scope.deviceOnSinceMs) : '';
@@ -1253,8 +1253,8 @@ function renderScopeState() {
   if (!scope.active) { el.textContent = ''; return; }
   if (!state.isConnected) {
     el.innerHTML = `<span class="mode-text">${esc(t('scope.title'))} · ${esc(t('common.notConnected'))}</span>`;
-  } else if (scope.deviceOn && !modelProfile.scopePausesCount) {
-    // v2.1: the DMA keeps running, so counting goes on while the scope is open
+  } else if (scope.deviceOn && !scopePauses()) {
+    // v2.1, and v2 from firmware 2026-12-26 on its own input: the DMA keeps running, so counting goes on while the scope is open
     el.innerHTML = `<span class="mode-text">${esc(t('scope.title'))} · ${esc(t('scope.countingGoesOn'))}</span>`;
   } else if (scope.deviceOn) {
     const since = scope.deviceOnSinceMs ? formatTime(Date.now() - scope.deviceOnSinceMs) : '';
@@ -1319,7 +1319,7 @@ async function openScope() {
   if (lsGet('consoleScopeNoConfirm') !== '1') {
     const ok = await askConfirm({
       title: t('scope.confirmTitle'),
-      body: t('scope.confirmBody'),
+      body: t(modelProfile.scopePausesCount && !scopePauses() ? 'scope.confirmBodyGoesOn' : 'scope.confirmBody'),
       ok: t('scope.confirmOk'),
       skipKey: 'consoleScopeNoConfirm',
     });

@@ -161,7 +161,7 @@ python -m http.server 8000</code></pre>
           <rect class="fill-dead" x="196" y="58" width="22" height="22"/><line class="ln-thick" x1="196" y1="46" x2="196" y2="80"/><circle class="fill-ink" cx="196" cy="44" r="4"/>
           <rect class="fill-dead" x="268" y="58" width="22" height="22"/><line class="ln-thick" x1="268" y1="46" x2="268" y2="80"/><circle class="fill-ink" cx="268" cy="44" r="4"/>
           <rect class="fill-dead" x="350" y="40" width="150" height="40"/>
-          <text class="t-s t-c" x="425" y="30">オシロスコープ中（計数停止）</text>
+          <text class="t-s t-c" x="425" y="30">オシロスコープ中（計数が止まる場合）</text>
           <rect class="fill-dead" x="560" y="58" width="22" height="22"/><line class="ln-thick" x1="560" y1="46" x2="560" y2="80"/><circle class="fill-ink" cx="560" cy="44" r="4"/>
           <rect class="fill-dead" x="668" y="58" width="22" height="22"/><line class="ln-thick" x1="668" y1="46" x2="668" y2="80"/><circle class="fill-ink" cx="668" cy="44" r="4"/>
         </g>
@@ -238,8 +238,9 @@ python -m http.server 8000</code></pre>
         <a class="shot-frame" href="assets/img/manual/scope-confirm.webp" target="_blank" rel="noopener"><img src="assets/img/manual/scope-confirm.webp" width="520" height="340" alt="オシロスコープを開くときの確認" loading="lazy"></a>
       </figure>
       <div class="note note-warn" style="margin:0"><svg class="i"><use href="#i-alert"/></svg><div>
-        <b>開いている間は計数が止まります（v2.1 を除く）</b>
-        <p>上の帯に「計数停止中 mm:ss」が出ます。止まっていた時間はデッドタイムに入るので、平均カウントレートは正しいままです。<span class="ui">閉じて計数に戻る</span>（または <kbd>Esc</kbd>）で戻ります。操作しなくても自動では閉じません（2026-12-19 以降。以前は 10 分で閉じていました）。開いている間は計数が止まったままなので、終わったら必ず閉じてください。</p>
+        <b>ファームによっては、開いている間は計数が止まります</b>
+        <p>v2.1 と、v2 の 2026-12-26 以降のファームは、自分の波形を見ている間も数え続けます。v2 で外部 1〜3 の入力を選んだときと、それより古い v2 のファーム、OTAMA、OWAN では止まります。</p>
+        <p>止まっているときは、上の帯に「計数停止中 mm:ss」が出ます。止まっていた時間はデッドタイムに入るので、平均カウントレートは正しいままです。<span class="ui">閉じて計数に戻る</span>（または <kbd>Esc</kbd>）で戻ります。操作しなくても自動では閉じません（2026-12-19 以降。以前は 10 分で閉じていました）。開いている間は計数が止まったままなので、終わったら必ず閉じてください。</p>
       </div></div>
     </div>
     <figure class="shot">
@@ -259,7 +260,7 @@ python -m http.server 8000</code></pre>
         <span class="pin" style="left:1.8%;top:88.5%">12</span>
       </a>
       <ol class="legend">
-        <li><span class="n">1</span><span><b>計数停止中</b> — 止まっている時間（v2.1 では計数は止まらない）</span></li>
+        <li><span class="n">1</span><span><b>計数停止中</b> — 止まっている時間（計数が続く機種とファームでは「計数は続いています」）</span></li>
         <li><span class="n">2</span><span><b>閉じて計数に戻る</b>（v2.1 は <span class="ui">閉じてカウントの画面に戻る</span>）— 画面にいつも出ている</span></li>
         <li><span class="n">3</span><span><b>入力</b> — 自分（A0）と外部 1〜3 の切り替え（v2 と OTAMA だけ）</span></li>
         <li><span class="n">4</span><span><b>トリガー / 連続</b> — しきい値を超えたときに撮るか、撮り続けるか</span></li>
@@ -737,7 +738,7 @@ df = pd.read_csv(path, sep='\t', comment='#', header=None, names=cols)</code></p
     <div class="cmd"><div class="syntax">GET_THRESH</div>
       <p>今の信号しきい値と PWM duty を <code>THRESH:&lt;sig&gt; DUTY:&lt;duty&gt;</code> で返します。</p></div>
     <div class="cmd"><div class="syntax">SET_THRESH:&lt;signal&gt;</div>
-      <p>Analog / Dual で使う信号しきい値を 0〜4095 で設定します。例: <code>SET_THRESH:1200</code>。</p>
+      <p>Analog / Dual で使う信号しきい値を 0〜4095 で設定します。例: <code>SET_THRESH:1200</code>。v2 の 2026-12-26 以降のファームは、この値を次の起動でも使います（<code>AUTO_THRESH</code> を送ると、起動のたびに自動で決める動作に戻ります）。</p>
       <div class="note"><svg class="i"><use href="#i-info"/></svg><div><p>v1 の 2 つの引数（<code>SET_THRESH:sig,rst</code>）はなくなりました。リセットのしきい値は回路が受け持ちます。</p></div></div></div>
     <div class="cmd"><div class="syntax">AUTO_THRESH / AUTO_THRESH:&lt;margin&gt;</div>
       <p>A0 のノイズを 100 回（約 1 秒）測り、<strong>最大値 ＋ マージン</strong> を信号しきい値にします。光が入らない状態で実行してください。</p>
@@ -757,7 +758,7 @@ df = pd.read_csv(path, sep='\t', comment='#', header=None, names=cols)</code></p
 
     <h3>オシロスコープ</h3>
     <div class="cmd"><div class="syntax">SET_SCOPE:ON|OFF / GET_SCOPE</div>
-      <p>波形を送るモードを切り替えます。応答は <code>SCOPE:ON</code> / <code>SCOPE:OFF</code>。ON の間は<strong>計数が止まり</strong>、その時間はデッドタイムに入ります。波形は <code>WF,…</code> で始まる行で届きます。</p></div>
+      <p>波形を送るモードを切り替えます。応答は <code>SCOPE:ON</code> / <code>SCOPE:OFF</code>。v2 の 2026-12-26 以降のファームは、自分の波形（<code>SET_SCOPE_CH:0</code>）なら数え続けます。外部の入力を選んだときと古いファームでは、ON の間は<strong>計数が止まり</strong>、その時間はデッドタイムに入ります。波形は <code>WF,…</code> で始まる行で届きます。</p></div>
     <div class="cmd"><div class="syntax">SET_SCOPE_RATE:&lt;n&gt; / GET_SCOPE_RATE</div>
       <p>1 秒に送る波形の数の上限（1〜20、初期値 3）を読む / 設定します。応答は <code>SCOPE_RATE:&lt;n&gt;</code>。</p></div>
     <div class="cmd"><div class="syntax">SET_SCOPE_REARM:&lt;offset&gt; / GET_SCOPE_REARM</div>
@@ -779,7 +780,7 @@ df = pd.read_csv(path, sep='\t', comment='#', header=None, names=cols)</code></p
     <div class="cmd"><div class="syntax">GET_VIB_MS / SET_VIB_MS:&lt;min_ms&gt;,&lt;max_ms&gt;</div>
       <p>振動の長さを読む / 設定します。応答は <code>VIBMS:&lt;min&gt;,&lt;max&gt;</code>（初期値 <code>20,120</code>）。信号が大きいほど長く振動します。範囲: <code>min ≥ 1</code>、<code>min &lt; max ≤ 500</code>。止めるのは <code>loop()</code> 側なので、デッドタイムは増えません。</p></div>
     <div class="cmd"><div class="syntax">VIB_TEST</div>
-      <p>最短・中間・最長で順に振動させます。待っている間は計数が止まりますが、その時間はデッドタイムに入るので計数率は狂いません。</p></div>
+      <p>最短・中間・最長で順に振動させます。v2 の 2026-12-26 以降のファームは、その間も数え続けます。古いファームでは計数が止まりますが、その時間はデッドタイムに入るので計数率は狂いません。</p></div>
 
     <h3>機能のオン / オフ</h3>
     <div class="cmd"><div class="syntax">SET_SD / SET_EXT / SET_OLED / SET_LED / SET_BUZZER / SET_VIB / SET_GPS :ON|OFF</div>

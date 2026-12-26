@@ -66,6 +66,11 @@
   <section class="flash-card" id="cardV2" role="tabpanel" aria-labelledby="tabV2" data-model="v2">
     <h2>v2 基板（ESP32-S3）</h2>
     <p style="margin-top:0"><b>v2.1 の基板には使えません。</b>基板に「v2.1」と印刷されている場合は、上の <b>v2.1</b> のタブを選んでください。LED リング付きの <b>OTAMA（お玉）</b>にも書かないでください（リングが光らなくなります。<b>OTAMA</b> のタブを使ってください）。<b>OWAN（お椀）v1</b> の基板にも書かないでください（同じ ESP32-S3 なので書けてしまいます。<b>v1</b> のタブを使ってください）。</p>
+    <div class="note note-warn" style="margin-bottom:16px"><svg class="i"><use href="#i-alert"/></svg><div>
+      <b>2026-12-26 の版から、信号の大きさ（ADC）が以前より大きく出ます。</b>
+      <p>信号のいちばん高いところを読むようにしたためです（1 台の実測で約 1.4 倍）。以前の記録とは、ADC の値や分布をそのまま比べられません。測定の途中なら、終わってから更新してください。自分で決めたしきい値や、エネルギーへの換算は、更新のあとに合わせ直してください。</p>
+      <p>よくなった点：記録や Bluetooth の送信、波形の表示の間も数え続けるので、数え落としが減ります。</p>
+    </div></div>
     <esp-web-install-button manifest="firmware/manifest-v2.json">
       <button slot="activate" class="btn btn-primary" type="button">
         <svg class="i"><use href="#i-chip"/></svg>v2 の書き込みを始める
