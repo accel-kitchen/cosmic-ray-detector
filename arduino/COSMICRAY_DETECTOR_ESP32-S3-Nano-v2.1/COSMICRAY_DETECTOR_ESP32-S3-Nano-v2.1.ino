@@ -62,7 +62,14 @@
 */
 
 #include <Arduino.h>
+// Serial の中身はボードの設定で変わる。"ESP32S3 Dev Module" は HWCDC（USB-Serial-JTAG）、
+// "Arduino Nano ESP32" は USBCDC（TinyUSB）。USB 送信の手当て（usbWatch）は HWCDC だけのもの。
+#if ARDUINO_USB_MODE && ARDUINO_USB_CDC_ON_BOOT
+#define SERIAL_IS_HWCDC 1
 #include "hal/usb_serial_jtag_ll.h"
+#else
+#define SERIAL_IS_HWCDC 0
+#endif
 #include <Adafruit_SSD1306.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_BME280.h>
@@ -96,7 +103,7 @@
 #error "Tools -> Pin Numbering -> By GPIO number (legacy) を選んでください（review.html FW-04）。"
 #endif
 
-#define FW_VERSION "2.1.2"
+#define FW_VERSION "2.1.3"
 #define BOARD_REV  "v2.1"
 static constexpr int LOG_FORMAT = 3;
 
@@ -404,32 +411,53 @@ void emitf(const char* fmt, ...) {
   emit(buf);
 }
 
+// USB の送信が止まったままになることがある（実機で 1 回。計数は続いていた）。原因は未確認。送信の割り込みは
+// PC が前の分を受け取った合図 (IN_EMPTY) で動くので、合図が失われた場合を疑っている。
+// コアの送信バッファに残りがあるのに 100 ms 減らなければ、FIFO を flush して合図を作り直し、割り込みも許可し直す。
+// 合図をわざと消した試験では、これで動き出した。PC がポートを開いていないだけのときも同じに見えるが、害は無い。
 static bool usbKicked = false;
 static uint32_t statUsbKick = 0, usbRaw = 0, usbEna = 0, usbConf = 0;   // 止まったあと手当てで動き出した回数と、止まったときのレジスタ
+static int usbFree = 0, usbFreeMax = 0;
+#if SERIAL_IS_HWCDC
+void usbWatch() {
+  static unsigned long moveMs = 0, kickMs = 0;
+  const int fr = Serial.availableForWrite();
+  const unsigned long now = millis();
+  if (fr > usbFreeMax) usbFreeMax = fr;
+  if (fr >= usbFreeMax || fr > usbFree) {   // 空、または減った
+    if (usbKicked) { usbKicked = false; statUsbKick++; }
+    usbFree = fr;
+    moveMs = now;
+    return;
+  }
+  if (now - moveMs < 100 || now - kickMs < 100) return;
+  kickMs = now;
+  if (!usbKicked) { usbKicked = true; usbRaw = USB_SERIAL_JTAG.int_raw.val; usbEna = USB_SERIAL_JTAG.int_ena.val; usbConf = USB_SERIAL_JTAG.ep1_conf.val; }
+  usb_serial_jtag_ll_txfifo_flush();
+  usb_serial_jtag_ll_ena_intr_mask(USB_SERIAL_JTAG_INTR_SERIAL_IN_EMPTY);
+}
+#endif
 void serialService() {
-  const size_t used = serTx.used();
-  if (used == 0) { serLastProgressMs = millis(); return; }
+#if SERIAL_IS_HWCDC
+  usbWatch();
+#endif
+  if (serTx.used() == 0) { serLastProgressMs = millis(); return; }
   const int space = Serial.availableForWrite();
   size_t n = serTx.contiguous();
-  if (space <= 0) {
+  if (space <= 0) {   // 一杯。100 ms ごとに 1 バイトだけ試す（write() が USB の部品をつつく）
     // ポートを開いていない間は溜めておかない（v2 の送信タイムアウト 0 と同じ考え方）
     const unsigned long now = millis();
     if (now - serLastProgressMs > 1000) { statTxDrop++; serTx.clear(); }
-    // USB の送信が止まったままになることがある（実機で 1 回。計数は続いていた）。原因は未確認。送信の割り込みは
-    // PC が前の分を受け取った合図 (IN_EMPTY) で動くので、合図が失われた場合を疑っている。100 ms 進まなければ
-    // FIFO を flush して合図を作り直し、write() で割り込みも許可し直す。止まった状態から戻せることは実機で未確認。
-    static unsigned long kickMs = 0;
-    if (now - serLastProgressMs < 100 || now - kickMs < 100 || serTx.used() == 0) return;
-    kickMs = now;
-    if (!usbKicked) { usbKicked = true; usbRaw = USB_SERIAL_JTAG.int_raw.val; usbEna = USB_SERIAL_JTAG.int_ena.val; usbConf = USB_SERIAL_JTAG.ep1_conf.val; }
-    usb_serial_jtag_ll_txfifo_flush();
+    static unsigned long tryMs = 0;
+    if (now - serLastProgressMs < 100 || now - tryMs < 100 || serTx.used() == 0) return;
+    tryMs = now;
     n = 1;
   } else if (n > (size_t)space) n = (size_t)space;
   const size_t w = Serial.write((const uint8_t*)&serTx.buf[serTx.tail & serTx.mask], n);
   serTx.tail += w;
   if (w) {
-    if (usbKicked) { usbKicked = false; statUsbKick++; }
     serLastProgressMs = millis();
+    usbFree = Serial.availableForWrite();
   }
 }
 
