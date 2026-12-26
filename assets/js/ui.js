@@ -75,6 +75,8 @@ function applyModel(skipRender) {
   renderV1Board();
   // 書き込みのページは機種ごとのタブ（#v2 / #v21 / #okome）で開く
   $('linkFlash').href = 'flash.html#' + modelProfile.id;
+  // マニュアルは、選んだ機種の説明だけを出した状態で開く（OKOME など章の無い機種では、全部の説明が出る）
+  $('linkManual').href = $('linkManual2').href = 'manual.html?m=' + modelProfile.id;
   loadBleNameForModel();
   if (!skipRender) applyLanguage();   // 文言を引き直し、画面全体を描き直す
 }

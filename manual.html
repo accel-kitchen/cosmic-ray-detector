@@ -9,7 +9,61 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@600;700&display=swap">
   <link rel="stylesheet" href="assets/css/console.css">
   <link rel="stylesheet" href="assets/css/pages.css?v=20261226">
+  <style>
+    /* このページだけの部品: ブラウザのボタン、画面に出る文、小さめの写真（fourch-manual.html と同じ） */
+    .ui-b { display: inline-block; padding: 0 6px; margin: 0 1px; border: 1px dashed var(--rule-strong); border-radius: 3px; background: var(--field); font-size: .92em; font-weight: 500; line-height: 1.55; white-space: nowrap; }
+    .article .table-wrap { max-height: none; }          /* console.css の高さの上限を外す（表が途中で切れて見えるため） */
+    .article td.nw { white-space: nowrap; }
+    .al td:first-child { min-width: 13em; }
+    @media (max-width: 640px) { .fig-wide { overflow-x: auto; } .fig-wide .dg { min-width: 640px; } .fig-wide figcaption::after { content: "（図は横に動かせます）"; } }   /* 図は横に動かして読む */
+    @media (max-width: 640px) {                          /* 判断の表は 1 件ずつ縦に並べる */
+      .al thead { display: none; }
+      .al tr { display: block; padding: 10px 0 12px; border-bottom: 1px solid var(--rule-strong); }
+      .al td { display: block; padding: 2px 0; border: 0; }
+      .al td:nth-child(2)::before { content: "考えられること　"; font-size: 12px; color: var(--ink-3); }
+      .al td:nth-child(3)::before { content: "すること　"; font-size: 12px; color: var(--ink-3); }
+    }
+    /* 機種の選択。html[data-m] が付くと、ほかの機種だけの説明（data-for）を隠す。JS が動かないときは全部出る */
+    html[data-m="v1"] [data-for]:not([data-for~="v1"]),
+    html[data-m="v2"] [data-for]:not([data-for~="v2"]),
+    html[data-m="otama"] [data-for]:not([data-for~="otama"]),
+    html[data-m="v21"] [data-for]:not([data-for~="v21"]) { display: none; }
+    html[data-m] .mt { display: none; }                  /* 機種名の札は、全部を出しているときだけ */
+    .mt { display: inline-block; margin: 0 6px 0 0; padding: 0 7px; border-radius: 3px; background: var(--signal-pale); color: var(--signal-ink); font-size: 12px; font-weight: 700; line-height: 1.7; white-space: nowrap; vertical-align: 1px; }
+    td .mt, li .mt { margin-left: 2px; }
+    .mpick { margin: 22px 0 8px; padding: 16px 18px 14px; border: 1px solid var(--rule-strong); border-radius: 8px; background: var(--paper-2); }
+    .article .mpick p { margin: 0; }
+    .article .mpick p.mpick-t { font-weight: 700; margin-bottom: 10px; }
+    .mpick-g { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .mpick-g button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 6px 9px; border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--field); color: var(--ink); font: inherit; cursor: pointer; }
+    .mpick-g button:hover { border-color: var(--ink-3); }
+    .mpick-g button[aria-pressed="true"] { border-color: var(--signal-2); box-shadow: 0 0 0 2px var(--signal-2); }
+    .mpick-g img { width: 100%; max-width: 130px; height: auto; border-radius: 4px; }
+    .mpick-g span { font-size: 12px; color: var(--ink-3); }
+    .article .mpick p.mpick-n { margin-top: 12px; font-size: 14px; }
+    .article .mpick p.mpick-o { margin-top: 6px; font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 18px; }
+    .mpick-all { padding: 0; border: 0; background: none; color: var(--signal-ink); font: inherit; text-decoration: underline; cursor: pointer; }
+    .toc-m { margin: 12px 0 0; font-size: 12.5px; color: var(--ink-3); }
+    .toc .toc-m a { display: inline; padding: 0 0 0 6px; font-size: inherit; text-decoration: underline; }
+    .toc .toc-m a::before { content: none; }
+    @media (max-width: 640px) { .mpick-g { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  </style>
+  <script>
+    // 1) 前のマニュアルの章のうち「くわしい資料」に移したものは、そちらへ送る。2) 手元の機種を決める（描く前に行う）。
+    (function () {
+      var h = location.hash.slice(1);
+      if (/^(open|scope|settings|upload|plotter|a-format|a-commands|a-hardware|a-firmware|face)$/.test(h)) { location.replace('manual-ref.html#' + h); return; }
+      var ok = { v1: 1, v2: 1, otama: 1, v21: 1 }, q = /[?&]m=([a-z0-9]+)/.exec(location.search), m = q ? q[1] : '';
+      if (!q) { try { m = localStorage.getItem('detectorModel') || ''; } catch (e) {} }   // 記録のページで選んだ機種
+      if (ok[m]) document.documentElement.setAttribute('data-m', m);
+    })();
+  </script>
 </head>
+<!-- OWAN（v1）・OHASHI（v2）・OTAMA・v2.1 の使い方。はじめて使う人（高校生くらい）向け。
+     ボタンの名前は assets/js/i18n.js の日本語と同じにする。.ui = 画面のボタン・欄、.ui-b = ブラウザが出すボタン。
+     機種で違うところは data-for="v1 v2 otama v21" を付けた要素にし、<span class="mt">機種名</span> の札を添える。
+     開き方: manual.html?m=v1 など。?m= が無ければ、記録のページで選んだ機種（localStorage の detectorModel）を使う。
+     細かい動きと技術資料は manual-ref.html。画面写真はデモで撮ったもの。 -->
 <body>
 
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
@@ -43,181 +97,281 @@
     </nav>
   </div>
 </header>
-
 <div class="doc">
   <nav class="toc" aria-labelledby="tocTitle">
     <p class="toc-title" id="tocTitle">目次</p>
     <ol>
-      <li><a href="#about">このアプリについて</a></li>
-      <li><a href="#open">ページの開き方</a></li>
-      <li><a href="#model">機種を選ぶ</a></li>
+      <li><a href="#about">はじめに</a></li>
+      <li><a href="#model">手元の機種を確かめる</a></li>
       <li><a href="#connect">つなぐ</a></li>
+      <li><a href="#check">数える速さを確かめる</a></li>
+      <li><a href="#run">5 分間測って、保存する</a></li>
       <li><a href="#measure">計測画面の見方</a></li>
       <li><a href="#save">保存する</a></li>
-      <li><a href="#scope">オシロスコープ</a></li>
-      <li><a href="#settings">詳細設定</a></li>
-      <li><a href="#upload">サーバーへの送信</a></li>
-      <li><a href="#plotter">解析（プロッター）</a></li>
+      <li><a href="#compare">条件を変えて比べる</a></li>
+      <li><a href="#pair">2 台で同時に測る</a></li>
+      <li><a href="#features">機種ごとの機能</a></li>
       <li><a href="#trouble">困ったとき</a></li>
       <li><a href="#glossary">用語集</a></li>
-      <li class="appx"><a href="#a-format">付録 A　ファイルとログの形式</a></li>
-      <li class="appx"><a href="#a-commands">付録 B　コマンド一覧</a></li>
-      <li class="appx"><a href="#a-hardware">付録 C　ハードウェアとピン</a></li>
-      <li class="appx"><a href="#a-firmware">付録 D　ファームウェアの書き込み</a></li>
+      <li><a href="#more">もっとくわしく知りたいとき</a></li>
+      <li class="appx"><a href="manual-ref.html">くわしい資料 →</a></li>
     </ol>
+    <p class="toc-m"><span id="tocModel">表示中: 全部の機種</span> <a href="#pick">変える</a></p>
   </nav>
 
   <article class="article">
-    <p class="eyebrow">CosmicRay Recorder · v2 基板</p>
+    <p class="eyebrow">CosmicRay Recorder · OWAN / OHASHI / OTAMA / v2.1</p>
     <h1>マニュアル</h1>
-    <p class="lead">宇宙線検出器をパソコンにつないで、数える・記録する・解析するまでの使い方です。後半の付録には、ファイルの形式、検出器のコマンド、ピン配置、ファームウェアの書き込み方をまとめています。</p>
+    <p class="lead">宇宙線検出器をパソコンにつないで、数えて、保存するまでの使い方です。はじめて使う人は、手元の検出器を選んでから、<a href="#first">はじめての測定の流れ</a>のとおりに進めてください。</p>
+
+    <div class="mpick" id="pick">
+      <p class="mpick-t" id="pickTitle">手元の検出器を選んでください</p>
+      <div class="mpick-g" role="group" aria-labelledby="pickTitle">
+        <button type="button" data-pick="v1" aria-pressed="false"><img src="assets/img/model-v1.webp" width="640" height="480" alt=""><b>OWAN</b><span>お椀・v1</span></button>
+        <button type="button" data-pick="v2" aria-pressed="false"><img src="assets/img/model-v2.webp" width="640" height="480" alt=""><b>OHASHI</b><span>お箸・v2</span></button>
+        <button type="button" data-pick="otama" aria-pressed="false"><img src="assets/img/model-otama.webp" width="640" height="480" alt=""><b>OTAMA</b><span>お玉・LED リング版</span></button>
+        <button type="button" data-pick="v21" aria-pressed="false"><img src="assets/img/model-v2-1.webp" width="640" height="480" alt=""><b>v2.1</b><span>四隅に柱がある</span></button>
+      </div>
+      <p class="mpick-n" id="pickNow" aria-live="polite">選ぶと、その機種に合わせた説明だけになります。いまは全部の機種の説明が出ています。</p>
+      <p class="mpick-o"><button type="button" class="mpick-all" data-pick="">全部の機種の説明を出す</button><a href="fourch-manual.html">4ch の検出器のマニュアル</a></p>
+    </div>
 
     <!-- ============================================================ -->
-    <h2 id="about"><span class="no">01</span>このアプリについて</h2>
-    <p>CosmicRay Recorder は、SiPM（シリコン光電子増倍管）を使った宇宙線検出器のデータをブラウザで記録するアプリです。検出器から 1 イベントごとに届く行を受け取り、その場でグラフにし、パソコンのフォルダへ自動で保存します。インストールは要りません。</p>
+    <h2 id="about"><span class="no">01</span>はじめに</h2>
+    <p>検出器の中には、放射線が当たると一瞬だけ弱く光る<strong>シンチレーター</strong>（プラスチックや結晶の板）と、その光を電気の信号に変えるセンサー（<strong>SiPM</strong>）が入っています。基板は、信号の大きさが決めた高さを超えるたびに、1 件と数えます。CosmicRay Recorder は、その結果をパソコンのブラウザに表示して、保存するためのページです。インストールは要りません。</p>
+    <p>数えるのは、宇宙から届く粒子（<strong>宇宙線</strong>。地上ではおもにミューオン）だけではありません。地面や建物から出る自然の放射線も数えます。どちらもいつも身のまわりにあるので、放射線源がなくても数は増えていきます。検出器が 1 台だけでは、1 件ずつどちらなのかを見分けることはできません。</p>
 
-    <figure class="fig">
-      <svg class="dg" viewBox="0 0 780 214" role="img" aria-label="検出器から記録・保存・解析までの流れ">
-        <image href="assets/img/model-v2.webp" x="0" y="34" width="136" height="102"/>
-        <text class="t-b t-c" x="68" y="156">検出器</text>
-        <text class="t-s t-c" x="68" y="174">1 イベント = 1 行</text>
-
-        <path class="ln" d="M140 86 H 214" marker-end="url(#ar)"/>
-        <text class="t-s t-c" x="177" y="74">USB</text>
-        <text class="t-s t-c" x="177" y="106">Bluetooth</text>
-
-        <rect class="box-ink" x="220" y="50" width="150" height="72" rx="6"/>
-        <text class="t-b t-c on-ink" x="295" y="82" style="fill:var(--paper)">記録</text>
-        <text class="t-s t-c" x="295" y="102" style="fill:#C9C3CF">index.html</text>
-        <text class="t-s t-c" x="295" y="146">数える・グラフ・設定</text>
-
-        <path class="ln" d="M370 74 C 410 74, 410 46, 450 46" marker-end="url(#ar)"/>
-        <text class="t-s" x="384" y="40">自動保存</text>
-        <rect class="box" x="456" y="16" width="150" height="62" rx="6"/>
-        <text class="t-b t-c" x="531" y="42">パソコンのフォルダ</text>
-        <text class="t-s t-c t-m" x="531" y="62">.dat / .csv（正本）</text>
-
-        <path class="ln-soft" d="M370 100 C 410 100, 410 156, 450 156" marker-end="url(#ar)"/>
-        <text class="t-s" x="384" y="186">送信（任意）</text>
-        <rect class="box-soft" x="456" y="128" width="150" height="58" rx="6" style="stroke-dasharray:4 4"/>
-        <text class="t-b t-c" x="531" y="153">観測サーバー</text>
-        <text class="t-s t-c" x="531" y="172">複製</text>
-
-        <path class="ln" d="M606 47 H 642" marker-end="url(#ar)"/>
-        <rect class="box" x="648" y="16" width="128" height="62" rx="6"/>
-        <text class="t-b t-c" x="712" y="42">解析</text>
-        <text class="t-s t-c" x="712" y="62">plotter.html</text>
-      </svg>
-      <figcaption>記録のページが検出器から行を受け取り、フォルダへ保存します。保存したファイルを解析のページで読み込みます。</figcaption>
-    </figure>
-
-    <div class="table-wrap"><table>
-      <thead><tr><th>ページ</th><th>できること</th></tr></thead>
+    <h3 id="first">はじめての測定の流れ</h3>
+    <div class="table-wrap"><table class="flow">
+      <thead><tr><th></th><th>すること</th><th>うまくいったしるし</th><th>説明</th></tr></thead>
       <tbody>
-        <tr><td><a href="index.html"><span class="ui">記録</span></a>（<code>index.html</code>）</td><td>検出器とつなぐ、計数を見る、保存する、オシロスコープ、検出器の設定、サーバーへの送信</td></tr>
-        <tr><td><a href="plotter.html"><span class="ui">解析</span></a>（<code>plotter.html</code>）</td><td>保存した <code>.dat</code> / <code>.csv</code> を読み込んで、ヒストグラム・天頂角分布・エネルギー校正を行う。検出器は要りません</td></tr>
-        <tr><td><span class="ui">マニュアル</span>（このページ）</td><td>使い方と資料</td></tr>
+        <tr><td>1</td><td>手元の機種を確かめる</td><td>名前や印、形が、説明と合う</td><td><a href="#model">02</a></td></tr>
+        <tr><td>2</td><td>検出器を覆ってから、USB でパソコンにつなぐ</td><td>上の帯が「接続中 · USB（記録中）」になる</td><td><a href="#connect">03</a></td></tr>
+        <tr><td>3</td><td>数える速さを確かめる</td><td>「平均カウントレート」が、毎秒 0.5〜5 回くらいになる</td><td><a href="#check">04</a></td></tr>
+        <tr><td>4</td><td>5 分間測って、保存する</td><td>保存先に <code>.csv</code> のファイルがある</td><td><a href="#run">05</a></td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>ページは 3 つあります</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>ページ</th><th>使うとき</th></tr></thead>
+      <tbody>
+        <tr><td><a href="index.html"><span class="ui">記録</span></a></td><td>ふだんはここ。検出器とつなぐ、数を見る、保存する</td></tr>
+        <tr><td><a href="plotter.html"><span class="ui">解析</span></a></td><td>保存したファイルを、あとからグラフにする。検出器は要りません</td></tr>
+        <tr><td><a href="flash.html"><span class="ui">書き込み</span></a></td><td>検出器の中のプログラムを新しくする。ふだんは使いません</td></tr>
       </tbody>
     </table></div>
     <div class="note"><svg class="i"><use href="#i-info"/></svg><div>
-      <b>対応ブラウザ</b>
-      <p>パソコンの <strong>Chrome</strong> か <strong>Edge</strong> を使ってください。Firefox は、バージョン 151 以降なら USB 接続（Web Serial）だけ使えます（Linux の snap 版では、基板が一覧に出ないことがあります）。Bluetooth 接続（Web Bluetooth）と、フォルダへの自動保存（File System Access）は、Firefox では使えません。Safari では、どれも使えません。デモと解析のページはどのブラウザでも動きます。</p>
+      <b>検出器がなくても試せます</b>
+      <p>記録のページで機種を選び、<span class="ui">デモで試す</span> を押すと、作りもののデータで全部の画面を動かせます。上に斜線の帯が出ているあいだの数字は、本物の測定ではありません。</p>
     </div></div>
-    <p class="hint">このマニュアルの画面写真は、デモ（合成データ）で撮ったものです。数値は実際の測定ではありません。写真を押すと大きく開きます。</p>
+    <p class="hint">このマニュアルの画面写真は、デモで撮ったものです。数値は実際の測定ではありません。写真を押すと大きく開きます。</p>
 
     <!-- ============================================================ -->
-    <h2 id="open"><span class="no">02</span>ページの開き方</h2>
-    <p>ページをどの方法で開いたかによって、使える機能が変わります。いちばん確実なのは <code>http://localhost</code> で開く方法です。</p>
+    <h2 id="model"><span class="no">02</span>手元の機種を確かめる</h2>
+    <p>機種によって、画面や設定が少しずつ違います。名前のステッカーや形を見比べてください。</p>
     <div class="table-wrap"><table>
-      <thead><tr><th>開き方</th><th>USB</th><th>Bluetooth</th><th><code>http://</code> のサーバーへ送信</th></tr></thead>
+      <thead><tr><th>機種</th><th>見分け方</th><th>特徴</th></tr></thead>
       <tbody>
-        <tr><td><code>file://</code>（ファイルをダブルクリック）</td><td>使える</td><td>使えない</td><td>Chrome の版によって変わる（事前に確認）</td></tr>
-        <tr><td><code>http://localhost:ポート</code></td><td>使える</td><td>使える</td><td><strong>使える — おすすめ</strong></td></tr>
-        <tr><td><code>https://</code>（Web サイトに置いたページ）</td><td>使える</td><td>使える</td><td><strong>使えない</strong>（混在コンテンツとして止められる）</td></tr>
+        <tr><td class="nw"><b>OWAN</b>（お椀）v1</td><td>キットの黒いケース。お椀の印</td><td>基本の機種。時刻・信号の大きさ・温度を記録する</td></tr>
+        <tr><td class="nw"><b>OHASHI</b>（お箸）v2</td><td>箱型のケース。箸の印。ケースの色はいろいろ</td><td>湿度と気圧も測る。microSD カードにも記録できる</td></tr>
+        <tr><td class="nw"><b>OTAMA</b>（お玉）</td><td>光る球と LED のリング</td><td>OHASHI と同じ基板。1 件数えるたびに球が光る</td></tr>
+        <tr><td class="nw"><b>v2.1</b></td><td>四隅に柱があり、側面に丸い穴が 4 つ。基板に「v2.1」と印刷</td><td>雑音の調整を基板が覚えている。波形を見ているあいだも数え続ける</td></tr>
       </tbody>
     </table></div>
-    <p><code>localhost</code> で開くには、<code>console</code> フォルダで簡単なサーバーを動かして、ブラウザで <code>http://localhost:8000/</code> を開きます。</p>
-    <pre><code># Python が入っていれば追加のインストールは要りません
-cd arduino/v2/console
-python -m http.server 8000</code></pre>
-
-    <!-- ============================================================ -->
-    <h2 id="model"><span class="no">03</span>機種を選ぶ</h2>
-    <p>最初に開くと「手元の検出器を選ぼう」の画面が出ます。機種によってデータの形式や画面が違います。本体の<strong>名前やステッカー、ケースの形</strong>を見比べて、手元の検出器のカードを押してください。カード全体がひとつのボタンです。</p>
+    <p>記録のページをはじめて開くと、同じように機種を選ぶ画面が出ます。手元の検出器のカードを押してください。</p>
     <figure class="shot">
-      <a class="shot-frame" href="assets/img/manual/model.webp?v=20261230" target="_blank" rel="noopener"><img src="assets/img/manual/model.webp?v=20261230" width="1366" height="768" alt="機種を選ぶ画面。OWAN・OHASHI・OKOME・OTAMA・v2.1・4ch の 6 枚のカードが 3 列 × 2 行で並び、各カードに写真・名前・特徴が書いてある" loading="lazy"></a>
-      <figcaption>機種を選ぶ画面。6 枚のカードから、手元の検出器を押します。写真の左上の小さな丸いボタンは写真を拡大するだけで、機種は選ばれません。前回選んだ機種には「前回」の印が付きます。</figcaption>
+      <a class="shot-frame" href="assets/img/manual/model.webp?v=20261230" target="_blank" rel="noopener"><img src="assets/img/manual/model.webp?v=20261230" width="1366" height="768" alt="機種を選ぶ画面。OWAN・OHASHI・OKOME・OTAMA・v2.1・4ch の 6 枚のカードが並ぶ" loading="lazy"></a>
+      <figcaption>機種を選ぶ画面。前に選んだ機種には「前回」の印が付きます。</figcaption>
     </figure>
-    <div class="models-fig">
-      <figure><img src="assets/img/model-v1.webp" width="640" height="480" alt="OWAN（v1）のケース" loading="lazy"><figcaption><b>OWAN（お椀）v1</b>キットの黒いケース。お椀の印。v1 も同じ画面で記録します（前の <code>v1.html</code> を開くと、このページへ移ります）。</figcaption></figure>
-      <figure><img src="assets/img/model-v2.webp" width="640" height="480" alt="OHASHI（v2）のケース" loading="lazy"><figcaption><b>OHASHI（お箸）v2</b>箱型のケース。箸の印。ケースの色は個体で違います。</figcaption></figure>
-      <figure><img src="assets/img/model-v2-1.webp" width="640" height="480" alt="v2.1 のケース" loading="lazy"><figcaption><b>v2.1</b>四隅に柱があり、側面に丸い穴が 4 つ。この画面で記録できます。</figcaption></figure>
-    </div>
-    <p>OKOME（お米。小さなキーホルダー型の MUON FOB）と OTAMA（お玉。光る球と LED リング）も同じ画面で記録します。<strong>4ch</strong>（4 チャンネル基板。試験用）は別の専用画面が開きます。使い方は <a href="fourch-manual.html">4ch のマニュアル</a>にあります。専用画面の「ほかの機種」で、この選ぶ画面に戻れます。</p>
     <ul>
-      <li>選んだ機種はブラウザが覚えています。次からは、すぐ接続の画面が開きます。教室の共有のパソコンでは、前の班の機種が残っていないか確かめてください。</li>
-      <li>選び直すときは、接続の画面の見出しの横にある <span class="ui">機種を変更</span>（下の写真の <span class="legend-n">7</span>）を押します。<code>index.html?choose</code> を開いても、選ぶ画面になります。</li>
+      <li>選んだ機種は、ブラウザが覚えています。次からは、すぐにつなぐ画面が開きます。</li>
+      <li>教室の共有パソコンでは、前の班の機種が残っていることがあります。違っていたら <span class="ui">機種を変更</span> で選び直してください。</li>
+      <li>間違えて選んだままつなぐと、「つないだ基板は v2.1 です」のような知らせが出ることがあります。<span class="ui">切断</span> を押してから、選び直してください。</li>
     </ul>
+    <p class="hint">キーホルダー型の OKOME（お米）も同じページで記録します。このマニュアルのうち、機種名の付いていない説明を読んでください。</p>
 
     <!-- ============================================================ -->
-    <h2 id="connect"><span class="no">04</span>つなぐ</h2>
+    <h2 id="connect"><span class="no">03</span>つなぐ</h2>
+    <p>用意するのは、検出器、データ通信のできる USB ケーブル、パソコンの 3 つです。ブラウザは、パソコンの <strong>Google Chrome</strong> か <strong>Microsoft Edge</strong> を使ってください。Safari ではつなげません。</p>
+    <figure class="fig fig-wide">
+      <svg class="dg" viewBox="0 0 780 190" role="img" aria-label="つなぎ方。シンチレーターとセンサーの入った検出器を、光が入らないように覆い、USB ケーブルでパソコンにつなぐ">
+        <rect class="box-soft" x="6" y="28" width="330" height="154" rx="8" stroke-dasharray="6 4"/>
+        <text class="t-s t-c" x="171" y="18">光が入らないように覆う（ケースのふたを閉める）</text>
+        <rect class="box-sig" x="24" y="62" width="104" height="86" rx="6"/><text class="t-b t-c" x="76" y="102">シンチ</text><text class="t-b t-c" x="76" y="120">レーター</text>
+        <path class="ln-sig" d="M128 105 H 146" marker-end="url(#ar-sig)"/>
+        <rect class="box" x="150" y="74" width="70" height="62" rx="5"/><text class="t-b t-c" x="185" y="102">センサー</text><text class="t-s t-c" x="185" y="120">SiPM</text>
+        <path class="ln" d="M220 105 H 238" marker-end="url(#ar)"/>
+        <rect class="box-ink" x="242" y="62" width="78" height="86" rx="6"/><text class="t-b t-c" x="281" y="110" style="fill:var(--paper)">基板</text>
+        <path class="ln" d="M320 105 H 592"/>
+        <text class="t-s t-c" x="464" y="95">USB ケーブル</text><text class="t-s t-c" x="464" y="126">つなぐと電源が入る</text>
+        <rect class="box" x="592" y="62" width="180" height="86" rx="6"/><text class="t-b t-c" x="682" y="102">パソコン</text><text class="t-s t-c" x="682" y="122">Chrome か Edge</text>
+      </svg>
+      <figcaption>シンチレーターの光はとても弱いので、部屋の明かりが少し入るだけで、正しく数えられなくなります。</figcaption>
+    </figure>
+    <div class="note note-warn"><svg class="i"><use href="#i-alert"/></svg><div>
+      <b>始める前に</b>
+      <ul>
+        <li>検出器の中には、センサーのために 30 V ほどの電圧がかかる部分があります。電源が入っているあいだは、中の基板やセンサーにさわらないでください。</li>
+        <li>ふたを開けるときや、センサーを付け外しするときは、<strong>必ず先に USB ケーブルを抜きます</strong>。</li>
+        <li>放射線源は、はじめての測定には要りません。使うときは、担当の先生や、検出器を用意した人の指示に従ってください。</li>
+        <li>この検出器は、放射線の量が安全かどうかを調べる道具（線量計）ではありません。</li>
+      </ul>
+    </div></div>
+
+    <h3 id="usb">USB でつなぐ</h3>
+    <ol class="steps-list">
+      <li>検出器のふたが閉まっていて、すき間から光が入らないことを確かめます。心配なときは、光を通さない黒い布をかぶせます。</li>
+      <li>検出器とパソコンを USB ケーブルでつなぎます。充電専用のケーブルでは動きません。
+        <div data-for="v1 v2 otama"><span class="mt">OWAN・OHASHI・OTAMA</span>電源が入ると、基板が雑音を測って、数えはじめる高さ（しきい値）を自動で決めます。10 秒ほど、そのまま待ってください。</div>
+        <div data-for="v21"><span class="mt">v2.1</span>はじめて電源を入れたときだけ、基板が自分で調整（較正）をします。10〜20 秒かかるので、動かさずに待ってください。次からは、基板が覚えている値を使います。</div></li>
+      <li><a href="index.html" target="_blank" rel="noopener">記録のページ</a>を開きます（このマニュアルは別のタブに残ります）。機種を選ぶ画面が出たら、手元の機種を押します。</li>
+      <li><span class="ui">USBでつなぐ</span>（下の写真の <span class="legend-n">1</span>）を押します。ブラウザが出す一覧から検出器を選び、<span class="ui-b">接続</span> を押します。どれが検出器か分からないときは、USB ケーブルを抜き差しして、出たり消えたりする行を選びます。</li>
+      <li>上の帯が「接続中 · USB（記録中）」になれば、つながっています。もう記録は始まっているので、開始のボタンはありません。最初の 1 件が来るまで、数十秒かかることもあります。</li>
+    </ol>
     <figure class="shot">
       <a class="shot-frame" href="assets/img/manual/connect.webp?v=20261230" target="_blank" rel="noopener">
-        <img src="assets/img/manual/connect.webp?v=20261230" width="1366" height="768" alt="接続の画面。見出しは「OHASHI（お箸）v2 をつなぐ」で、USB・Bluetooth・デモの 3 つのカードが並ぶ。USB のカードが太い枠で目立つ" loading="lazy">
+        <img src="assets/img/manual/connect.webp?v=20261230" width="1366" height="768" alt="つなぐ画面。USB・Bluetooth・デモの 3 つのカードが並ぶ" loading="lazy">
         <span class="pin" style="left:12.8%;top:46.8%">1</span>
-        <span class="pin" style="left:14%;top:58.5%">2</span>
-        <span class="pin" style="left:39.1%;top:46.7%">3</span>
-        <span class="pin" style="left:49.3%;top:56.9%">4</span>
-        <span class="pin" style="left:65.4%;top:46.7%">5</span>
-        <span class="pin" style="left:74.8%;top:79.2%">6</span>
-        <span class="pin" style="left:62.2%;top:22.1%">7</span>
+        <span class="pin" style="left:39.1%;top:46.7%">2</span>
+        <span class="pin" style="left:49.3%;top:56.9%">3</span>
+        <span class="pin" style="left:65.4%;top:46.7%">4</span>
+        <span class="pin" style="left:62.2%;top:22.1%">5</span>
       </a>
       <ol class="legend">
-        <li><span class="n">1</span><span><b>USBでつなぐ</b> — ケーブルでつなぐ。いちばん確実。使えないときは、そのカードに理由と代わりの方法が出る</span></li>
-        <li><span class="n">2</span><span><b>接続オプション</b> — ボーレート（ふつうは 9600）</span></li>
-        <li><span class="n">3</span><span><b>Bluetoothでつなぐ</b> — 無線でつなぐ</span></li>
-        <li><span class="n">4</span><span><b>検出器の名前</b> — Bluetooth の一覧をこの名前で絞り込む</span></li>
-        <li><span class="n">5</span><span><b>デモで試す</b> — 検出器なしで全部の機能を試せる</span></li>
-        <li><span class="n">6</span><span><b>保存先を先に選ぶ</b> — つなぐ前に保存フォルダを決めておける</span></li>
-        <li><span class="n">7</span><span><b>機種を変更</b> — 見出しの横。選ぶ画面に戻る</span></li>
+        <li><span class="n">1</span><span><b>USBでつなぐ</b> — いちばん確実。はじめてならこれ</span></li>
+        <li><span class="n">2</span><span><b>Bluetoothでつなぐ</b> — 無線でつなぐ</span></li>
+        <li><span class="n">3</span><span><b>検出器の名前</b> — Bluetooth の一覧に出す名前</span></li>
+        <li><span class="n">4</span><span><b>デモで試す</b> — 検出器なしで画面を試す</span></li>
+        <li><span class="n">5</span><span><b>機種を変更</b> — 機種を選ぶ画面に戻る</span></li>
       </ol>
+      <figcaption>OHASHI の例です。ほかの機種も同じ並びです。</figcaption>
     </figure>
 
-    <h3>USB でつなぐ</h3>
+    <h3 id="ble">Bluetooth でつなぐ</h3>
+    <p>検出器をモバイルバッテリーなどで動かして、パソコンと無線でつなぐ方法です。はじめての測定では、USB をおすすめします。</p>
+    <p data-for="v1"><span class="mt">OWAN</span>OWAN には、マイコンが 2 種類あります。Bluetooth を使えるのは <strong>ESP32-S3</strong> の基板だけです。Arduino Nano（ATmega328P）の基板は USB でつないでください（<a href="#owan-board">見分け方</a>）。</p>
     <ol class="steps-list">
-      <li>検出器を USB ケーブルでパソコンにつなぎます。</li>
-      <li><span class="ui">USBでつなぐ</span> を押し、ブラウザが出す一覧から検出器のポートを選んで <span class="ui">接続</span> を押します。一覧で選ばずに閉じても大丈夫です。もう一度 <span class="ui">USBでつなぐ</span> を押せます。</li>
-      <li>上の帯が <span class="ui">接続中 · USB</span> になり、検出器の名前が出れば完了です。宇宙線が届くたびにグラフが伸びていきます。</li>
+      <li><span class="ui">検出器の名前</span> に、検出器の Bluetooth の名前を入れます。最初の名前は <code>CosmicRay</code> です。</li>
+      <li><span class="ui">Bluetoothでつなぐ</span> を押し、一覧から検出器を選んで <span class="ui-b">ペア設定</span> を押します。</li>
+      <li>上の帯が「接続中 · Bluetooth（記録中）」になれば、つながっています。途中で切れても、自動でつなぎ直します。切れていたあいだのデータは、画面に届きません。</li>
     </ol>
-    <p>検出器が書き込み待ち（ブートローダー）で止まっていたときは、自動で通常の起動に戻します。</p>
-
-    <h3>Bluetooth でつなぐ</h3>
-    <ol class="steps-list">
-      <li>検出器の電源を入れます。</li>
-      <li><span class="ui">検出器の名前</span> に、検出器の Bluetooth の名前を入れます（最初は <code>CosmicRay</code>）。名前で絞り込むので、教室に何台あっても自分の検出器だけが一覧に出ます。</li>
-      <li><span class="ui">Bluetoothでつなぐ</span> を押し、一覧から選んで <span class="ui">ペア設定</span> を押します。</li>
-    </ol>
-    <p>途中で切れたときは、自動でつなぎ直します。上の帯がコーラル色で点滅し、「◯ 秒後に ◯ 回目の再接続」と数えます。つながり直すと、自動保存は同じファイルに続けて書きます。やめるときは <span class="ui">切断</span> を押します。</p>
-    <figure class="fig">
-      <svg class="dg" viewBox="0 0 780 112" role="img" aria-label="再接続の間隔は 1 秒から倍々に延び、30 秒で頭打ち">
-        <text class="t-s" x="0" y="16">切れてから次に試すまでの間隔</text>
-        <g transform="translate(0,30)">
-          <rect class="box-sig" x="0"   y="0" width="16"  height="30" rx="3"/><text class="t-m t-c" x="8"   y="52">1</text>
-          <rect class="box-sig" x="24"  y="0" width="32"  height="30" rx="3"/><text class="t-m t-c" x="40"  y="52">2</text>
-          <rect class="box-sig" x="64"  y="0" width="64"  height="30" rx="3"/><text class="t-m t-c" x="96"  y="52">4</text>
-          <rect class="box-sig" x="136" y="0" width="128" height="30" rx="3"/><text class="t-m t-c" x="200" y="52">8</text>
-          <rect class="box-sig" x="272" y="0" width="240" height="30" rx="3"/><text class="t-m t-c" x="392" y="52">16</text>
-          <rect class="box-sig" x="520" y="0" width="250" height="30" rx="3"/><text class="t-m t-c" x="645" y="52">30 秒（以後ずっと 30 秒）</text>
-        </g>
-      </svg>
-      <figcaption>再接続の間隔は 1 秒から倍々に延び、最長 30 秒です。回数の制限はありません。</figcaption>
-    </figure>
-
-    <h3>デモで試す</h3>
-    <p>検出器がなくても、合成データで全部の機能を試せます。右の欄で、宇宙線だけの <span class="ui">通常</span>、線源を置いた <span class="ui">線源あり</span>、空気シャワーが続く <span class="ui">シャワー</span> を選べ、頻度のつまみや <span class="ui">バーストを起こす</span> で動きを変えられます。デモのあいだは上に斜線の帯が出て、保存ファイルの名前に <code>DEMO_</code> が付き、サーバーへは送れません。</p>
+    <p>何台も同時に使うときは、1 台ずつ名前を変えておくと間違えません。つないだあと、<span class="ui">詳細設定</span> の「接続」にある「Bluetooth の名前」で変えられます。</p>
 
     <!-- ============================================================ -->
-    <h2 id="measure"><span class="no">05</span>計測画面の見方</h2>
+    <h2 id="check"><span class="no">04</span>数える速さを確かめる</h2>
+    <p>つないでから 1〜2 分待って、画面のいちばん上にある「<b>平均カウントレート</b>」を見ます。1 秒あたりに数えた件数です。近くに放射線源がない状態で確かめてください。</p>
+    <div class="table-wrap"><table class="al">
+      <thead><tr><th>平均カウントレート（線源なし）</th><th>考えられること</th><th>すること</th></tr></thead>
+      <tbody>
+        <tr><td><b>毎秒 0.5〜5 回くらい</b></td><td>うまくいっている</td><td><a href="#run">05</a> へ進む</td></tr>
+        <tr><td><b>それより多い</b></td><td>光が入っているか、雑音を数えている。CsI（ヨウ化セシウム）などの結晶を使った検出器では、これより多いのがふつう</td><td>部屋の明かりを消してみる。減れば、すき間をふさぐ。変わらなければ、<a href="#thr">しきい値を合わせ直す</a></td></tr>
+        <tr><td><b>1 分待っても 0 件</b></td><td>しきい値が高すぎるか、信号が届いていない</td><td><a href="#thr">しきい値を合わせ直す</a>。それでも 0 なら、検出器を用意した人に相談する</td></tr>
+      </tbody>
+    </table></div>
+    <div class="note"><svg class="i"><use href="#i-info"/></svg><div>
+      <b>実際に測った例</b>
+      <ul>
+        <li>OTAMA（5 cm 角・厚さ 1 cm のプラスチック）: 毎秒 約 1.5 回</li>
+        <li>OWAN（2 台）: 毎秒 1.2〜1.6 回</li>
+        <li>CsI の結晶を付けた OHASHI と v2.1 の試験: 毎秒 8〜55 回。しきい値の決め方で大きく変わりました</li>
+      </ul>
+      <p>宇宙線だけなら、海の高さの場所で、水平な面 1 cm² あたり 1 分に 1 個くらいです。5 cm 角のシンチレーターなら、毎秒 0.4 回ほどになります。残りは、おもに自然の放射線と、少しの雑音だと考えられます。この数は、シンチレーターの大きさや種類、しきい値で変わるので、目安として使ってください。</p>
+    </div></div>
+
+    <h3 id="thr">しきい値を合わせ直す</h3>
+    <p>センサーは、光が来なくても小さな雑音を出しています。そこで「信号がこの高さを超えたら数える」という線を決めます。この線を <strong>しきい値</strong> と呼びます。低すぎると雑音まで数え、高すぎると小さな信号を取りこぼします。</p>
+
+    <div data-for="v1 v2 otama">
+      <h4><span class="mt">OWAN・OHASHI・OTAMA</span>自動校正をする</h4>
+      <p>しきい値は、電源を入れるたびに自動で決まります。ただし、覆う前に電源を入れると、ずれた値になることがあります。次のように測り直してください。</p>
+      <div class="side">
+        <div>
+          <figure class="shot" data-for="v1">
+            <a class="shot-frame" href="assets/img/manual/set-v1.webp" target="_blank" rel="noopener">
+              <img src="assets/img/manual/set-v1.webp" width="460" height="736" alt="OWAN の詳細設定。Master / Slave、信号しきい値、リセットしきい値、自動校正のマージンと自動校正のボタン" loading="lazy">
+              <span class="pin" style="left:29%;top:45.6%">1</span>
+              <span class="pin" style="left:56%;top:67.9%">2</span>
+              <span class="pin" style="left:29%;top:67.9%">3</span>
+            </a>
+            <figcaption>OWAN の「トリガーとしきい値」。</figcaption>
+          </figure>
+          <figure class="shot" data-for="v2 otama">
+            <a class="shot-frame" href="assets/img/manual/set-v2.webp" target="_blank" rel="noopener">
+              <img src="assets/img/manual/set-v2.webp" width="460" height="555" alt="OHASHI の詳細設定。トリガーモード、信号しきい値、自動校正のマージンと自動校正のボタン" loading="lazy">
+              <span class="pin" style="left:29%;top:72.6%">1</span>
+              <span class="pin" style="left:56%;top:90.2%">2</span>
+              <span class="pin" style="left:29%;top:90.2%">3</span>
+              <span class="pin" style="left:51%;top:38.4%">4</span>
+            </a>
+            <figcaption>OHASHI・OTAMA の「トリガーとしきい値」。</figcaption>
+          </figure>
+        </div>
+        <div>
+          <ol class="steps-list">
+            <li>検出器が覆われていて、近くに放射線源がないことを確かめます。</li>
+            <li><span class="ui">詳細設定</span> を押し、「トリガーとしきい値」を開きます。</li>
+            <li data-for="v2 otama">「トリガーモード」（<span class="legend-n">4</span>）が <span class="ui">Analog</span> になっているか見ます。電源を入れたときは Analog です。</li>
+            <li><span class="ui">自動校正</span>（<span class="legend-n">2</span>）を押します。約 1 秒で、新しい「信号しきい値」（<span class="legend-n">1</span>）に変わります。</li>
+            <li>右の欄のいちばん下の <span class="ui">データを消去して最初から</span> を押して、数え直します。1〜2 分待って、上の表でもう一度確かめます。</li>
+            <li>まだ多いときは、「自動校正のマージン」（<span class="legend-n">3</span>）を 50 大きくして、もう一度 <span class="ui">自動校正</span> を押します。</li>
+          </ol>
+        </div>
+      </div>
+      <p>自動校正は、雑音の高さを約 1 秒測り、それに余裕（マージン）を足した値をしきい値にする機能です。</p>
+      <p data-for="v1"><span class="mt">OWAN</span>Arduino Nano の基板には、マージンの欄がありません。まだ多いときは、「信号しきい値」と「リセットしきい値」の数字をどちらも 10 大きくして、<span class="ui">設定</span> を押してください。</p>
+      <p data-for="v2 otama"><span class="mt">OHASHI・OTAMA</span><span class="ui">Digital</span> と <span class="ui">Dual</span> は、信号を回路の部品（コンパレータ）で見張る、慣れた人向けの数え方です。使うときは、切り替えたあとに <span class="ui">Auto PWM</span> を 1 回押してください。電源を入れ直すと Analog に戻ります。<a href="manual-ref.html#settings">3 つのモードの違い</a></p>
+    </div>
+
+    <div data-for="v21">
+      <h4><span class="mt">v2.1</span>まとめて較正する</h4>
+      <p>較正（こうせい）は、基板が自分の雑音を測って、数えはじめる高さを決め直すことです。決めた値は基板が覚えているので、電源を入れ直しても残ります。はじめて使うときのほか、覆い方を変えたときや、数がおかしいときに行います。</p>
+      <div class="side">
+        <figure class="shot">
+          <a class="shot-frame" href="assets/img/manual/set-v21.webp" target="_blank" rel="noopener">
+            <img src="assets/img/manual/set-v21.webp" width="460" height="550" alt="v2.1 の詳細設定。ベースラインと較正の欄に、まとめて較正のボタンと A0 の静止値。その下に SiPM の電圧" loading="lazy">
+            <span class="pin" style="left:35%;top:14.5%">1</span>
+            <span class="pin" style="left:92%;top:8.2%">2</span>
+            <span class="pin" style="left:72%;top:72.7%">3</span>
+          </a>
+          <figcaption>v2.1 の「ベースラインと較正」と「SiPM の電圧（HV）」。</figcaption>
+        </figure>
+        <div>
+          <ol class="steps-list">
+            <li>検出器が覆われていて、近くに放射線源がないことを確かめます。</li>
+            <li><span class="ui">詳細設定</span> を押し、「トリガーとしきい値」の中の「ベースラインと較正」を見ます。</li>
+            <li><span class="ui">まとめて較正</span>（<span class="legend-n">1</span>）を押し、確認の画面で <span class="ui">較正する</span> を押します。十数秒かかり、そのあいだは数えません。検出器を動かさずに待ちます。</li>
+            <li><b>A0 の静止値</b>（<span class="legend-n">2</span>。信号がないときの高さ）が 55 mV 以上、<b>HV</b>（<span class="legend-n">3</span>。センサーにかけている電圧）が 27〜31 V なら正常です。</li>
+            <li>右の欄のいちばん下の <span class="ui">データを消去して最初から</span> を押して、数え直します。1〜2 分待って、上の表でもう一度確かめます。</li>
+          </ol>
+        </div>
+      </div>
+      <ul>
+        <li>まだ多いときは、同じ「トリガーとしきい値」の中の「コンパレータのしきい値 VTH」の数字を 10 大きくして、<span class="ui">設定</span> を押します。落ち着くまで、何回かくり返します。VTH は、v2.1 が数えはじめる高さです。</li>
+        <li>A0 の静止値が 55 mV に届かないときは、基板の信号を大きくする割合（ゲイン）が合っていないことがあります。HV が 27〜31 V から外れているときは、配線か部品の問題かもしれません。どちらも、検出器を用意した人に相談してください。</li>
+      </ul>
+    </div>
+
+    <!-- ============================================================ -->
+    <h2 id="run"><span class="no">05</span>5 分間測って、保存する</h2>
+    <p>数える速さが落ち着いたら、時間を決めて測ってみましょう。</p>
+    <ol class="steps-list">
+      <li>右の欄のいちばん下の <span class="ui">データを消去して最初から</span> を押し、確認の画面で <span class="ui">消去する</span> を押します。件数と経過時間が 0 に戻ります。</li>
+      <li>右の欄の「記録の終了条件」を開き、「経過時間（分）」に 5 と入れて、<span class="ui">条件を設定する</span> を押します。</li>
+      <li>検出器にさわらずに待ちます。5 分たつと、「終了条件に届いたので、記録を一時停止しました」という意味の知らせが出ます。</li>
+      <li><strong>まだ保存はされていません。</strong>右の欄のいちばん上の <span class="ui">ここまでを CSV で保存</span> を押して、ファイルを保存します。</li>
+      <li>保存したファイルを、Excel などの表計算ソフトで開けることを確かめます。1 行が 1 件です。</li>
+      <li>終わるときは、<span class="ui">切断</span> を押してから USB ケーブルを抜きます。続けて測るなら、<span class="ui">記録を再開</span> を押します。</li>
+    </ol>
+    <p class="hint">狭い画面では、右の欄は隠れています。画面の下の <span class="ui">保存</span> を押すと開きます。</p>
+
+    <h3 id="error">結果の読み方</h3>
+    <p>たとえば、5 分（300 秒）で 450 件なら、450 ÷ 300 ＝ <strong>毎秒 1.5 回</strong>です。</p>
+    <p>宇宙線や自然の放射線は、いつ来るかが決まっていません。同じ場所で同じように測っても、件数は毎回少しずつ変わります。そのばらつきは、件数の平方根（√）くらいです。450 件なら √450 ≒ 21 件なので、「450 ± 21 件」、つまり「毎秒 1.5 ± 0.07 回」と書きます。画面の平均カウントレートの横に出る「±」が、この値です。</p>
+    <p>長く測るほど、割合としてのばらつきは小さくなります。4 倍の時間を測ると、± は半分になります。</p>
+
+    <!-- ============================================================ -->
+    <h2 id="measure"><span class="no">06</span>計測画面の見方</h2>
     <figure class="shot">
       <a class="shot-frame" href="assets/img/manual/measure.webp?v=20270101" target="_blank" rel="noopener">
         <img src="assets/img/manual/measure.webp?v=20270101" width="1366" height="768" alt="計測画面。上の帯に接続の状態と操作、中央に件数・レート・経過時間と 2 つのグラフ、右に保存の欄" loading="lazy">
@@ -226,879 +380,412 @@ python -m http.server 8000</code></pre>
         <span class="pin" style="left:55.5%;top:6.9%">3</span>
         <span class="pin" style="left:74.2%;top:6.9%">4</span>
         <span class="pin" style="left:82.1%;top:6.9%">5</span>
-        <span class="pin" style="left:89.1%;top:6.9%">6</span>
-        <span class="pin" style="left:95.5%;top:6.9%">7</span>
-        <span class="pin" style="left:2.4%;top:14.5%">8</span>
-        <span class="pin" style="left:1.9%;top:19.1%">9</span>
-        <span class="pin" style="left:3.8%;top:46.6%">10</span>
-        <span class="pin" style="left:50.7%;top:46.6%">11</span>
-        <span class="pin" style="left:2.0%;top:93.5%">12</span>
-        <span class="pin" style="left:78%;top:15.9%">13</span>
-        <span class="pin" style="left:59.8%;top:32%">14</span>
+        <span class="pin" style="left:95.5%;top:6.9%">6</span>
+        <span class="pin" style="left:2.4%;top:14.5%">7</span>
+        <span class="pin" style="left:1.9%;top:19.1%">8</span>
+        <span class="pin" style="left:3.8%;top:46.6%">9</span>
+        <span class="pin" style="left:50.7%;top:46.6%">10</span>
+        <span class="pin" style="left:2.0%;top:93.5%">11</span>
+        <span class="pin" style="left:78%;top:15.9%">12</span>
       </a>
       <ol class="legend">
-        <li><span class="n">1</span><span><b>接続の状態</b> — 点はイベントが届くたびに光る</span></li>
-        <li><span class="n">2</span><span><b>記録を一時停止</b> — このページでの記録を止める（検出器は数え続ける）</span></li>
-        <li><span class="n">3</span><span><b>切断</b>（デモのときは <span class="ui">デモを終了</span>）— データは画面に残る。<span class="ui">もう一度つなぐ</span> で続きから</span></li>
-        <li><span class="n">4</span><span><b>波形を見る</b> — オシロスコープ（<a href="#scope">07</a>）</span></li>
-        <li><span class="n">5</span><span><b>詳細設定</b>（<a href="#settings">08</a>）</span></li>
-        <li><span class="n">6</span><span><b>使い方</b> — このマニュアルを別のタブで開く</span></li>
-        <li><span class="n">7</span><span><b>その他</b> — 解析・アプリ・観測サーバー・ファームウェア書き込み・言語。別のタブで開くので計測は止まらない</span></li>
-        <li><span class="n">8</span><span><b>カウント / メーター / <a href="#compare">くらべる</a></b> — タブを切り替えても、記録は続く</span></li>
-        <li><span class="n">9</span><span><b>記録した件数・平均カウントレート・経過時間</b></span></li>
-        <li><span class="n">10</span><span><b>信号の大きさの分布</b>（ADC ヒストグラム）— 届いたばかりのビンがシアンで光る</span></li>
-        <li><span class="n">11</span><span><b>カウントレートの変化</b> — 最新の点がシアン</span></li>
-        <li><span class="n">12</span><span><b>温度・湿度・気圧、外部検出器、平均 ADC、デッドタイム、トリガー</b></span></li>
-        <li><span class="n">13</span><span><b>保存</b>（<a href="#save">06</a>）— 右の欄の一番上</span></li>
-        <li><span class="n">14</span><span><b>記録の終了条件・デモの設定</b>（デモのときだけ）— 押すと右の欄の該当の項目が開く</span></li>
+        <li><span class="n">1</span><span><b>接続の状態</b> — 1 件届くたびに点が光る</span></li>
+        <li><span class="n">2</span><span><b>記録を一時停止</b> — 画面への記録だけを止める。検出器は数え続ける</span></li>
+        <li><span class="n">3</span><span><b>切断</b>（デモでは「デモを終了」）— 画面のデータは残る</span></li>
+        <li><span class="n">4</span><span><b>波形を見る</b> — 信号の形を見る</span></li>
+        <li><span class="n">5</span><span><b>詳細設定</b> — しきい値や音などの設定</span></li>
+        <li><span class="n">6</span><span><b>その他</b> — 解析、書き込み、言語など</span></li>
+        <li><span class="n">7</span><span><b>カウント / メーター / くらべる</b> — 表示の切り替え。どれを見ていても記録は続く</span></li>
+        <li><span class="n">8</span><span><b>件数・平均カウントレート・経過時間</b></span></li>
+        <li><span class="n">9</span><span><b>信号の大きさの分布</b></span></li>
+        <li><span class="n">10</span><span><b>カウントレートの変化</b></span></li>
+        <li><span class="n">11</span><span><b>温度など</b> — 機種によって、出る項目が違う（下の表）</span></li>
+        <li><span class="n">12</span><span><b>保存</b> — ここから保存する</span></li>
       </ol>
+      <figcaption>OHASHI の例です。項目の名前の横の <span class="ui">?</span> を押すと、言葉の説明が出ます。</figcaption>
     </figure>
 
-    <h3>いまの状態の案内</h3>
-    <p>数値の下の 1 行が、いまの状態を教えてくれます。</p>
+    <h3>2 つのグラフ</h3>
     <ul>
-      <li><strong>つないだ直後（まだ 0 件）</strong> — 「接続しました。最初の信号を待っています」。宇宙線はときどきしか届かないので、数十秒かかることもあります。</li>
-      <li><strong>記録を一時停止したとき</strong> — 「この画面への記録は停止中です。検出器は数え続けています」。<span class="ui">記録を再開</span> で続けます。</li>
-      <li><strong>終了条件に達したとき</strong> — 「終了条件（◯ 件など）に届いたので、この画面への記録を止めました。検出器は数え続けています。保存するか、「記録を再開」を押して続けられます。終了は、保存が済んだという意味ではありません」。画面の上にも「終了条件（◯ 件など）に届いたので、記録を一時停止しました。」と短い知らせが出ます。止まったままで新しい終了条件を設定したときも、<span class="ui">データを消去して最初から</span> を確定したときも、記録が再開し、前の知らせは消えます（自分で <span class="ui">記録を一時停止</span> を押して止めていた場合は、消去しても止まったままです）。</li>
-      <li><strong>信号がしばらく届かないとき</strong> — 「◯ 秒以上、新しい信号が届いていません。ケーブルと、検出器の表示を確かめてください」。60 秒（計数がまれな測定では、それまでの平均の間隔の 10 倍）を超えると出て、次の信号で消えます。</li>
-      <li><strong>切断したあと</strong> — 「切断しました。ここまでの記録を保存できます」。画面のデータは残るので、右の欄からそのまま保存できます。</li>
+      <li><strong>信号の大きさの分布</strong> — 横が信号の大きさ、縦が件数です。右へ行くほど、シンチレーターが強く光ったことを表します。横の数字（ADC 値）は基板が測った目盛りで、エネルギーそのものではありません。</li>
+      <li><strong>カウントレートの変化</strong> — 横が時刻、縦が 1 秒あたりの件数です。急に上がったときは、光が入っていないか確かめてください。</li>
     </ul>
+    <p>グラフの右上のボタンで、画像（PNG）として保存できます。</p>
 
-    <h3>いちばん上の数値</h3>
-    <ul>
-      <li><strong>記録した件数（イベント）</strong> — このページが記録したイベントの数。保存したファイルの行数ではありません（保存は右の欄で別に行います）。</li>
-      <li><strong>平均カウントレート</strong> — 1 秒あたりの数と、その統計誤差（±）。下の図のように、デッドタイムを差し引いた<strong>ライブタイム</strong>で割っています。</li>
-      <li><strong>経過時間</strong> — 検出器の時計で測った時間。</li>
-    </ul>
-    <figure class="fig">
-      <svg class="dg" viewBox="0 0 780 196" role="img" aria-label="経過時間からデッドタイムを引いたものがライブタイム">
-        <line class="ln" x1="20" y1="80" x2="760" y2="80"/>
-        <text class="t-s t-e" x="760" y="102">時間 →</text>
-        <!-- events + deadtime -->
-        <g>
-          <rect class="fill-dead" x="92" y="58" width="22" height="22"/><line class="ln-thick" x1="92" y1="46" x2="92" y2="80"/><circle class="fill-ink" cx="92" cy="44" r="4"/>
-          <rect class="fill-dead" x="196" y="58" width="22" height="22"/><line class="ln-thick" x1="196" y1="46" x2="196" y2="80"/><circle class="fill-ink" cx="196" cy="44" r="4"/>
-          <rect class="fill-dead" x="268" y="58" width="22" height="22"/><line class="ln-thick" x1="268" y1="46" x2="268" y2="80"/><circle class="fill-ink" cx="268" cy="44" r="4"/>
-          <rect class="fill-dead" x="350" y="40" width="150" height="40"/>
-          <text class="t-s t-c" x="425" y="30">オシロスコープ中（計数停止）</text>
-          <rect class="fill-dead" x="560" y="58" width="22" height="22"/><line class="ln-thick" x1="560" y1="46" x2="560" y2="80"/><circle class="fill-ink" cx="560" cy="44" r="4"/>
-          <rect class="fill-dead" x="668" y="58" width="22" height="22"/><line class="ln-thick" x1="668" y1="46" x2="668" y2="80"/><circle class="fill-ink" cx="668" cy="44" r="4"/>
-        </g>
-        <!-- brackets -->
-        <path class="ln" d="M20 118 V 126 H 760 V 118"/>
-        <text class="t-b" x="20" y="148">経過時間</text>
-        <text class="t-s" x="20" y="168">ライブタイム ＝ 経過時間 − デッドタイム（赤い部分の合計）</text>
-        <text class="t-s" x="20" y="186">平均カウントレート ＝ イベント数 ÷ ライブタイム　　統計誤差 ＝ √イベント数 ÷ ライブタイム</text>
-        <!-- legend -->
-        <circle class="fill-ink" cx="560" cy="150" r="4"/><text class="t-s" x="572" y="154">イベント</text>
-        <rect class="fill-dead" x="640" y="142" width="16" height="16"/><text class="t-s" x="662" y="154">デッドタイム</text>
-      </svg>
-      <figcaption>イベントを処理している間（とオシロスコープを開いている間）は数えられません。この時間を差し引くので、オシロスコープを開いてもカウントレートは正しいままです。</figcaption>
-    </figure>
+    <h3>機種によって違うところ</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>機種</th><th>計測画面で違うところ</th></tr></thead>
+      <tbody>
+        <tr data-for="v1"><td class="nw"><b>OWAN</b></td><td>湿度・気圧・外部検出器は出ません。表の時刻の単位はミリ秒（ms）です。信号の大きさの目盛りは、ESP32-S3 の基板が 0〜4095、Arduino Nano の基板が 0〜1023 です</td></tr>
+        <tr data-for="v2"><td class="nw"><b>OHASHI</b></td><td>温度・湿度・気圧と、外部検出器（ほかの検出器をつないだとき）が出ます。信号の大きさの目盛りは 0〜4095 です</td></tr>
+        <tr data-for="otama"><td class="nw"><b>OTAMA</b></td><td>OHASHI と同じです。1 件届くたびに、球も光ります</td></tr>
+        <tr data-for="v21"><td class="nw"><b>v2.1</b></td><td>OHASHI の項目に加えて、データの表に「Flags」の列があります。信号が重なったなどの印を、数字で表したものです。ふだんは気にしなくてかまいません</td></tr>
+      </tbody>
+    </table></div>
 
-    <h3>グラフ</h3>
-    <ul>
-      <li><strong>信号の大きさの分布</strong>（ADC ヒストグラム）— 信号の大きさ（0〜4095）ごとの数。<span class="ui">ビン幅</span> と <span class="ui">対数</span> を切り替えられます。地上の宇宙線（ミューオン）は ADC 1000 あたりに山を作り、低い側には環境のγ線が積み上がります。ADC の値は校正前の値で、エネルギーそのものではありません（校正は <a href="#plotter">10</a>）。</li>
-      <li><strong>カウントレートの変化</strong> — レートの推移。</li>
-    </ul>
-    <p>どちらも右上の画像のボタンで PNG に保存できます。描き直す間隔は <span class="ui">詳細設定</span> &gt; <span class="ui">表示</span> で 1 秒・3 秒・10 秒・手動から選べます。数値や項目の名前の横の <span class="ui">?</span> を押すと、用語の説明が出ます。</p>
-
-    <h3>記録の中身</h3>
-    <p>下にスクロールすると、届いたデータそのものを見られます。</p>
-    <figure class="shot">
-      <a class="shot-frame" href="assets/img/manual/data.webp" target="_blank" rel="noopener"><img src="assets/img/manual/data.webp" width="1051" height="420" alt="記録の中身。測定データ・受信ログ・統計のタブと、測定データの表" loading="lazy"></a>
-      <figcaption><b>測定データ</b>は新しい順に最新 100 件、<b>受信ログ</b>は検出器から届いた行そのまま（最新 100 行）、<b>統計</b>は平均・最大・標準偏差・ライブタイム・外部検出器の反応率など 18 項目です。</figcaption>
-    </figure>
-    <div class="note"><svg class="i"><use href="#i-info"/></svg><div>
-      <p>画面のメモリには最大 1,000,000 件まで残します。それを超えると古いものから空けて、警告を出します。長時間の測定では自動保存を使ってください。</p>
-    </div></div>
-
-    <h3 id="compare">くらべる（条件を変えて比べる）</h3>
-    <p><span class="ui">くらべる</span> タブでは、「本をのせる」「場所を変える」のように条件を変えて、同じ時間ずつ測った結果を並べて比べます。</p>
-    <ol>
-      <li><strong>条件の名前</strong>を入れ、<strong>測る時間</strong>（1 分・3 分・5 分・10 分・止めるまで）を選んで、<span class="ui">この条件で測りはじめる</span> を押します。次に届いた信号を基準にして数えはじめます。</li>
-      <li>時間になると、次の信号が届いたところで 1 回分が締まり、表に入ります。<span class="ui">止めるまで</span> のときは <span class="ui">ここまでで終える</span> を押します。途中でやめるときは <span class="ui">この回をやめる</span>（表には残りません）。</li>
-      <li>条件を変えて、もう一度測ります。</li>
-    </ol>
-    <figure class="shot">
-      <a class="shot-frame" href="assets/img/manual/compare.webp?v=20270101" target="_blank" rel="noopener"><img src="assets/img/manual/compare.webp?v=20270101" width="1066" height="559" alt="くらべるタブ。左に条件の名前と測る時間、右に 2 回分の結果の比較、横棒グラフと表（数値はデモの例）" loading="lazy"></a>
-      <figcaption>結果は条件ごとに、時間・件数・1 秒あたりの回数（± ばらつき）で並びます。写真の数値はデモの例です。</figcaption>
-    </figure>
-    <ul>
-      <li><strong>差の見方</strong> — 2 回以上測ると、いちばん新しい 2 回を比べます（比べる組は選び直せます）。回/秒の差が、ばらつきの目安 2 × √(±A² + ±B²) より大きければ「差があると言えそう」、そうでなければ「差があるとは言えません」と出ます。どちらかが 10 件未満のときは比べません。</li>
-      <li><strong>この目安が見ているのは、回数の偶然のばらつきだけ</strong>です。置き方や向き、気圧などの違いは含まないので、同じ条件でもう一度測って確かめてください。長く測るほど目安は小さくなります。</li>
-      <li><strong>中断</strong> — 測っている間に一時停止・切断・波形の表示・電圧の調整・終了条件・検出器の再起動があると、その回は「中断」と表に残り、比べる対象にしません。</li>
-      <li><strong>記録はいつもどおり続きます</strong> — 測定のために一時停止や消去はしません。ほかのタブを見ていても進みます。</li>
-      <li><strong>結果の保存</strong> — <span class="ui">表を CSV で保存</span> か <span class="ui">表をコピー</span>。表は、ページを閉じるか <span class="ui">データを消去して最初から</span> を実行すると消えます。記録の保存ファイル（CSV・DAT）には、区切りの印として <code>### MARK … label=cmp_start_…</code> と <code>label=cmp_end_… first_event=… last_event=…</code> の行が入ります。イベント番号が first より大きく last 以下の信号が、その回の分です（件数は検出器の番号の差で数えるので、受け取りそこねた行があるとファイルの行数は少し少なくなります）。</li>
-    </ul>
+    <h3>波形を見る</h3>
+    <p><span class="ui">波形を見る</span> を押すと、信号の形を線で見られます。調子を確かめるときに使います。ふだんの測定では要りません。</p>
+    <p data-for="v1 v2 otama"><span class="mt">OWAN・OHASHI・OTAMA</span><strong>波形を見ているあいだは、数えるのが止まります。</strong>自動では閉じないので、終わったら必ず <span class="ui">閉じて計数に戻る</span> を押してください。<span data-for="otama">波形を見ているあいだは、球も光りません。</span></p>
+    <p data-for="v21"><span class="mt">v2.1</span>波形を見ているあいだも、数え続けます。終わったら <span class="ui">閉じてカウントの画面に戻る</span> を押します。</p>
+    <p><a href="manual-ref.html#scope">波形の画面のくわしい説明</a>と、<a href="manual-ref.html#measure">画面の知らせやデータの表の説明</a>は、「くわしい資料」にあります。</p>
 
     <!-- ============================================================ -->
-    <h2 id="save"><span class="no">06</span>保存する</h2>
-    <p><strong>「記録する」と「保存する」は別です。</strong>画面に記録していても、保存しなければファイルは残りません（ページを閉じると消えます）。保存は計測画面の右の欄の<strong>一番上</strong>にまとまっています。</p>
+    <h2 id="save"><span class="no">07</span>保存する</h2>
+    <div class="note note-warn"><svg class="i"><use href="#i-alert"/></svg><div>
+      <b>画面に記録していても、まだ保存されていません</b>
+      <p>保存しないままページを閉じると、データは消えます。長く測るときは、始めに自動保存をオンにしてください。</p>
+    </div></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>したいこと</th><th>使うボタン</th></tr></thead>
+      <tbody>
+        <tr><td>短い測定を、Excel などで開きたい</td><td><span class="ui">ここまでを CSV で保存</span></td></tr>
+        <tr><td>解析のページでグラフにしたい</td><td><span class="ui">DAT で保存</span>（CSV も読めます）</td></tr>
+        <tr><td>一晩など、長く測りたい</td><td><span class="ui">これからの記録を自動保存</span></td></tr>
+      </tbody>
+    </table></div>
     <div class="side">
       <figure class="shot">
         <a class="shot-frame" href="assets/img/manual/save.webp?v=20261231" target="_blank" rel="noopener">
-          <img src="assets/img/manual/save.webp?v=20261231" width="300" height="910" alt="右の欄。保存の見出し、CSV と DAT の保存ボタン、自動保存、形式、メモ、記録の終了条件、データの消去" loading="lazy">
-        <span class="pin" style="left:54.4%;top:1.3%">1</span>
-        <span class="pin" style="left:5%;top:6.6%">2</span>
-        <span class="pin" style="left:5%;top:11.4%">3</span>
-        <span class="pin" style="left:5%;top:38.3%">4</span>
-        <span class="pin" style="left:34.7%;top:43.3%">5</span>
-        <span class="pin" style="left:5%;top:51.2%">6</span>
-        <span class="pin" style="left:5%;top:71.6%">7</span>
-        <span class="pin" style="left:5%;top:88.1%">8</span>
+          <img src="assets/img/manual/save.webp?v=20261231" width="300" height="910" alt="右の欄。CSV と DAT の保存ボタン、自動保存、形式、メモ、記録の終了条件、データの消去" loading="lazy">
+          <span class="pin" style="left:5%;top:6.6%">1</span>
+          <span class="pin" style="left:5%;top:11.4%">2</span>
+          <span class="pin" style="left:5%;top:38.3%">3</span>
+          <span class="pin" style="left:5%;top:51.2%">4</span>
+          <span class="pin" style="left:5%;top:71.6%">5</span>
+          <span class="pin" style="left:5%;top:88.1%">6</span>
         </a>
+        <figcaption>計測画面の右の欄。</figcaption>
       </figure>
       <div>
-        <p>狭い画面では、画面の下の <span class="ui">保存</span> ボタンを押すと、同じ内容が下から開きます（閉じるボタンか <kbd>Esc</kbd> で閉じます。「記録の終了条件」「デモの設定」から直接開いたときも、閉じるボタンは、スクロールしても動かない上の帯にあります）。</p>
         <ol class="legend one">
-          <li><span class="n">1</span><span><b>自動保存の状態</b> — オフ / オン / 書き込みエラー。文字と印で分かる</span></li>
-          <li><span class="n">2</span><span><b>ここまでを CSV で保存</b> — いま画面にある記録をファイルにする。表計算ソフトで開くならこれ（お椀（OWAN）の CSV にはメモが入らないので、メモを残すときは DAT）</span></li>
-          <li><span class="n">3</span><span><b>DAT で保存</b> — 解析のページで読み込める形式</span></li>
-          <li><span class="n">4</span><span><b>これからの記録を自動保存</b> — フォルダを選ぶと、選んだあとに届いた分から自動で書き足す（ここまでの分は 2・3 で保存）</span></li>
-          <li><span class="n">5</span><span><b>形式</b> — <code>.dat</code>・<code>.csv</code>・両方（自動保存の形式）</span></li>
-          <li><span class="n">6</span><span><b>メモ</b> — 場所・向き・条件など。ファイルの先頭に <code>#</code> 付きで入る（お椀の CSV を除く。お椀の CSV は列名の行だけで、画面の保存ボタンの近くにもそう書いてある）</span></li>
-          <li><span class="n">7</span><span><b>記録の終了条件・パソコンの音</b> — 件数や時間で止める、音を鳴らす</span></li>
-          <li><span class="n">8</span><span><b>データの消去</b> — 保存ボタンとは別の見出し。確認が出る。保存していない記録があると件数が出て、<span class="ui">CSV で保存してから消去</span> も選べる。検出器につないでいるときは <code>RESET</code> も送り、番号と時間を 0 に。保存済みのファイルは消えない。メモは残るので、条件が変わるときは書き直す</span></li>
+          <li><span class="n">1</span><span><b>ここまでを CSV で保存</b> — 表計算ソフトで開ける形</span></li>
+          <li><span class="n">2</span><span><b>DAT で保存</b> — 解析のページ向けの形</span></li>
+          <li><span class="n">3</span><span><b>これからの記録を自動保存</b> — 押したあとに届いた分から、自動で書き足す</span></li>
+          <li><span class="n">4</span><span><b>メモ</b> — 場所や向きなど。ファイルの先頭に入る</span></li>
+          <li><span class="n">5</span><span><b>記録の終了条件</b> — 時間や件数で止める</span></li>
+          <li><span class="n">6</span><span><b>データを消去して最初から</b> — 画面の記録を消して、0 から数え直す。保存したファイルは消えない</span></li>
         </ol>
+        <p data-for="v1" style="margin-top:14px"><span class="mt">OWAN</span>OWAN の CSV には、メモが入りません。メモを残したいときは、<span class="ui">DAT で保存</span> を使ってください。</p>
       </div>
     </div>
-    <div class="note"><svg class="i"><use href="#i-info"/></svg><div>
-      <p>ブラウザの設定や環境によっては、<span class="ui">保存</span> を押すとファイルが保存先を聞かずにダウンロードされます。そのときは「◯ 件のダウンロードを始めました。保存されたかは、ブラウザのダウンロード一覧で確認してください」と出ます。保存先はブラウザのダウンロードフォルダです。デモのときは、ファイル名の先頭に <code>DEMO_</code> が付き、ファイルの中にも合成データだと書かれます。</p>
-    </div></div>
-    <p><strong>まだ保存していない件数</strong>は、保存ボタンの下に「まだ保存していない記録: ◯ 件」と出ます。実機の記録が残ったままタブを閉じたり再読み込みしたりしようとすると、ブラウザが確認します（デモの合成データだけのときは確認しません）。<span class="ui">CSV で保存してから消去</span> は、保存先を選んで書き終えたときに消去します。ダウンロードになる環境では、書けたかを確かめられないので消去しません。</p>
-    <h3>自動保存（おすすめ）</h3>
+
+    <h3 id="autosave">長く測るとき（自動保存）</h3>
     <ol class="steps-list">
-      <li><span class="ui">これからの記録を自動保存</span> を押して、保存先のフォルダを選びます。選んだあとに届いた分から保存され、状態の表示が「自動保存オン」に変わります。ブラウザが書き込みの許可を聞いてきたら <span class="ui">ファイルの編集を許可</span> を選びます。</li>
-      <li>届いたデータが <code>&lt;検出器の名前&gt;_&lt;日付&gt;.dat</code> に書き足されていきます。日付が変わると新しいファイルになります。ファイルがとても大きくなったときは <code>_02</code>、<code>_03</code>… に分けます。</li>
-      <li>欄に、書き込み済みの件数と、まだ書き込んでいない件数が出ます。書き込めなくなったときは、状態が「書き込みエラー」になり、画面の上にも知らせが出ます。そのときは <span class="ui">ここまでを CSV で保存</span> で手動保存できます。まだ書き込んでいないデータや、自動保存をオンにする前の未保存の記録があるときにタブを閉じようとすると、ブラウザが確認します。</li>
+      <li>先に「メモ」へ、場所・向き・条件を書きます。自動保存のファイルには、最初に書き込むときのメモが入ります。</li>
+      <li><span class="ui">これからの記録を自動保存</span> を押し、保存するフォルダーを選びます。ブラウザが許可を聞いてきたら、<span class="ui-b">ファイルの編集を許可</span> を選びます。</li>
+      <li>「自動保存オン」に変わったことを確かめます。オンにする前の分は入らないので、要るときは <span class="ui">ここまでを CSV で保存</span> で別に保存します。</li>
+      <li>数分たったら、選んだフォルダーに <code>CosmicRay_2026-12-26.dat</code> のようなファイルができていることを確かめます。日付が変わると、新しいファイルになります。</li>
     </ol>
-    <figure class="fig">
-      <svg class="dg" viewBox="0 0 780 120" role="img" aria-label="自動保存は日付ごとにファイルが分かれる">
-        <line class="ln" x1="20" y1="40" x2="760" y2="40"/>
-        <line class="ln-soft" x1="380" y1="14" x2="380" y2="66"/><text class="t-s t-c" x="380" y="10">0 時</text>
-        <circle class="fill-ink" cx="60" cy="40" r="3"/><circle class="fill-ink" cx="110" cy="40" r="3"/><circle class="fill-ink" cx="190" cy="40" r="3"/><circle class="fill-ink" cx="260" cy="40" r="3"/><circle class="fill-ink" cx="330" cy="40" r="3"/>
-        <circle class="fill-ink" cx="430" cy="40" r="3"/><circle class="fill-ink" cx="520" cy="40" r="3"/><circle class="fill-ink" cx="600" cy="40" r="3"/><circle class="fill-ink" cx="700" cy="40" r="3"/>
-        <rect class="box" x="60" y="74" width="270" height="34" rx="5"/><text class="t-m t-c" x="195" y="96">CosmicRay_2026-10-07.dat</text>
-        <rect class="box" x="430" y="74" width="270" height="34" rx="5"/><text class="t-m t-c" x="565" y="96">CosmicRay_2026-10-08.dat</text>
-      </svg>
-      <figcaption>名前の前半は検出器の Bluetooth の名前です。台ごとに名前を変えておくと、ファイルも台ごとに分かれます。</figcaption>
-    </figure>
-    <p>ファイルの列の並びは <a href="#a-format">付録 A</a> を見てください。</p>
-
-    <!-- ============================================================ -->
-    <h2 id="scope"><span class="no">07</span>オシロスコープ</h2>
-    <p>上の帯の <span class="ui">波形を見る</span> を押すと、確認のあと画面がオシロスコープの表示に切り替わり、検出器から届く信号の波形（12 µs ごとに 1 点）を表示します。</p>
-    <div class="side">
-      <figure class="shot">
-        <a class="shot-frame" href="assets/img/manual/scope-confirm.webp" target="_blank" rel="noopener"><img src="assets/img/manual/scope-confirm.webp" width="520" height="340" alt="オシロスコープを開くときの確認" loading="lazy"></a>
-      </figure>
-      <div class="note note-warn" style="margin:0"><svg class="i"><use href="#i-alert"/></svg><div>
-        <b>開いている間は計数が止まります</b>
-        <p>上の帯に「計数停止中 mm:ss」が出ます。止まっていた時間はデッドタイムに入るので、平均カウントレートは正しいままです。<span class="ui">閉じて計数に戻る</span>（または <kbd>Esc</kbd>）で戻ります。操作しなくても自動では閉じません（2026-12-19 以降。以前は 10 分で閉じていました）。開いている間は計数が止まったままなので、終わったら必ず閉じてください。</p>
-      </div></div>
-    </div>
-    <figure class="shot">
-      <a class="shot-frame" href="assets/img/manual/scope.webp?v=20261230" target="_blank" rel="noopener">
-        <img src="assets/img/manual/scope.webp?v=20261230" width="1366" height="768" alt="オシロスコープの画面。計数の画面と同じ紙色の背景に、立ち上がってゆっくり下がる波形が重なっている" loading="lazy">
-        <span class="pin" style="left:21.3%;top:2.6%">1</span>
-        <span class="pin" style="left:87.4%;top:2.1%">2</span>
-        <span class="pin" style="left:1.6%;top:14.4%">3</span>
-        <span class="pin" style="left:25.1%;top:14.4%">4</span>
-        <span class="pin" style="left:47.1%;top:14.6%">5</span>
-        <span class="pin" style="left:64.7%;top:14.6%">6</span>
-        <span class="pin" style="left:75.5%;top:14.6%">7</span>
-        <span class="pin" style="left:81.9%;top:15.5%">8</span>
-        <span class="pin" style="left:1.6%;top:20.1%">9</span>
-        <span class="pin" style="left:17.3%;top:20.1%">10</span>
-        <span class="pin" style="left:3.8%;top:30.5%">11</span>
-        <span class="pin" style="left:1.8%;top:88.5%">12</span>
-      </a>
-      <ol class="legend">
-        <li><span class="n">1</span><span><b>計数停止中</b> — 止まっている時間（v2.1 では計数は止まらない）</span></li>
-        <li><span class="n">2</span><span><b>閉じて計数に戻る</b>（v2.1 は <span class="ui">閉じてカウントの画面に戻る</span>）— 画面にいつも出ている</span></li>
-        <li><span class="n">3</span><span><b>入力</b> — 自分（A0）と外部 1〜3 の切り替え（v2 と OTAMA だけ）</span></li>
-        <li><span class="n">4</span><span><b>トリガー / 連続</b> — しきい値を超えたときに撮るか、撮り続けるか</span></li>
-        <li><span class="n">5</span><span><b>レート上限</b> — 1 秒に送る波形の数（1〜20）。Bluetooth では低めに</span></li>
-        <li><span class="n">6</span><span><b>再アーム（しきい値 −）</b> — 次を撮れる状態に戻す水準は、しきい値からいくつ下か（初期値 5）</span></li>
-        <li><span class="n">7</span><span><b>残光</b> — 前の波形を薄く残す本数</span></li>
-        <li><span class="n">8</span><span><b>縦軸を自動で合わせる</b> — 初期値はオフ</span></li>
-        <li><span class="n">9</span><span><b>一時停止 / クリア</b></span></li>
-        <li><span class="n">10</span><span><b>.wfm で保存</b> — 表示中の波形をファイルに</span></li>
-        <li><span class="n">11</span><span><b>波形</b> — いちばん新しいものが濃い線。赤い点線がしきい値で、<strong>線（右端のつまみ）をつかんで上下にドラッグ</strong>すると、離したところが基板に設定されます。↑↓ キーでも動かせます</span></li>
-        <li><span class="n">12</span><span><b>ピーク ADC・t_peak・波形の数・波形/秒・壊れた行</b></span></li>
-      </ol>
-    </figure>
-    <p>見えているのはアンプの生の信号ではなく、ピークホールド回路の出力です。立ち上がって頂点で止まり、ゆっくり下がってからリセットされる形になります（<a href="#a-hardware">付録 C</a> の図）。</p>
-
-    <h3>撮り方（トリガー / 連続）と再アーム</h3>
-    <p>上の画面写真の 4 が <span class="ui">トリガー / 連続</span> の切り替え、6 が <span class="ui">再アーム（しきい値 −）</span> の入力欄です。縦軸を自動で合わせる設定（8）は、初期値ではオフです（縦軸は 0〜4095 のまま）。</p>
     <ul>
-      <li><b>トリガー</b>（初期値）— A0 がしきい値を超えたときだけ波形を撮ります。1 本撮ると、A0 が<b>再アーム</b>の水準以下に戻るまで次を撮りません。</li>
-      <li><b>再アーム</b> — 再アームの水準は「<b>しきい値 − 入力欄の値</b>」です（初期値 5。しきい値が 120 なら 115）。波形の画面に青緑の点線で常に出て、<b>しきい値の線をドラッグすると一緒に動きます</b>。入力欄の値を大きくすると、再アームの線がしきい値から離れます。空欄にして外へ出ると、初期値の 5 に戻ります。</li>
-      <li><b>連続</b> — トリガーを待たずに、いちばん新しい 161 点の窓を、レート上限の間隔で撮り続けます。ベースラインやノイズを見るときや、しきい値に届かない小さな信号を探すときに使います。トリガーの縦の点線はなくなり、横軸は「窓の中の時間」になります。</li>
+      <li>パソコンが眠ると記録も止まります。<strong>スリープを切って</strong>、電源につないでおいてください。</li>
+      <li>記録のページのタブは、閉じずに開いたままにします。</li>
+      <li>「書き込みエラー」と出たら、まず <span class="ui">ここまでを CSV で保存</span> で保存してください。</li>
     </ul>
-    <div class="note note-warn"><svg class="i"><use href="#i-alert"/></svg><div>
-      <b>開いても波形が 1 本も出ないとき</b>
-      <p>トリガーのままで、A0 のベースラインが<b>再アームの水準（しきい値 − 入力欄の値）より下まで下がらない</b>と、波形は出ません（ベースラインは、基板によりますが 86 前後の例があります）。しきい値をベースラインより十分上に、入力欄の値をベースラインのゆらぎより小さくしてください。しきい値の線をドラッグして動かせます。受信ログに、取り方を示す行（<code>### trigger above … , re-arm at or below …</code>）が出ます。確かめるだけなら <span class="ui">連続</span> にすると、ベースラインが見えます。</p>
-    </div></div>
-    <p>v1 のオシロにも、同じ <span class="ui">トリガー / 連続</span> と <span class="ui">再アーム（しきい値 −）</span> があります（v1 の 2 つのファーム、ESP32-S3 版と Arduino Nano 版を、更新したスケッチに書き込み直したとき）。再アームの水準は、v1 でも「しきい値 − 入力欄の値」（初期値 5）で、<strong>オシロだけが使います</strong>。計数のリセットしきい値（<code>THRESH:信号,リセット</code>）とは別です。v1 でも、<strong>しきい値の線（右端のつまみ）をつかんで上下にドラッグ</strong>でき（↑↓ キーでも。Shift で 10、PageUp / PageDown で 100）、再アームの線が一緒に動きます。離したところで <code>SET_THRESH:信号,リセット</code> を 1 回送ります。Arduino Nano 版はこの 2 つの値の形しか受けないので、リセットのしきい値は「信号 − 今の差」で一緒に決めて送ります（差は引く前のまま。信号を下げすぎてリセットが 0 になっても、差は覚えています）。ESP32-S3 版にも同じ形で送ります。</p>
+    <p>自動保存は Chrome と Edge だけで使えます。<a href="manual-ref.html#save">保存のくわしい動き</a>と<a href="manual-ref.html#a-format">ファイルの中身</a>は、「くわしい資料」にあります。</p>
 
     <!-- ============================================================ -->
-    <h2 id="settings"><span class="no">08</span>詳細設定</h2>
-    <p>上の帯の <span class="ui">詳細設定</span> で右からパネルが開きます。上の目次で節に飛べます。基板の設定は検出器をつないでいるときだけ変えられます。「基板: …」の行は、検出器が今使っている値です。</p>
+    <h2 id="compare"><span class="no">08</span>条件を変えて比べる</h2>
+    <p><span class="ui">くらべる</span> のタブでは、条件を変えて同じ時間ずつ測り、結果を並べられます。たとえば、次のような比べ方があります。</p>
+    <ul>
+      <li>建物の最上階と 1 階</li>
+      <li>検出器を水平に置いたときと、立てたとき</li>
+      <li>検出器の上に、厚い本や水の入った容器をのせたときと、何もないとき</li>
+    </ul>
+    <ol class="steps-list">
+      <li>「条件の名前」を入れ、「測る時間」を選んで、<span class="ui">この条件で測りはじめる</span> を押します。</li>
+      <li>時間になると、結果が右の表に入ります。</li>
+      <li>条件を変えて、同じ時間でもう一度測ります。2 回分そろうと、差があると言えそうかどうかが出ます。</li>
+    </ol>
+    <figure class="shot">
+      <a class="shot-frame" href="assets/img/manual/compare.webp?v=20270101" target="_blank" rel="noopener"><img src="assets/img/manual/compare.webp?v=20270101" width="1066" height="559" alt="くらべるタブ。左に条件の名前と測る時間、右に 2 回分の結果の比較、横棒グラフと表" loading="lazy"></a>
+      <figcaption>数値はデモの例です。</figcaption>
+    </figure>
+    <ul>
+      <li>「差があるとは言えません」は、「同じだ」という意味ではありません。<a href="#error">ばらつき</a>に隠れて、まだ分からないという意味です。長く測ると、小さな差も見えてきます。</li>
+      <li>この判定が考えに入れているのは、件数のばらつきだけです。光のもれや気圧の変化でも数は変わります。同じ条件でもう一度測って、確かめてください。</li>
+      <li>表は、ページを閉じると消えます。<span class="ui">表を CSV で保存</span> で残してください。</li>
+    </ul>
 
-    <h3>トリガーとしきい値</h3>
-    <div class="side">
-      <figure class="shot">
-        <a class="shot-frame" href="assets/img/manual/adv-trigger.webp" target="_blank" rel="noopener">
-          <img src="assets/img/manual/adv-trigger.webp" width="460" height="910" alt="詳細設定のトリガーとしきい値" loading="lazy">
-          <span class="pin" style="left:51%;top:23.5%">1</span>
-          <span class="pin" style="left:50%;top:44.3%">2</span>
-          <span class="pin" style="left:57%;top:55%">3</span>
-          <span class="pin" style="left:50%;top:68.1%">4</span>
-          <span class="pin" style="left:75%;top:78.9%">5</span>
-        </a>
-      </figure>
-      <div>
-        <ol class="legend one">
-          <li><span class="n">1</span><span><b>トリガーモード</b> — Analog / Digital / Dual（下の図）</span></li>
-          <li><span class="n">2</span><span><b>信号しきい値</b>（0〜4095）— Analog と Dual で使う</span></li>
-          <li><span class="n">3</span><span><b>自動校正</b> — ノイズを約 1 秒（100 回）測り、その<strong>最大値にマージン</strong>（初期値 50）を足してしきい値にする。光が入らない状態で</span></li>
-          <li><span class="n">4</span><span><b>コンパレータしきい値</b>（PWM duty 0〜255）— Digital と Dual で使う</span></li>
-          <li><span class="n">5</span><span><b>Auto PWM</b> — しきい値を掃引し、ノイズの反応が目標（回/秒）以下になるところに合わせる（約 8 秒）。Digital・Dual にしたら一度実行</span></li>
-        </ol>
-      </div>
-    </div>
-    <figure class="fig">
-      <svg class="dg" viewBox="0 0 780 250" role="img" aria-label="ひとつの信号と 2 本のしきい値。モードによってどちらで数えるかが違う">
-        <!-- plot -->
-        <line class="ln" x1="40" y1="200" x2="300" y2="200"/>
-        <line class="ln" x1="40" y1="20" x2="40" y2="200"/>
-        <text class="t-s" x="46" y="18">信号（ピークホールドの出力）</text>
-        <text class="t-s t-e" x="300" y="220">時間 →</text>
-        <path class="ln-thick" d="M40 190 H 100 L 108 52 L 124 52 C 150 66, 190 140, 230 172 C 255 186, 280 189, 300 190"/>
-        <line x1="40" y1="118" x2="300" y2="118" style="stroke:var(--ink-2);stroke-width:1.5;stroke-dasharray:6 4"/>
-        <text class="t-s" x="308" y="114">信号</text><text class="t-s" x="308" y="130">しきい値</text>
-        <line class="ln-coral" x1="40" y1="150" x2="300" y2="150"/>
-        <text class="t-s" x="308" y="154" style="fill:var(--coral-2)">コンパ</text><text class="t-s" x="308" y="170" style="fill:var(--coral-2)">レータ</text>
-        <circle class="fill-sig" cx="104" cy="118" r="5" style="stroke:var(--signal-2)"/>
-        <!-- modes -->
-        <g transform="translate(420,20)">
-          <rect class="box" x="0" y="0" width="356" height="60" rx="6"/>
-          <text class="t-b" x="14" y="24">Analog</text><text class="t-s" x="84" y="24">（起動時）</text>
-          <text class="t-s" x="14" y="46">信号を読み続け、黒い点線を超えたら数える</text>
-          <rect class="box" x="0" y="72" width="356" height="60" rx="6" style="stroke:var(--coral)"/>
-          <text class="t-b" x="14" y="96">Digital</text>
-          <text class="t-s" x="14" y="118">回路の比較器が赤い点線を超えたのを知らせたら数える</text>
-          <rect class="box" x="0" y="144" width="356" height="60" rx="6"/>
-          <text class="t-b" x="14" y="168">Dual</text>
-          <text class="t-s" x="14" y="190">比較器が反応し、さらに黒い点線も超えていたら数える</text>
+    <!-- ============================================================ -->
+    <h2 id="pair"><span class="no">09</span>2 台で同時に測る</h2>
+    <p>同じ機種の検出器が 2 台あると、宇宙線らしい信号を選び出せます。2 台を上下に重ねると、ミューオンはまとめて突き抜けるので、両方がほぼ同時に光ります。自然の放射線や雑音は、ふつう片方だけです。「ほぼ同時」の件数だけを数えることを、<strong>コインシデンス</strong>（同時計数）と呼びます。</p>
+    <figure class="fig fig-wide">
+      <svg class="dg" viewBox="0 0 780 200" role="img" aria-label="上下に重ねた 2 台の検出器。ミューオンは両方を通り抜けるので同時に光る。自然の放射線は片方だけ">
+        <rect class="box" x="60" y="54" width="250" height="38" rx="4"/><text class="t-b" x="76" y="78">上の検出器</text>
+        <rect class="box" x="60" y="128" width="250" height="38" rx="4"/><text class="t-b" x="76" y="152">下の検出器</text>
+        <path class="ln-sig" d="M212 12 L 172 192" marker-end="url(#ar-sig)" style="stroke-width:2.4"/>
+        <text class="t-s" x="222" y="20" style="fill:var(--signal-ink)">ミューオン</text>
+        <circle class="fill-sig" cx="199" cy="73" r="7" style="stroke:var(--signal-2)"/><circle class="fill-sig" cx="182" cy="147" r="7" style="stroke:var(--signal-2)"/>
+        <path class="ln-coral" d="M352 176 L 284 150" marker-end="url(#ar-coral)"/>
+        <circle class="fill-coral" cx="276" cy="147" r="5" style="fill:var(--coral)"/>
+        <text class="t-s" x="330" y="192" style="fill:var(--coral-2)">自然の放射線</text>
+        <g transform="translate(450,30)">
+          <text class="t-s" x="0" y="42">上</text><line class="ln-soft" x1="24" y1="48" x2="310" y2="48"/>
+          <text class="t-s" x="0" y="96">下</text><line class="ln-soft" x1="24" y1="102" x2="310" y2="102"/>
+          <line class="ln-thick" x1="110" y1="18" x2="110" y2="48" style="stroke:var(--signal-2)"/><line class="ln-thick" x1="110" y1="72" x2="110" y2="102" style="stroke:var(--signal-2)"/>
+          <line class="ln-thick" x1="240" y1="80" x2="240" y2="102" style="stroke:var(--coral)"/>
+          <text class="t-s t-c" x="110" y="124" style="fill:var(--signal-ink)">両方が同時 → 数える</text>
+          <text class="t-s t-c" x="250" y="144" style="fill:var(--coral-2)">片方だけ → 数えない</text>
+          <text class="t-s t-e" x="310" y="10">時間 →</text>
         </g>
       </svg>
-      <figcaption>しきい値が低すぎるとノイズまで数え、高すぎると小さな信号を取りこぼします。迷ったら Analog で自動校正を使ってください。</figcaption>
+      <figcaption>左は 2 台を通る粒子、右はそのときの信号です。関係のない 2 つの信号が、たまたま重なることも少しあります。</figcaption>
     </figure>
 
-    <h3>検出器の機能・音と振動</h3>
-    <div class="side">
-      <figure class="shot">
-        <a class="shot-frame" href="assets/img/manual/adv-features.webp" target="_blank" rel="noopener"><img src="assets/img/manual/adv-features.webp" width="460" height="910" alt="詳細設定の検出器の機能と音と振動" loading="lazy"></a>
-      </figure>
-      <div>
-        <p><strong>検出器の機能</strong> — microSD への記録・外部検出器の読み取り・OLED 画面・ブザー・振動モーターを、それぞれスイッチでオン／オフできます。使わない機能を止めると、デッドタイムが減り電池が長持ちします。設定は検出器に保存され、次の起動でも残ります。</p>
-        <p><strong>音と振動</strong> — 信号が大きいほど高い音・長い振動になります（対数）。最低 / 最高の周波数、音の長さ、振動の最短 / 最長を設定し、<span class="ui">鳴らしてみる</span> / <span class="ui">振動させてみる</span> で確かめられます。音は計数を妨げません。振動のテストのあいだ止まった時間はデッドタイムに入ります。</p>
-      </div>
+    <div data-for="v1">
+      <h3><span class="mt">OWAN</span>Master と Slave で測る</h3>
+      <div class="note note-warn"><svg class="i"><use href="#i-alert"/></svg><div>
+        <b>同じ種類の基板どうしでつないでください</b>
+        <p>ESP32-S3 の基板と Arduino Nano の基板を、ケーブルで直接つながないでください。信号の電圧が違うので、ESP32-S3 の基板が壊れるおそれがあります。<a href="#owan-board">基板の見分け方</a></p>
+      </div></div>
+      <ol class="steps-list">
+        <li>2 台とも USB ケーブルを抜いてから、コインシデンス用のケーブルで 2 台をつなぎ、上下に重ねます。</li>
+        <li>1 台目を USB でつなぎます。<span class="ui">詳細設定</span> の「Master / Slave」が <span class="ui">Master</span> になっていることを確かめます。</li>
+        <li>2 台目を USB でつなぎ、記録のページを<strong>別のタブ</strong>で開いてつなぎます。「Master / Slave」を <span class="ui">Slave</span> にします。</li>
+        <li>両方の画面で <span class="ui">データを消去して最初から</span> を押し、数え直します。</li>
+        <li>Slave の画面の件数が、同時に光った件数です。Master は、ふだんどおり全部を数えます。</li>
+      </ol>
+      <p>重ねた 2 台で測った例では、同時の件数は 1 時間に 230〜260 件ほどでした。1 台ずつなら 1 時間に 4000〜6000 件ほどなので、ぐっと減ります。うまくいっていれば、2 台を横に離して置くと、同時の件数はもっと少なくなります。</p>
+      <p class="hint">この例は「コインシデンスの判定」を「両方で判定（対称）」にして測ったもので、Master / Slave のときとは条件が少し違います。</p>
     </div>
 
-    <h3>表示・接続</h3>
-    <ul>
-      <li><strong>グラフの更新間隔</strong> — 1 秒 / 3 秒 / 10 秒 / 手動（<span class="ui">今すぐ更新</span>）。</li>
-      <li><strong>接続先</strong> — USB の VID:PID、Bluetooth の名前、基板のアドレス。どの基板につながっているかの確認に使います。</li>
-      <li><strong>Bluetooth の名前</strong> — 英数字と記号で 1〜19 文字。<span class="ui">名前を変えて再起動</span> で検出器に保存され、再起動後に新しい名前になります。教室で何台も使うときは、1 台ずつ別の名前にしておくと便利です。</li>
-    </ul>
+    <div data-for="v2 otama v21">
+      <h3><span class="mt">OHASHI・OTAMA・v2.1</span>OUT と IN をつなぐ</h3>
+      <p>検出器には、「いま反応した」という合図を出す <b>OUT</b> が 1 つと、ほかの検出器の合図を受け取る <b>IN</b> が 3 つあります。3.5 mm の 4 極オーディオケーブルでつなぎます。</p>
+      <ol class="steps-list">
+        <li>2 台とも USB ケーブルを抜いてから、下の検出器の <b>OUT</b> と、上の検出器の <b>IN</b> の 1 番をケーブルでつなぎ、上下に重ねます。</li>
+        <li>2 台とも電源を入れます。下の検出器は、USB の充電器やモバイルバッテリーで動かしてもかまいません。</li>
+        <li>上の検出器を、記録のページにつなぎます。<span class="ui">詳細設定</span> の「検出器の機能」で、<span class="ui">外部検出器の読み取り</span> がオンになっていることを確かめます。</li>
+        <li data-for="v21"><span class="mt">v2.1</span>「トリガーモード」は <span class="ui">Digital</span> か <span class="ui">Dual</span> にします。Analog では合図が約 1 ms 遅れて、「同時」と数えられません。</li>
+        <li>計測画面の下の段の「外部検出器 1」に ● が付いたら、最後の 1 件が同時だったという意味です。その隣の「同時」が、同時に光った速さです。</li>
+      </ol>
+      <p>保存したファイルでは、<code>Dig1</code> の列が 1 の行が、同時に光った 1 件です。IN の 2 番、3 番につないだ検出器は <code>Dig2</code>、<code>Dig3</code> に入ります。</p>
+      <p>重ねているのに「同時」が 0 のままのときは、OUT と IN が逆でないか、下の検出器の電源が入っているかを確かめてください。</p>
+    </div>
 
     <!-- ============================================================ -->
-    <h2 id="upload"><span class="no">09</span>サーバーへの送信</h2>
-    <p><span class="ui">詳細設定</span> &gt; <span class="ui">サーバー送信</span> から、測定イベントを観測サーバー（<code>cosmicray-server</code>）へリアルタイムに送れます。</p>
-    <figure class="fig">
-      <svg class="dg" viewBox="0 0 780 176" role="img" aria-label="届いたイベントは全件ファイルに保存され、送信は間引いてから送信待ちを通ってサーバーへ">
-        <rect class="box-ink" x="0" y="64" width="130" height="48" rx="6"/>
-        <text class="t-b t-c" x="65" y="93" style="fill:var(--paper)">届いたイベント</text>
-        <path class="ln" d="M130 80 C 160 80, 160 34, 190 34" marker-end="url(#ar)"/>
-        <rect class="box" x="196" y="10" width="200" height="48" rx="6"/>
-        <text class="t-b t-c" x="296" y="32">自動保存（全件）</text><text class="t-s t-c" x="296" y="50">このパソコン — 正本</text>
-        <path class="ln" d="M130 98 C 160 98, 160 136, 190 136" marker-end="url(#ar)"/>
-        <rect class="box-soft" x="196" y="112" width="120" height="48" rx="6"/>
-        <text class="t-b t-c" x="256" y="134">送る量</text><text class="t-s t-c" x="256" y="152">全件 / 1/10 / 1/100</text>
-        <path class="ln" d="M316 136 H 346" marker-end="url(#ar)"/>
-        <rect class="box-sig" x="352" y="112" width="190" height="48" rx="6"/>
-        <text class="t-b t-c" x="447" y="134">送信待ち</text><text class="t-s t-c" x="447" y="152">最大 50,000 件</text>
-        <path class="ln" d="M542 136 H 600" marker-end="url(#ar)"/>
-        <text class="t-s t-c" x="571" y="126">1 秒ごと</text>
-        <rect class="box-soft" x="606" y="112" width="170" height="48" rx="6" style="stroke-dasharray:4 4"/>
-        <text class="t-b t-c" x="691" y="134">観測サーバー</text><text class="t-s t-c" x="691" y="152">切れたら自動で再試行</text>
-        <path class="ln-coral" d="M447 112 V 84" marker-end="url(#ar-coral)"/>
-        <text class="t-s" x="456" y="80" style="fill:var(--coral-2)">あふれたら古いものから破棄（ファイルには残る → 再送できる）</text>
-      </svg>
-      <figcaption>正式な記録はこのパソコンの自動保存です。サーバーへの送信は複製なので、<strong>自動保存と一緒に使ってください</strong>。</figcaption>
-    </figure>
+    <h2 id="features"><span class="no">10</span>機種ごとの機能</h2>
 
-    <h3>送信の手順</h3>
-    <div class="side">
-      <figure class="shot">
-        <a class="shot-frame" href="assets/img/manual/adv-upload.webp" target="_blank" rel="noopener">
-          <img src="assets/img/manual/adv-upload.webp" width="460" height="910" alt="詳細設定のサーバー送信" loading="lazy">
-          <span class="pin" style="left:30%;top:26.3%">1</span>
-          <span class="pin" style="left:23%;top:34.3%">2</span>
-          <span class="pin" style="left:59%;top:42.5%">3</span>
-          <span class="pin" style="left:19.5%;top:62.5%">4</span>
-          <span class="pin" style="left:70%;top:71.3%">5</span>
-          <span class="pin" style="left:89%;top:81.7%">6</span>
-        </a>
-      </figure>
-      <div>
-        <ol class="legend one">
-          <li><span class="n">1</span><span><b>サーバー URL</b> — <a href="https://cosmicray.accel-kitchen.com" target="_blank" rel="noopener"><code>https://cosmicray.accel-kitchen.com</code></a> に決まっていて、変えられない（観測局の登録・グラフ・地図は、このページで）</span></li>
-          <li><span class="n">2</span><span><b>観測局 ID とパスワード</b> — ID がサーバー上の保存先の名前になる。必要なら装置ラベル（1 か所に何台もあるときの区別）と緯度・経度も</span></li>
-          <li><span class="n">3</span><span><b>パスワードを保存</b> — 共用のパソコンでは使わない（下の注意）</span></li>
-          <li><span class="n">4</span><span><b>送る量</b> — 回線が細いときや計数率が高いときは減らす（自動保存は全件のまま）</span></li>
-          <li><span class="n">5</span><span><b>ログイン</b> を押してから <b>送信開始</b></span></li>
-          <li><span class="n">6</span><span><b>状態</b> — 下の表。その下の行は <code>送信 / 待ち / 間引き / 破棄 / 拒否</code> の件数</span></li>
-        </ol>
-      </div>
+    <div data-for="v1">
+      <h3 id="owan-board"><span class="mt">OWAN</span>2 種類の基板を見分ける</h3>
+      <p>OWAN には、マイコン（基板に載っている小さなコンピューター）が 2 種類あります。つなぐと、ページが自動で見分けます。グラフの横の目盛りが <b>4095</b> までなら ESP32-S3、<b>1023</b> までなら Arduino Nano です。</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th></th><th>ESP32-S3</th><th>Arduino Nano（ATmega328P）</th></tr></thead>
+        <tbody>
+          <tr><td>信号の大きさの目盛り</td><td>0〜4095</td><td>0〜1023</td></tr>
+          <tr><td>Bluetooth</td><td>使える</td><td>使えない</td></tr>
+          <tr><td>プログラムの更新</td><td><a href="flash.html#v1">書き込みのページ</a>から</td><td>Arduino IDE から（<a href="manual-ref.html#a-firmware">手順</a>）</td></tr>
+        </tbody>
+      </table></div>
+      <p>OWAN の基板には、ブザー・振動・microSD・湿度・気圧・ほかの検出器の入力（IN）はありません。<span class="ui">詳細設定</span> の「音と振動」は、OWAN では働きません。測定結果を観測サーバーへ送る機能も、OWAN では使えません。音を鳴らしたいときは、右の欄の「パソコンの音」を使ってください。</p>
     </div>
-    <h3>表示の見方</h3>
+
+    <div data-for="otama">
+      <h3 id="ring"><span class="mt">OTAMA</span>光り方を変える</h3>
+      <p>信号が 1 件届くたびに、球が光ります。色は信号の大きさを表し、小さいと青、大きくなるほど緑、黄、赤に変わります。いつ光るかは決まっていません。</p>
+      <div class="side">
+        <figure class="shot">
+          <a class="shot-frame" href="assets/img/manual/set-otama.webp" target="_blank" rel="noopener">
+            <img src="assets/img/manual/set-otama.webp" width="460" height="1085" alt="OTAMA の詳細設定の LED リングの欄。リングを光らせる、明るさ、光り方、色の割り当て、待機中の表示、大きな信号は 2 回光る、試し光りと配線テスト" loading="lazy">
+            <span class="pin" style="left:78%;top:11.4%">1</span>
+            <span class="pin" style="left:48%;top:20.4%">2</span>
+            <span class="pin" style="left:55%;top:37.3%">3</span>
+            <span class="pin" style="left:52%;top:48.4%">4</span>
+            <span class="pin" style="left:47%;top:67.2%">5</span>
+            <span class="pin" style="left:78%;top:74.4%">6</span>
+            <span class="pin" style="left:68%;top:89.5%">7</span>
+          </a>
+          <figcaption><span class="ui">詳細設定</span> の「LED リング」。</figcaption>
+        </figure>
+        <div>
+          <ol class="legend one">
+            <li><span class="n">1</span><span><b>リングを光らせる</b> — オンとオフ。切り替えると検出器が再起動し、件数は 0 に戻る</span></li>
+            <li><span class="n">2</span><span><b>明るさ</b> — 4〜120。最初は 48。明るくするほど電気を使い、雑音も乗りやすくなる</span></li>
+            <li><span class="n">3</span><span><b>光り方</b> — ふわっと / きらっと / さざ波。「さざ波」の広がる向きは演出で、粒子の来た方向ではない</span></li>
+            <li><span class="n">4</span><span><b>色の割り当て</b> — 虹（青→赤）か、色の区別がしやすい青→白→橙</span></li>
+            <li><span class="n">5</span><span><b>待機中の表示</b> — 何も来ていないときの光。消灯 / 白い点 / 呼吸</span></li>
+            <li><span class="n">6</span><span><b>大きな信号は 2 回光る</b> — めったに来ない大きな信号の合図</span></li>
+            <li><span class="n">7</span><span><b>試し光り・配線テスト</b> — 宇宙線を待たずに光らせて確かめる</span></li>
+          </ol>
+          <p style="margin-top:14px">変えた設定は、検出器が覚えています。電源を入れ直しても同じです。</p>
+        </div>
+      </div>
+      <ul>
+        <li>光るのは、宇宙線が来たときだけではありません。自然の放射線や雑音でも光ります。1 分に 90 回ほど光った例があります。</li>
+        <li>光らないときは、<span class="ui">リングを光らせる</span> がオンか、波形の画面を開いたままにしていないかを確かめ、<span class="ui">配線テスト</span> を押します。約 6 秒かけて 1 個ずつ光れば、配線は正常です。</li>
+        <li>プログラムを更新するときは、必ず <a href="flash.html#otama">OTAMA のタブ</a>を使います。v2 用を書き込むと、リングが光らなくなります（OTAMA 用を書き直せば戻ります）。</li>
+        <li>GPS は付けられません。</li>
+      </ul>
+    </div>
+
+    <h3 id="oled">本体の小さな画面を読む</h3>
+    <p>検出器に小さな画面（OLED）が付いているときは、パソコンがなくても数を確かめられます。</p>
     <div class="table-wrap"><table>
       <thead><tr><th>表示</th><th>意味</th></tr></thead>
       <tbody>
-        <tr><td>未設定</td><td>URL / ID が空、またはログインしていない</td></tr>
-        <tr><td>◯◯ でログイン中 — 送信は止まっています</td><td>ログイン済み。<span class="ui">送信開始</span> を待っている</td></tr>
-        <tr><td>送信中 — 送信済み N 件 / 待ち N 件</td><td>正常に送っている</td></tr>
-        <tr><td>N 秒後に再試行（M 回目）</td><td>送信に失敗。1 → 2 → 4 … 最長 60 秒の間隔で、回数の制限なく再試行（データは保持）</td></tr>
-        <tr><td>未送信 N 件 — 回線が追いつきません</td><td>送信待ちがたまっている。送る量を減らす</td></tr>
-        <tr><td>オフライン</td><td>ネットワークが切れている。戻ると自動で再開</td></tr>
-        <tr><td>認証に失敗しました</td><td>もう一度ログインする</td></tr>
+        <tr><td><code>Cnt</code></td><td>数えた件数</td></tr>
+        <tr><td><code>T</code></td><td>測りはじめてからの時間</td></tr>
+        <tr><td><code>Rate</code></td><td>1 秒あたりの件数と、そのばらつき（±）</td></tr>
+        <tr data-for="v1"><td><code>Sig</code> / <code>Res</code> <span class="mt">OWAN</span></td><td>信号しきい値とリセットしきい値。上に <code>Master</code> か <code>Slave</code> も出ます</td></tr>
+        <tr data-for="v2 otama"><td><code>Thr</code> / <code>Duty</code> <span class="mt">OHASHI・OTAMA</span></td><td>信号しきい値と、コンパレータのしきい値</td></tr>
+        <tr data-for="v21"><td><code>VTH</code> <span class="mt">v2.1</span></td><td>数えはじめる高さ（mV）</td></tr>
+        <tr data-for="v21"><td><code>B</code> <span class="mt">v2.1</span></td><td>信号がないときの高さ（mV）。55 より低いと <code>LOW</code> と出ます。<a href="#thr">まとめて較正</a>をしてください</td></tr>
+        <tr data-for="v21"><td><code>HV</code> <span class="mt">v2.1</span></td><td>センサーにかけている電圧。29 V 前後が正常です。範囲から外れると <code>!</code> が付きます</td></tr>
       </tbody>
     </table></div>
-    <h3>送られる項目</h3>
-    <div class="note note-warn"><svg class="i"><use href="#i-alert"/></svg><div>
-      <p>今のサーバーの取り込み形式は CosmicWatch 用のため、<strong>湿度・気圧・外部検出器（Dig1〜3・Ana1〜3）は送られません</strong>（画面にも「旧 API モード」と出ます）。これらが必要なときは保存した <code>.dat</code> / <code>.csv</code> を使ってください。</p>
-    </div></div>
-    <div class="table-wrap"><table>
-      <thead><tr><th>サーバーの項目</th><th>この検出器の値</th><th>備考</th></tr></thead>
-      <tbody>
-        <tr><td><code>event</code></td><td>Event（通し番号）</td><td>—</td></tr>
-        <tr><td><code>timestamp</code></td><td>パソコンの時計 ＋ 検出器の µs 時計</td><td>間隔の精度は検出器の時計で保つ</td></tr>
-        <tr><td><code>time</code></td><td>Time[us]</td><td>起動からの経過</td></tr>
-        <tr><td><code>adc</code></td><td>ADC（0〜4095）</td><td>—</td></tr>
-        <tr><td><code>vol</code></td><td>ADC から換算した電圧 [mV]</td><td><strong>計算値で、実測ではありません</strong></td></tr>
-        <tr><td><code>deadtime</code></td><td>Deadtime[us] ÷ 1000</td><td>ms にして送る</td></tr>
-        <tr><td><code>temp</code></td><td>Temp[C]</td><td>—</td></tr>
-      </tbody>
-    </table></div>
-    <h3>パスワードの扱い</h3>
-    <div class="note note-warn"><svg class="i"><use href="#i-alert"/></svg><div>
-      <b>「このパソコンにパスワードを保存する」は共用のパソコンで使わないでください</b>
-      <p>ブラウザの中に<strong>暗号化せずに</strong>保存されます。<code>file://</code> で開いているときは、Chrome がすべてのローカル HTML ファイルで保存場所を共有するので、ほかのローカルのページからも読めてしまいます。</p>
-    </div></div>
-    <p>ふつうはパスワードを保存せず、タブを開いている間だけメモリに持っています（夜通しの測定中に認証が切れても、自動でログインし直せるように）。測定が終わったら <span class="ui">ログアウト</span> で消してください。サーバー URL が <code>http://</code> のときは、パスワードとデータが暗号化されずに送られる旨の注意が出ます。</p>
+    <div data-for="v2">
+      <p><span class="mt">OHASHI</span>数字の代わりに、信号が来ると表情が変わる<strong>顔</strong>を出すこともできます。<span class="ui">詳細設定</span> の「検出器の機能」で、<span class="ui">顔表示</span> をオンにします。顔の下に <code>COSMIC RAY?</code> や <code>GAMMA?</code> と出ますが、信号の大きさだけで分けた目安です。<a href="manual-ref.html#face">顔の種類</a></p>
+    </div>
 
-    <!-- ============================================================ -->
-    <h2 id="plotter"><span class="no">10</span>解析（プロッター）</h2>
-    <p>記録のページの <span class="ui">その他</span> の中の <a href="plotter.html"><span class="ui">解析</span></a> で開きます（別のタブで開くので、測定は止まりません）。保存したファイルを読み込むだけなので、検出器は要りません。v2 の <code>.dat</code> / <code>.csv</code> のほか、v1（OWAN）で保存した <code>.dat</code> と、microSD のログ（<code>LOG0001.TXT</code> など）も読めます。ファイルはこのパソコンの中だけで読み、どこにも送りません。</p>
-
-    <h3>ADC ヒストグラム</h3>
-    <figure class="shot">
-      <a class="shot-frame" href="assets/img/manual/plotter-hist.webp" target="_blank" rel="noopener">
-        <img src="assets/img/manual/plotter-hist.webp" width="1240" height="920" alt="解析の ADC ヒストグラム。線源ありの測定からバックグラウンドを引くと、ADC 760 あたりのピークが残る" loading="lazy">
-        <span class="pin" style="left:2.4%;top:10%">1</span>
-        <span class="pin" style="left:16.2%;top:15.9%">2</span>
-        <span class="pin" style="left:44.9%;top:15.9%">3</span>
-        <span class="pin" style="left:69.2%;top:13.3%">4</span>
-        <span class="pin" style="left:18.6%;top:20.5%">5</span>
-        <span class="pin" style="left:24%;top:36%">6</span>
-        <span class="pin" style="left:3.4%;top:51.5%">7</span>
-      </a>
-      <ol class="legend">
-        <li><span class="n">1</span><span><b>測定データ</b>のファイルを選ぶ</span></li>
-        <li><span class="n">2</span><span><b>ビン幅</b>と、ADC の範囲（任意）</span></li>
-        <li><span class="n">3</span><span><b>時間の範囲</b> — 何秒目から何秒目までを使うか</span></li>
-        <li><span class="n">4</span><span><b>バックグラウンド</b> — 線源なしで測ったファイル。倍率はライブタイムの比で自動（手で入れても良い）</span></li>
-        <li><span class="n">5</span><span><b>バックグラウンドを引く・対数・keV</b>（keV は校正があるとき）</span></li>
-        <li><span class="n">6</span><span><b>イベント数・平均・中央値・標準偏差</b></span></li>
-        <li><span class="n">7</span><span><b>グラフ</b> — 黒い棒が差し引いた結果、青い線が測定、赤い点線がバックグラウンド。ドラッグで拡大、ダブルクリックで戻る</span></li>
+    <div data-for="v2 otama v21">
+      <h3 id="sd"><span class="mt">OHASHI・OTAMA・v2.1</span>検出器だけで記録する（microSD）</h3>
+      <p>microSD カードを入れておくと、パソコンなしでも記録できます。屋上や旅行先での測定に向いています。</p>
+      <ol class="steps-list">
+        <li>FAT32 という形式にした microSD カードを、USB を抜いた状態で検出器に入れます。</li>
+        <li>一度パソコンにつなぎ、<span class="ui">詳細設定</span> の「検出器の機能」で、<span class="ui">microSD に記録</span> がオンになっていることを確かめます。「microSD に記録できていません」と出たら、カードを確かめてください。</li>
+        <li>モバイルバッテリーなどで動かします。<strong>始めた日時を、紙などに書いておいてください。</strong>検出器だけで動かすと、記録には「動きはじめてからの時間」しか残りません。</li>
+        <li data-for="v2 otama">記録を取り出すときは、USB でパソコンにつなぎ、「検出器の機能」の <span class="ui">ファイルの一覧を読む</span> を押します。カードを抜いて、パソコンで直接読むこともできます。<span class="mt">OHASHI・OTAMA</span></li>
+        <li data-for="v21">記録を取り出すときは、USB を抜いてからカードを抜き、パソコンで読みます。<span class="mt">v2.1</span></li>
       </ol>
-      <figcaption>例: Cs-137 を置いて測ったデータから、置かずに測ったデータを引くと、ADC 760 あたりに Cs-137 の光電ピーク（662 keV）とその下のコンプトン連続部が残ります。宇宙線の山（ADC 1100 あたり）はほぼ消えます。</figcaption>
-    </figure>
+      <p>ファイルの名前は <code>LOG0001.TXT</code> のようになります。<a href="plotter.html">解析のページ</a>で、そのまま読めます。</p>
 
-    <h3>天頂角分布</h3>
-    <p>検出器を傾けて、真上（0°）から 15° ずつ向きを変えてカウントレートを測ると、宇宙線（ミューオン）が真上から多く、横からは少なく降ってくることを確かめられます。</p>
-    <figure class="fig">
-      <svg class="dg" viewBox="0 0 780 250" role="img" aria-label="検出器を天頂から角度 θ 傾けて測る">
-        <line class="ln" x1="30" y1="220" x2="370" y2="220"/>
-        <line class="ln-soft" x1="200" y1="220" x2="200" y2="22"/>
-        <text class="t-s t-c" x="200" y="14">天頂（真上）</text>
-        <g transform="rotate(40 200 170)">
-          <line class="ln-coral" x1="200" y1="170" x2="200" y2="40"/>
-          <rect class="box-ink" x="150" y="155" width="100" height="30" rx="4"/>
-        </g>
-        <path class="ln" d="M200 104 A 66 66 0 0 1 242 119"/>
-        <text class="t-b" x="214" y="98">θ</text>
-        <path class="ln-sig" d="M300 34 L 262 96" marker-end="url(#ar-sig)"/>
-        <path class="ln-sig" d="M334 58 L 288 118" marker-end="url(#ar-sig)"/>
-        <path class="ln-sig" d="M100 30 L 110 80" marker-end="url(#ar-sig)" style="opacity:.45"/>
-        <text class="t-s" x="300" y="22" style="fill:var(--signal-ink)">ミューオン</text>
-        <g transform="translate(420,40)">
-          <text class="t-b" x="0" y="20" style="font-size:16px">R(θ) = R(0°) · cosⁿθ</text>
-          <text class="t-s" x="0" y="50">R(θ): 角度 θ で測ったカウントレート</text>
-          <text class="t-s" x="0" y="72">地上のミューオンでは n ≈ 2</text>
-          <path class="ln-thick" d="M0 180 Q 150 180 300 78" style="stroke:var(--coral)"/>
-          <line class="ln" x1="0" y1="180" x2="310" y2="180"/>
-          <line class="ln" x1="0" y1="78" x2="0" y2="180"/>
-          <text class="t-s" x="300" y="198" style="text-anchor:end">cos θ → 1</text>
-          <text class="t-s" x="8" y="92">R/R(0°)</text>
-        </g>
-      </svg>
-    </figure>
-    <figure class="shot">
-      <a class="shot-frame" href="assets/img/manual/plotter-zenith.webp" target="_blank" rel="noopener">
-        <img src="assets/img/manual/plotter-zenith.webp" width="1240" height="950" alt="天頂角分布のタブ。角度ごとのレートの表と、cosⁿθ のフィットの 2 つのグラフ" loading="lazy">
-        <span class="pin" style="left:2.2%;top:12.9%">1</span>
-        <span class="pin" style="left:31.6%;top:21.8%">2</span>
-        <span class="pin" style="left:15%;top:51.9%">3</span>
-      </a>
-      <ol class="legend">
-        <li><span class="n">1</span><span><b>1 角度あたりの測定時間</b> — 誤差（√N）の計算に使う</span></li>
-        <li><span class="n">2</span><span><b>R(θ)</b> — 各角度のカウントレートを入れる。比と誤差は自動で出る</span></li>
-        <li><span class="n">3</span><span><b>cosⁿθ でフィット</b> — n と R² が出て、グラフに線が引かれる</span></li>
-      </ol>
-      <figcaption>入れた値はこのブラウザに残るので、測りながら少しずつ埋めていけます。</figcaption>
-    </figure>
+      <h3 id="sound"><span class="mt">OHASHI・OTAMA・v2.1</span>音と振動</h3>
+      <p>1 件数えるたびに、ブザーを鳴らせます。最初はオフです。<span class="ui">詳細設定</span> の「検出器の機能」で <span class="ui">ブザー</span> をオンにします。信号が大きいほど高い音になります。振動モーターが付いている検出器なら、<span class="ui">振動モーター</span> も使えます。</p>
+    </div>
 
-    <h3>エネルギー校正</h3>
-    <p>ADC の値をエネルギー（keV）に直すための式を、線源の既知のγ線から作ります。</p>
-    <figure class="shot">
-      <a class="shot-frame" href="assets/img/manual/plotter-cal.webp" target="_blank" rel="noopener">
-        <img src="assets/img/manual/plotter-cal.webp" width="1240" height="1045" alt="エネルギー校正のタブ。Co-60 のスペクトルに 2 つのピークがあり、表に 2 点を入れて 1 次式でフィットしている" loading="lazy">
-        <span class="pin" style="left:2%;top:11.4%">1</span>
-        <span class="pin" style="left:50.8%;top:8.4%">2</span>
-        <span class="pin" style="left:2%;top:26.1%">3</span>
-        <span class="pin" style="left:74%;top:42.5%">4</span>
-        <span class="pin" style="left:3.6%;top:87.4%">5</span>
-        <span class="pin" style="left:58.6%;top:79.7%">6</span>
-        <span class="pin" style="left:46.5%;top:96.1%">7</span>
-      </a>
-      <ol class="legend">
-        <li><span class="n">1</span><span><b>線源を置いて測ったファイル</b>を読み込む</span></li>
-        <li><span class="n">2</span><span><b>線源</b>を選んで <b>線源のピークを入れる</b> — 表にγ線のエネルギーが入る</span></li>
-        <li><span class="n">3</span><span><b>ピークを自動で探す</b> — 候補に ▼ が付く</span></li>
-        <li><span class="n">4</span><span><b>ピーク</b>をクリック — 選んでいる行の Peak ADC に入る（ガウス近似でビンより細かく）</span></li>
-        <li><span class="n">5</span><span><b>選択</b> — クリックで値を入れる行</span></li>
-        <li><span class="n">6</span><span><b>Peak ADC</b> — 手で入れても良い。FWHM と分解能も出る</span></li>
-        <li><span class="n">7</span><span><b>校正の式と R²</b> — 1 次は 2 点、2 次は 3 点以上で計算</span></li>
-      </ol>
-      <figcaption>例: Co-60 の 1173 keV と 1332 keV の 2 本を使った 1 次の校正（合成データ）。</figcaption>
-    </figure>
-    <p>校正はブラウザに自動で保存され、ADC ヒストグラムのタブで <span class="ui">横軸を keV に</span> すると、ほかの測定データにも使えます。<code>.json</code> に書き出して、別のパソコンに持っていくこともできます。</p>
+    <div data-for="v2">
+      <h3 id="reset"><span class="mt">OHASHI</span>RESET の穴</h3>
+      <p>ケースの <code>RESET</code> の穴の奥に、ボタンがあります。細い棒で押して離すと、検出器が再起動します。件数と時間は 0 に戻り、設定は残ります。<strong>押したまま電源を入れないでください。</strong>プログラムを書き込むための状態になり、数えなくなります。そうなったら、USB を抜いて挿し直します。</p>
+    </div>
+
+    <h3 id="update">検出器のプログラムを新しくする</h3>
+    <p>検出器の中のプログラムを<strong>ファームウェア</strong>と呼びます。つないだときに「新しい版があります」と出たら、更新できます。急がなくても、いまのまま測れます。</p>
+    <ol class="steps-list">
+      <li>要るデータを保存してから、記録のページで <span class="ui">切断</span> を押します。</li>
+      <li><span class="ui">その他</span> の <span class="ui">ファームウェア書き込み</span> を開き、<strong>手元と同じ機種のタブ</strong>を選びます。違う機種用を書き込まないでください。</li>
+      <li>ページの説明のとおりに書き込みます。1 分ほどかかります。途中で USB を抜かないでください。</li>
+      <li>終わったら、検出器を覆ったまま USB を挿し直し、<a href="#check">04</a> の表で数える速さを確かめます。設定は最初の値に戻っています。</li>
+    </ol>
+    <p data-for="v1"><span class="mt">OWAN</span>この方法で更新できるのは、ESP32-S3 の基板だけです。</p>
 
     <!-- ============================================================ -->
     <h2 id="trouble"><span class="no">11</span>困ったとき</h2>
-    <h3>アプリ</h3>
-    <details><summary>USB / Bluetooth のボタンが押せない<svg class="i"><use href="#i-chevron"/></svg></summary>
+    <h3>つながらない</h3>
+    <details><summary><span>「USBでつなぐ」のボタンが押せない</span><svg class="i"><use href="#i-chevron"/></svg></summary>
       <ul>
-        <li>Chrome か Edge で開いているか確かめてください。理由はボタンの下に出ます。</li>
-        <li>Bluetooth は <code>file://</code> で開いたページでは使えません。<code>http://localhost</code> で開き直してください（<a href="#open">02</a>）。</li>
+        <li>パソコンの Chrome か Edge で開いているか確かめてください。押せない理由は、ボタンの下にも出ます。</li>
+        <li>Firefox は、新しい版（151 以降）なら USB だけ使えますが、Bluetooth と自動保存は使えません。</li>
       </ul>
     </details>
-    <details><summary>「シリアルポートを開けませんでした」と出る<svg class="i"><use href="#i-chevron"/></svg></summary>
+    <details><summary><span>ブラウザの一覧に、検出器が出てこない</span><svg class="i"><use href="#i-chevron"/></svg></summary>
       <ul>
-        <li>ほかのアプリがポートを使っています。Arduino IDE のシリアルモニタや、このアプリを開いた別のタブを閉じてから、もう一度試してください。</li>
+        <li>USB ケーブルが充電専用のことがあります。データ通信のできる別のケーブルで試してください。</li>
+        <li>USB ハブを使わずに、パソコンへ直接つないでください。</li>
+        <li>Linux のパソコンでは、最初に 1 回だけ準備が要ることが多いです。<a href="fourch-manual.html#linux">Linux でつなぐとき</a>（4ch のマニュアル。手順は同じです）を見てください。</li>
       </ul>
     </details>
-    <details><summary>Bluetooth の一覧に検出器が出ない<svg class="i"><use href="#i-chevron"/></svg></summary>
+    <details><summary><span>「シリアルポートを開けませんでした」と出る</span><svg class="i"><use href="#i-chevron"/></svg></summary>
       <ul>
-        <li><span class="ui">検出器の名前</span> が検出器の名前と同じか確かめてください（大文字・小文字も区別します）。</li>
-        <li>検出器の電源と距離、ほかのスマホやパソコンとつながっていないかを確かめてください。</li>
+        <li>ほかのタブやアプリが、同じ検出器を使っています。このページを開いた別のタブや、Arduino IDE を閉じてから、もう一度つないでください。</li>
       </ul>
     </details>
-    <details><summary>「別の検出器につながりました」と出た<svg class="i"><use href="#i-chevron"/></svg></summary>
+    <details><summary><span>「つないだ基板は v2.1 です」「V1 のようです」などと出る</span><svg class="i"><use href="#i-chevron"/></svg></summary>
       <ul>
-        <li>画面の計数率・経過時間・件数には前の検出器の分も入っています。測り直すときは <span class="ui">データを消去して最初から</span> を押してください。</li>
+        <li>選んだ機種と、つないだ検出器が違います。<span class="ui">切断</span> を押し、<span class="ui">機種を変更</span> で選び直してください。</li>
       </ul>
     </details>
-    <details><summary>サーバーに「接続できません」と出る<svg class="i"><use href="#i-chevron"/></svg></summary>
+    <details><summary><span>Bluetooth の一覧に、検出器が出てこない</span><svg class="i"><use href="#i-chevron"/></svg></summary>
       <ul>
-        <li>インターネットにつながっているか確かめてください。<a href="https://cosmicray.accel-kitchen.com" target="_blank" rel="noopener"><code>https://cosmicray.accel-kitchen.com</code></a> をブラウザで開けるかが、目安になります。</li>
-        <li>サーバー側の都合で止まっていることもあります。しばらくしてから、もう一度試してください。</li>
-      </ul>
-    </details>
-    <details><summary>ログインはできるのに、送信でエラーになる / 「拒否」が増える<svg class="i"><use href="#i-chevron"/></svg></summary>
-      <ul>
-        <li>観測局 ID が自分のアカウントの ID と同じか確かめてください。他人の ID には送れません。</li>
-        <li>「拒否」が増えるときは、サーバーの検査で受け付けられていません。管理者に相談してください。</li>
-      </ul>
-    </details>
-    <details><summary>「未送信」が増え続ける<svg class="i"><use href="#i-chevron"/></svg></summary>
-      <ul>
-        <li>回線に対して計数率が高すぎます。<span class="ui">送る量</span> を「10 件に 1 件」以下にしてください。自動保存は全件続きます。</li>
+        <li><span class="ui">検出器の名前</span> が合っているか確かめてください。大文字と小文字も区別します。</li>
+        <li>ほかのパソコンやスマートフォンとつながっていると、出てきません。</li>
+        <li data-for="v1"><span class="mt">OWAN</span>Arduino Nano の基板は、Bluetooth を使えません。</li>
       </ul>
     </details>
 
-    <h3>検出器</h3>
-    <details><summary>受信ログに何も出ない / “Booting” が出ない<svg class="i"><use href="#i-chevron"/></svg></summary>
+    <h3>数がおかしい</h3>
+    <details><summary><span>線源がないのに、たくさん数える</span><svg class="i"><use href="#i-chevron"/></svg></summary>
       <ul>
-        <li>Arduino IDE のボードが <strong>Arduino Nano ESP32</strong>、<code>USB CDC On Boot</code> が <strong>Enabled</strong> になっているか確かめて、書き込み直してください。</li>
-        <li>ボーレートを 9600 にしてください。</li>
-        <li><code>BOOT</code> を押しながら <code>RESET</code> を押して書き込みモードにし、書き込み直してください。</li>
+        <li>部屋の明かりを消してみます。数が減れば、光が入っています。すき間を黒いテープや布でふさいでください。</li>
+        <li>変わらなければ、<a href="#thr">しきい値を合わせ直します</a>。</li>
       </ul>
     </details>
-    <details><summary>イベントが 1 回も記録されない<svg class="i"><use href="#i-chevron"/></svg></summary>
+    <details><summary><span>1 件も数えない</span><svg class="i"><use href="#i-chevron"/></svg></summary>
       <ul>
-        <li>しきい値が高すぎるかもしれません。<span class="ui">自動校正</span> をやり直してください。</li>
-        <li>Digital / Dual のときは、<span class="ui">Auto PWM</span> をやり直してください。</li>
-        <li><a href="#scope">オシロスコープ</a>で信号が来ているか確かめてください。</li>
+        <li data-for="v1 v2 otama">波形の画面を開いたままだと、数えません。<span class="ui">閉じて計数に戻る</span> を押してください。<span class="mt">OWAN・OHASHI・OTAMA</span></li>
+        <li><span class="ui">記録を一時停止</span> を押していないか、上の帯を確かめてください。</li>
+        <li>検出器が覆われた状態で、<a href="#thr">しきい値を合わせ直します</a>。</li>
+        <li data-for="v1">Slave になっていると、Master と同時の信号しか数えません。1 台で測るときは <span class="ui">Master</span> にします。<span class="mt">OWAN</span></li>
+        <li>それでも 0 件なら、USB を抜いて、検出器を用意した人に相談してください。</li>
       </ul>
     </details>
-    <details><summary>カウントレートが異常に高い<svg class="i"><use href="#i-chevron"/></svg></summary>
+    <details><summary><span>途中から、急に数が増えた</span><svg class="i"><use href="#i-chevron"/></svg></summary>
       <ul>
-        <li>しきい値（Digital / Dual では PWM duty）が低すぎて、ノイズで反応しています。</li>
-        <li>ピークホールドのリセット（D8）が効いていないかもしれません。配線を確かめてください。</li>
-        <li>コンパレータの出力（D0）にノイズが乗っているかもしれません。グラウンドの配線を見直してください。</li>
+        <li>ふたや布がずれて、光が入ったことが考えられます。窓からの日光にも気をつけてください。</li>
+        <li>増える前と後のデータは、分けて扱ってください。</li>
       </ul>
     </details>
-    <details><summary>温度・湿度・気圧が「--」のまま<svg class="i"><use href="#i-chevron"/></svg></summary>
+    <details><summary><span>「◯ 秒以上、新しい信号が届いていません」と出る</span><svg class="i"><use href="#i-chevron"/></svg></summary>
       <ul>
-        <li>BME280 が見つかっていません。I²C アドレス（0x76 / 0x77）と配線（SDA = A4、SCL = A5）を確かめてください。</li>
-        <li>BMP280（温度と気圧だけ）では湿度は出ません。</li>
+        <li>USB ケーブルがゆるんでいないか確かめます。直らなければ、データを保存してから <span class="ui">切断</span> し、USB を挿し直します。</li>
       </ul>
     </details>
-    <details><summary>OLED が真っ暗<svg class="i"><use href="#i-chevron"/></svg></summary>
+    <details data-for="v2 otama v21"><summary><span>温度・湿度・気圧が「--」のまま</span><svg class="i"><use href="#i-chevron"/></svg></summary>
       <ul>
-        <li><span class="ui">詳細設定</span> &gt; <span class="ui">検出器の機能</span> で OLED がオンか確かめてください。</li>
-        <li>I²C の配線と電源（3.3 V / GND）、OLED のアドレス（0x3C、まれに 0x3D）を確かめてください。</li>
+        <li>温度などを測る部品（BME280）が見つかっていません。数えるほうには影響しません。<span class="mt">OHASHI・OTAMA・v2.1</span></li>
       </ul>
     </details>
-    <details><summary>外部検出器の Dig1〜3 がずっと 0（または 1）<svg class="i"><use href="#i-chevron"/></svg></summary>
+
+    <h3>保存できない・見つからない</h3>
+    <details><summary><span>保存したファイルが見つからない</span><svg class="i"><use href="#i-chevron"/></svg></summary>
       <ul>
-        <li><span class="ui">外部検出器の読み取り</span> がオンか確かめてください。</li>
-        <li>外部検出器の出力の電圧（3.3 V / 5 V）と、プルアップ・プルダウンの要否を回路図で確かめてください。</li>
+        <li>保存先を聞かれなかったときは、ブラウザの「ダウンロード」フォルダーに入っています。Chrome と Edge では、<kbd>Ctrl</kbd> + <kbd>J</kbd> で一覧を開けます。</li>
+        <li>名前が <code>DEMO_</code> で始まるファイルは、デモのデータです。本物の測定ではありません。</li>
       </ul>
     </details>
+    <details><summary><span>自動保存のファイルに、はじめのほうが入っていない</span><svg class="i"><use href="#i-chevron"/></svg></summary>
+      <ul>
+        <li>自動保存は、オンにしたあとに届いた分だけを書きます。ページをまだ閉じていなければ、<span class="ui">ここまでを CSV で保存</span> で、画面に残っている分を保存できます。</li>
+      </ul>
+    </details>
+
+    <h3>それでも直らないとき</h3>
+    <p><span class="ui">詳細設定</span> の「ヘルプ」にある <span class="ui">診断レポートを保存</span> を押すと、検出器の状態を 1 つのファイルにまとめられます。検出器を用意した人や、<a href="mailto:info@accel-kitchen.com">加速キッチン</a>に相談するときに付けてください。</p>
+    <p>基板の配線や、サーバーへの送信で困ったときは、<a href="manual-ref.html#trouble-ref">くわしい資料</a>を見てください。</p>
 
     <!-- ============================================================ -->
     <h2 id="glossary"><span class="no">12</span>用語集</h2>
     <dl class="terms">
-      <dt>SiPM</dt><dd>Silicon Photomultiplier（シリコン光電子増倍管）。シンチレーターが出す弱い光を電気の信号に変える素子。</dd>
-      <dt>ADC</dt><dd>信号の大きさを数にしたもの。この検出器では 0〜4095（12 ビット）。大きいほどエネルギーが大きい。</dd>
-      <dt>ピークホールド</dt><dd>パルスのいちばん高い電圧をしばらく保つ回路。マイコンが落ち着いて読めるようにするため。</dd>
-      <dt>コンパレータ</dt><dd>信号がしきい値を超えたかどうかを回路で判定する部品。しきい値は PWM の duty で作る。</dd>
-      <dt>Duty</dt><dd>PWM の信号が HIGH になっている時間の割合。0〜255 で表す。平均電圧 ≈ duty × 電源電圧 ÷ 255。</dd>
-      <dt>デッドタイム</dt><dd>1 イベントを処理している間など、次の信号を数えられない時間。</dd>
-      <dt>ライブタイム</dt><dd>経過時間からデッドタイムを引いた、実際に数えていた時間。カウントレートはこれで割る。</dd>
-      <dt>コインシデンス</dt><dd>複数の検出器がほぼ同時（µs 程度）に反応すること。貫いて通る粒子（ミューオンなど）だと確かめるのに使う。</dd>
-      <dt>BLE / NUS</dt><dd>Bluetooth Low Energy / Nordic UART Service。無線でシリアル通信のようにやりとりする仕組み。</dd>
+      <dt>宇宙線</dt><dd>宇宙から地球に届く、目に見えない粒子。空気とぶつかって、ほかの粒子に変わりながら地上に来る。</dd>
+      <dt>ミューオン</dt><dd>地上に届く宇宙線の多くを占める粒子。物を突き抜ける力が強い。</dd>
+      <dt>シンチレーター</dt><dd>放射線が当たると、一瞬だけ弱く光る材料。</dd>
+      <dt>SiPM</dt><dd>シリコン光電子増倍管。とても弱い光を電気の信号に変えるセンサー。</dd>
+      <dt>イベント</dt><dd>検出器が数えた 1 件。画面では「記録した件数」の 1。</dd>
+      <dt>カウントレート</dt><dd>1 秒あたりに数えた件数。</dd>
+      <dt>しきい値</dt><dd>「信号がこの高さを超えたら数える」と決めた線。</dd>
+      <dt>ADC 値</dt><dd>信号の大きさを、基板が数字にしたもの。大きいほど、シンチレーターが強く光った。</dd>
+      <dt>トリガー</dt><dd>「いま信号が来た」と判断して、1 件の記録を始めるきっかけ。</dd>
+      <dt data-for="v2 otama v21">コンパレータ</dt><dd data-for="v2 otama v21">信号としきい値を比べて、超えたことを知らせる回路の部品。</dd>
+      <dt data-for="v21">VTH</dt><dd data-for="v21">v2.1 のコンパレータのしきい値。単位は mV。</dd>
+      <dt data-for="v21">ベースライン</dt><dd data-for="v21">信号がないときの高さ。v2.1 の画面では「A0 の静止値」。</dd>
+      <dt>コインシデンス</dt><dd>複数の検出器が、ほぼ同時に反応すること。</dd>
+      <dt>デッドタイム</dt><dd>1 件を処理しているあいだなど、次の信号を数えられない時間。平均カウントレートは、この時間を除いて計算している。</dd>
+      <dt>ファームウェア</dt><dd>検出器の中のマイコンで動くプログラム。</dd>
     </dl>
 
     <!-- ============================================================ -->
-    <h2 id="a-format"><span class="no">付録 A</span>ファイルとログの形式</h2>
-    <h3>検出器が送る行</h3>
-    <p>イベントのたびに、USB と Bluetooth の両方へ 1 行ずつ送られます。空白区切りです。microSD のログも同じ形です。</p>
-    <pre><code>### Event Time[us] ADC[0-4095] Deadtime[us] Temp[C] Hum[%] Press[hPa] Dig1 Dig2 Dig3 Ana1 Ana2 Ana3 PPS_UTC[s] PPS_dt[us] PPS_period[us] Lat[deg] Lon[deg]
-42 18732450 1940 1203000 24.3 48.2 1013.2 1 0 1 2448 112 2804 1794485745 485158 1000003 35.68124 139.76712</code></pre>
+    <h2 id="more"><span class="no">13</span>もっとくわしく知りたいとき</h2>
+    <p>細かい動きや技術的な資料は、<a href="manual-ref.html">くわしい資料</a>に分けてあります。</p>
     <div class="table-wrap"><table>
-      <thead><tr><th>列</th><th>意味</th><th>範囲・単位</th></tr></thead>
+      <thead><tr><th>知りたいこと</th><th>ページ</th></tr></thead>
       <tbody>
-        <tr><td>Event</td><td>イベントの通し番号</td><td>1, 2, 3, …</td></tr>
-        <tr><td>Time[us]</td><td>起動（または RESET）からの時間</td><td>µs</td></tr>
-        <tr><td>ADC</td><td>この検出器のピークホールドの値</td><td>0〜4095</td></tr>
-        <tr><td>Deadtime[us]</td><td>デッドタイムの累計</td><td>µs</td></tr>
-        <tr><td>PPS_UTC[s] / PPS_dt[us] / PPS_period[us]</td><td>直前の GPS 1PPS エッジの UTC、そこからイベントまでの経過、その PPS の間隔。GPS が OFF のときや PPS が無いときは <code>0 -1 0</code></td><td>unix 秒 / µs / µs</td></tr>
-        <tr><td>Lat[deg] / Lon[deg]</td><td>GPS の位置（測位できていないときは <code>nan</code>）</td><td>度（小数 5 桁、約 1 m）</td></tr>
-        <tr><td>Temp[C] / Hum[%] / Press[hPa]</td><td>BME280 の温度・湿度・気圧（2 秒ごとに更新）</td><td>°C / %RH / hPa</td></tr>
-        <tr><td><span class="tag tag-new">v2</span>Dig1〜3</td><td>外部検出器 1〜3 のデジタル値</td><td>0 / 1</td></tr>
-        <tr><td><span class="tag tag-new">v2</span>Ana1〜3</td><td>外部検出器 1〜3 のアナログ値</td><td>0〜4095</td></tr>
+        <tr><td>保存したファイルを、解析のページでグラフにする</td><td><a href="manual-ref.html#plotter">解析（プロッター）</a></td></tr>
+        <tr><td>波形の画面の使い方</td><td><a href="manual-ref.html#scope">オシロスコープ</a></td></tr>
+        <tr><td>詳細設定の項目</td><td><a href="manual-ref.html#settings">詳細設定</a></td></tr>
+        <tr data-for="v2 otama v21"><td>測定結果を、観測サーバーへ送る</td><td><a href="manual-ref.html#upload">サーバーへの送信</a></td></tr>
+        <tr><td>ファイルの列の意味、Python での読み方</td><td><a href="manual-ref.html#a-format">ファイルとログの形式</a></td></tr>
+        <tr><td>コマンド、ピン、プログラムの書き込み</td><td><a href="manual-ref.html#a-commands">付録</a></td></tr>
       </tbody>
     </table></div>
-    <h3>このアプリが保存するファイル</h3>
-    <figure class="fig">
-      <svg class="dg" viewBox="0 0 780 176" role="img" aria-label="保存ファイルでは 2 列目に PC_Timestamp が入り、それより後ろの列が 1 つ右にずれる">
-        <text class="t-b" x="0" y="44">検出器の行</text><text class="t-s" x="0" y="62">microSD のログ</text>
-        <g transform="translate(130,22)">
-          <rect class="box" x="0" y="0" width="90" height="34"/><text class="t-m t-c" x="45" y="22">Event</text>
-          <rect class="box" x="210" y="0" width="100" height="34"/><text class="t-m t-c" x="260" y="22">Time[us]</text>
-          <rect class="box" x="310" y="0" width="90" height="34"/><text class="t-m t-c" x="355" y="22">ADC</text>
-          <rect class="box" x="400" y="0" width="120" height="34"/><text class="t-m t-c" x="460" y="22">Deadtime[us]</text>
-          <rect class="box-soft" x="520" y="0" width="120" height="34"/><text class="t-m t-c" x="580" y="22">Temp …</text>
-          <text class="t-s t-c" x="45" y="-6">0</text><text class="t-s t-c" x="260" y="-6">1</text><text class="t-s t-c" x="355" y="-6">2</text><text class="t-s t-c" x="460" y="-6">3</text>
-          <path class="ln-soft" d="M45 34 V 86"/><path class="ln-soft" d="M260 34 V 86"/><path class="ln-soft" d="M355 34 V 86"/><path class="ln-soft" d="M460 34 V 86"/>
-        </g>
-        <text class="t-b" x="0" y="130">保存ファイル</text><text class="t-s" x="0" y="148">.dat / .csv</text>
-        <g transform="translate(130,108)">
-          <rect class="box" x="0" y="0" width="90" height="34"/><text class="t-m t-c" x="45" y="22">Event</text>
-          <rect class="box-sig" x="90" y="0" width="120" height="34"/><text class="t-m t-c" x="150" y="22">PC_Timestamp</text>
-          <rect class="box" x="210" y="0" width="100" height="34"/><text class="t-m t-c" x="260" y="22">Time[us]</text>
-          <rect class="box" x="310" y="0" width="90" height="34"/><text class="t-m t-c" x="355" y="22">ADC</text>
-          <rect class="box" x="400" y="0" width="120" height="34"/><text class="t-m t-c" x="460" y="22">Deadtime[us]</text>
-          <rect class="box-soft" x="520" y="0" width="120" height="34"/><text class="t-m t-c" x="580" y="22">Temp …</text>
-          <text class="t-s t-c" x="45" y="52">0</text><text class="t-s t-c" x="150" y="52">1</text><text class="t-s t-c" x="260" y="52">2</text><text class="t-s t-c" x="355" y="52">3</text><text class="t-s t-c" x="460" y="52">4</text>
-        </g>
-        <text class="t-s" x="222" y="99" style="fill:var(--signal-ink)">↓ 足した列（PC の時計）</text>
-      </svg>
-      <figcaption>小さい数字は 0 から数えた列の番号です。プログラムで読むときは、ファイルによって ADC が 2 列目か 3 列目かが変わることに気をつけてください（解析のページは見出しの行から自動で見分けます）。</figcaption>
-    </figure>
-    <p><strong>イベントの UTC</strong> は <code>PPS_UTC + PPS_dt / PPS_period</code> 秒です。PPS の間隔で割るのは、水晶の誤差（数十 ppm なら 1 秒で数十 µs）を消すためです。<code>Time[us]</code> は、DIGITAL / DUAL ではトリガ割り込みが最初のエッジで取った時刻、ANALOG ではしきい値超えを見つけた直後の時刻です（OLED・SD・BLE でループが止まった分の遅れは ANALOG に残ります）。旧ファームの 13 列の行も、このページは受け付けます。</p>
-    <p>上の列の 2 列目に <strong>PC_Timestamp</strong>（このパソコンの時計、UTC、末尾 <code>Z</code>）を足した形です。そのため 3 列目以降は、検出器の行より 1 つ右にずれます。<code>.dat</code> はタブ区切り、<code>.csv</code> はカンマ区切りです。</p>
-    <pre><code># 屋上・水平・晴れ                       ← メモ
-# Source: CosmicRay Recorder v2
-# Device: CosmicRay
-# Trigger mode: ANALOG
-# Signal threshold: 120 / 4095
-# Event	PC_Timestamp	Time[us]	ADC[0-4095]	Deadtime[us]	Temp[C]	Hum[%]	Press[hPa]	Dig1	Dig2	Dig3	Ana1	Ana2	Ana3	PPS_UTC_s	PPS_dt_us	PPS_period_us	Lat	Lon	UTC_GPS
-1	2026-10-07-03-12-45.118Z	18732450	1940	1203000	24.3	48.2	1013.2	1	0	1	2448	112	2804	1794485745	485158	1000003	35.68124	139.76712	2026-11-12T12:15:45.485157Z</code></pre>
-    <div class="note note-ok"><svg class="i"><use href="#i-check"/></svg><div>
-      <p><code>#</code> で始まる行はメモです。Python の pandas で読むときは、<strong>.csv</strong> なら <code>read_csv(path, comment='#')</code> でそのまま読めます（列名の行は <code>#</code> なしで入っています）。<strong>.dat</strong> は列名の行も <code>#</code> で始まるので、<code>comment='#'</code> だけだと最初のイベントが列名として扱われ、1 件欠けます。列名を自分で渡してください。</p>
-    </div></div>
-    <pre><code>cols = ['Event', 'PC_Timestamp', 'Time_us', 'ADC', 'Deadtime_us', 'Temp_C', 'Hum_pct', 'Press_hPa',
-        'Dig1', 'Dig2', 'Dig3', 'Ana1', 'Ana2', 'Ana3',
-        'PPS_UTC_s', 'PPS_dt_us', 'PPS_period_us', 'Lat', 'Lon', 'UTC_GPS']
-df = pd.read_csv(path, sep='\t', comment='#', header=None, names=cols)</code></pre>
-
-    <!-- ============================================================ -->
-    <h2 id="a-commands"><span class="no">付録 B</span>コマンド一覧</h2>
-    <p>このアプリのボタンは、内部で次のコマンドを検出器に送っています。シリアル（9600 bps）か BLE の RX に書き込むと、手で送ることもできます。<strong>改行（LF か CR）で確定</strong>します。設定は検出器の Preferences に保存され、次の起動でも残ります。</p>
-
-    <h3>しきい値・トリガー</h3>
-    <div class="cmd"><div class="syntax">GET_THRESH</div>
-      <p>今の信号しきい値と PWM duty を <code>THRESH:&lt;sig&gt; DUTY:&lt;duty&gt;</code> で返します。</p></div>
-    <div class="cmd"><div class="syntax">SET_THRESH:&lt;signal&gt;</div>
-      <p>Analog / Dual で使う信号しきい値を 0〜4095 で設定します。例: <code>SET_THRESH:1200</code>。</p>
-      <div class="note"><svg class="i"><use href="#i-info"/></svg><div><p>v1 の 2 つの引数（<code>SET_THRESH:sig,rst</code>）はなくなりました。リセットのしきい値は回路が受け持ちます。</p></div></div></div>
-    <div class="cmd"><div class="syntax">AUTO_THRESH / AUTO_THRESH:&lt;margin&gt;</div>
-      <p>A0 のノイズを 100 回（約 1 秒）測り、<strong>最大値 ＋ マージン</strong> を信号しきい値にします。光が入らない状態で実行してください。</p>
-      <ul><li><code>AUTO_THRESH</code> — 今のマージン（初期値 50）で校正します。</li>
-          <li><code>AUTO_THRESH:&lt;margin&gt;</code> — マージンを変えてから校正します（例: <code>AUTO_THRESH:60</code>）。</li></ul></div>
-    <div class="cmd"><div class="syntax">GET_AUTO_MARGIN / SET_AUTO_MARGIN:&lt;n&gt;</div>
-      <p>自動校正のマージンを読む / 設定します。応答は <code>AUTO_MARGIN:&lt;n&gt;</code>。</p></div>
-    <div class="cmd"><div class="syntax">GET_MODE / SET_MODE:DIGITAL|DUAL|ANALOG</div>
-      <p>トリガーモードを読む / 設定します。応答は <code>MODE:ANALOG</code> など。</p></div>
-
-    <h3>コンパレータのしきい値（PWM）</h3>
-    <div class="cmd"><div class="syntax">GET_PWM / SET_PWM:&lt;0-255&gt;</div>
-      <p>Digital / Dual で使うコンパレータのしきい値（D2 の PWM duty）を読む / 設定します。応答は <code>PWM:&lt;duty&gt;</code>。</p></div>
-    <div class="cmd"><div class="syntax">AUTO_PWM / AUTO_PWM:&lt;target_edges_per_s&gt;</div>
-      <p>duty を掃引して、ノイズの反応が目標（回/秒）以下になる点に合わせ、終わると <code>PWM:&lt;duty&gt;</code> を返します。Digital / Dual を使う前に一度実行してください。</p>
-      <div class="note"><svg class="i"><use href="#i-info"/></svg><div><p>コンパレータのしきい値は <code>SET_THRESH</code> とは別に設定します（以前の ×2 の換算はなくなりました）。</p></div></div></div>
-
-    <h3>オシロスコープ</h3>
-    <div class="cmd"><div class="syntax">SET_SCOPE:ON|OFF / GET_SCOPE</div>
-      <p>波形を送るモードを切り替えます。応答は <code>SCOPE:ON</code> / <code>SCOPE:OFF</code>。ON の間は<strong>計数が止まり</strong>、その時間はデッドタイムに入ります。波形は <code>WF,…</code> で始まる行で届きます。</p></div>
-    <div class="cmd"><div class="syntax">SET_SCOPE_RATE:&lt;n&gt; / GET_SCOPE_RATE</div>
-      <p>1 秒に送る波形の数の上限（1〜20、初期値 3）を読む / 設定します。応答は <code>SCOPE_RATE:&lt;n&gt;</code>。</p></div>
-    <div class="cmd"><div class="syntax">SET_SCOPE_REARM:&lt;offset&gt; / GET_SCOPE_REARM</div>
-      <p>波形を 1 本撮ったあと、A0 が「しきい値 − <code>offset</code>」以下に戻ったら次を撮る、という差 <code>offset</code> を読む / 設定します（0〜4095、初期値 5）。応答は <code>SCOPE_REARM:&lt;offset&gt;</code>。保存されません。</p></div>
-    <div class="cmd"><div class="syntax">SET_SCOPE_TRIG:NORMAL|FREE / GET_SCOPE_TRIG</div>
-      <p>撮り方を読む / 設定します。<code>NORMAL</code>（初期値）はしきい値を超えたときだけ、<code>FREE</code> はトリガーなしで最新の窓を撮り続けます。応答は <code>SCOPE_TRIG:NORMAL</code> / <code>SCOPE_TRIG:FREE</code>。保存されません。</p></div>
-    <div class="cmd"><div class="syntax">SET_SCOPE_CH:&lt;list&gt; / GET_SCOPE_CH</div>
-      <p>波形を撮る入力を読む / 設定します。<code>0</code>（初期値）はこの検出器自身の A0、<code>1</code>〜<code>3</code> は外部検出器 1〜3 のアナログ入力（ANA_IN1〜3。音声ジャックでつないだ別の検出器のピークホールド出力）です。カンマで区切って、最大 4 つまで同時に撮れます（例 <code>SET_SCOPE_CH:0,1,2</code>）。入力が増えると 1 入力あたりの時間の刻みが 12 µs × 入力の数に粗くなり、どれかの入力が自分のしきい値を超えると、すべての入力を同じ窓で出します。応答は <code>SCOPE_CH:&lt;list&gt;</code>（外部 3 を他の入力と混ぜて起こせなかったときは、外した組み合わせが返ります）。保存されません。</p></div>
-    <div class="cmd"><div class="syntax">SET_SCOPE_THR:&lt;ch&gt;,&lt;n&gt; / GET_SCOPE_THR</div>
-      <p>外部の入力 <code>&lt;ch&gt;</code>（1〜3）のトリガー水準（1〜4095、初期値 120。入力ごとに別）を読む / 設定します。応答は <code>SCOPE_THR:&lt;t1&gt;,&lt;t2&gt;,&lt;t3&gt;</code>。保存されません。</p></div>
-
-    <h3>ブザー</h3>
-    <div class="cmd"><div class="syntax">GET_BEEP / SET_BEEP:&lt;min_hz&gt;,&lt;max_hz&gt;,&lt;ms&gt;</div>
-      <p>イベントごとの音を読む / 設定します。応答は <code>BEEP:&lt;min&gt;,&lt;max&gt;,&lt;ms&gt;</code>（初期値 <code>500,4000,25</code>）。信号の大きさを対数で音の高さにし、しきい値ちょうどで <code>min_hz</code>、ADC 最大で <code>max_hz</code> になります。</p>
-      <p>範囲: <code>min ≥ 50</code>、<code>min &lt; max ≤ 20000</code>、<code>ms</code> は 1〜500。音は待たずに鳴らすので、デッドタイムは増えません。</p></div>
-    <div class="cmd"><div class="syntax">BEEP_TEST</div><p>最低・中間・最高の音を順に鳴らします。</p></div>
-
-    <h3>振動モーター</h3>
-    <div class="cmd"><div class="syntax">GET_VIB_MS / SET_VIB_MS:&lt;min_ms&gt;,&lt;max_ms&gt;</div>
-      <p>振動の長さを読む / 設定します。応答は <code>VIBMS:&lt;min&gt;,&lt;max&gt;</code>（初期値 <code>20,120</code>）。信号が大きいほど長く振動します。範囲: <code>min ≥ 1</code>、<code>min &lt; max ≤ 500</code>。止めるのは <code>loop()</code> 側なので、デッドタイムは増えません。</p></div>
-    <div class="cmd"><div class="syntax">VIB_TEST</div>
-      <p>最短・中間・最長で順に振動させます。待っている間は計数が止まりますが、その時間はデッドタイムに入るので計数率は狂いません。</p></div>
-
-    <h3>機能のオン / オフ</h3>
-    <div class="cmd"><div class="syntax">SET_SD / SET_EXT / SET_OLED / SET_LED / SET_BUZZER / SET_VIB / SET_GPS :ON|OFF</div>
-      <p>microSD・外部検出器・OLED・検出表示 LED（<code>SET_LED</code>。v2 と OTAMA のファームだけ。2026-12-14b から）・ブザー・振動をオン / オフします（初期値は microSD・外部検出器・OLED・LED・振動が ON、ブザーと GPS が OFF。ブザーの初期値 OFF は 2026-11-20b のファームから。それより前に保存した設定はそのまま残ります）。GPS を ON にすると UART1 の NMEA 受信と 1PPS の計時を始め、Console の「検出器の機能」に測位の状態が出ます。ON の間、10 秒ごとの <code>### PPS &lt;Time[us]&gt; &lt;UTC unix 秒&gt;</code> と、位置の <code>### GPS fix=… lat=… lon=…</code> が SD と測定データ (.dat / .csv) に <code>#</code> 行として入ります（USB 接続のとき。BLE には流しません）。読むときは <code>GET_SD</code> などで、応答は <code>SD:ON</code>、<code>BUZZER:OFF</code> の形です。</p></div>
-
-    <div class="cmd"><div class="syntax">SET_FACE:ON|OFF / GET_FACE</div>
-      <p>OLED の画面を顔（ON）と数値（OFF、初期値）で切り替えます。応答は <code>FACE:ON</code> / <code>FACE:OFF</code>。v2 のファーム 2026-12-22c から。<a href="#face">OLED の顔表示</a>。</p></div>
-    <div class="cmd"><div class="syntax">SET_FACE_COSMIC:&lt;0〜4095&gt; / GET_FACE_COSMIC</div>
-      <p>顔の画面で「宇宙線らしい」顔にする波高の境目です（初期値 2000）。応答は <code>FACE_COSMIC:2000</code>。表示だけに使い、記録には影響しません。</p></div>
-
-    <h3>システム</h3>
-    <div class="cmd"><div class="syntax">GET_BLENAME / SET_BLENAME:&lt;name&gt;</div>
-      <p>Bluetooth の名前を読む / 変えます。応答は <code>BLENAME:&lt;name&gt;</code>。<strong>再起動すると反映</strong>されます。このアプリは 19 文字までに制限しています。</p></div>
-    <div class="cmd"><div class="syntax">GET_BTADDR</div><p>基板の Bluetooth アドレスを <code>BTADDR:aa:bb:cc:dd:ee:ff</code> で返します。USB でつないでいても使えます。</p></div>
-    <div class="cmd"><div class="syntax">RESET</div><p>イベント番号とデッドタイムを 0 に戻します。応答は <code>RESET:OK</code>。</p></div>
-    <div class="cmd"><div class="syntax">GET_VER</div><p>ファームの版を <code>VER:FW=2.0.0 BOARD=v2 BUILD=2026-11-20</code> で返します（2026-11-20 以降のファーム。古いファームは何も返しません）。記録のページは接続のたびに聞き、書き込みページの版より古ければ知らせます。</p></div>
-    <div class="cmd"><div class="syntax">SET_TIME:&lt;UTC の unix ミリ秒&gt; / GET_TIME</div><p>PC の時刻を基板に渡します（記録のページが接続のたびに送ります）。基板は <code>### TIME &lt;Time[us]&gt; &lt;UTC 秒&gt; src=PC</code> の行を microSD のログにも書くので、GPS が無くても何時の測定か後から分かります。応答は <code>TIME:&lt;UTC 秒&gt; SRC:PC</code>（GPS が時刻を持っていれば <code>SRC:GPS</code> で、TIME 行は出しません）。保存はされず、再起動すると消えます。</p></div>
-    <div class="cmd"><div class="syntax">SD_LIST / SD_READ:&lt;name&gt;,&lt;offset&gt;</div><p>microSD のファイルの一覧と中身を返します（USB でつないだときだけ）。記録のページの 詳細設定 &gt; 検出器の機能 &gt; 「microSD のログを取り込む」が使います。手で打つ必要はありません。</p></div>
-
-    <h3>Bluetooth（Nordic UART Service）</h3>
-    <div class="table-wrap"><table>
-      <thead><tr><th>UUID</th><th>用途</th></tr></thead>
-      <tbody>
-        <tr><td><code>6E400001-B5A3-F393-E0A9-E50E24DCCA9E</code></td><td>サービス</td></tr>
-        <tr><td><code>6E400002-…</code></td><td>RX（パソコン → 検出器、Write）</td></tr>
-        <tr><td><code>6E400003-…</code></td><td>TX（検出器 → パソコン、Notify）</td></tr>
-      </tbody>
-    </table></div>
-    <p>検出器は 20 バイトずつに分けて送り、受け取る側で 1 行につなぎ直します。このアプリのほか、スマホの汎用 BLE ターミナル（iOS: Bluefruit Connect、Android: Serial Bluetooth Terminal / nRF Connect）でも、UART モードで行を見たりコマンドを送ったりできます。</p>
-
-    <!-- ============================================================ -->
-    <h2 id="a-hardware"><span class="no">付録 C</span>ハードウェアとピン</h2>
-    <h3>v1 からの主な変更</h3>
-    <div class="table-wrap"><table>
-      <thead><tr><th>項目</th><th>v1</th><th>v2</th></tr></thead>
-      <tbody>
-        <tr><td>トリガー</td><td>ADC を読み続けてしきい値と比べる</td><td>外部コンパレータ ＋ 割り込みも使える。しきい値は D2 の PWM duty</td></tr>
-        <tr><td>ピークホールド</td><td>信号が下がるまで待つ</td><td>D8 のパルスで強制的にリセット</td></tr>
-        <tr><td>温度センサ</td><td>NTC サーミスタ（A3）</td><td>BME280（I²C）で温度・湿度・気圧</td></tr>
-        <tr><td>コインシデンス</td><td>Master / Slave の 2 台</td><td>外部検出器 3 台を同時に入力（DIG_IN1〜3 / ANA_IN1〜3）</td></tr>
-        <tr><td>出力</td><td>LED のみ</td><td>ブザー、音声ジャック（COIN_OUT、ANA_OUT）、振動モーター</td></tr>
-        <tr><td>ログ</td><td>Mode 列（Master / Slave）</td><td>湿度・気圧と Dig1〜3 / Ana1〜3 の列。時間は µs</td></tr>
-      </tbody>
-    </table></div>
-    <h3>Nano ESP32 のピン</h3>
-    <div class="table-wrap"><table>
-      <thead><tr><th>Nano ピン</th><th>ラベル</th><th>ネット名</th><th>方向</th><th>用途</th></tr></thead>
-      <tbody>
-        <tr><td>1</td><td>D1 / TX</td><td>(Buzzer)</td><td class="dir-out">OUT</td><td>ブザー</td></tr>
-        <tr><td>2</td><td>D0 / RX</td><td>Trigger</td><td class="dir-in">IN (INT)</td><td>コンパレータの出力 → 割り込み</td></tr>
-        <tr><td>5</td><td>D2</td><td>PWM</td><td class="dir-out">OUT</td><td>コンパレータのしきい値（duty）</td></tr>
-        <tr><td>7</td><td>D4</td><td>DIG_IN3</td><td class="dir-in">IN</td><td>外部検出器 3（デジタル）</td></tr>
-        <tr><td>8</td><td>D5</td><td>DIG_IN2</td><td class="dir-in">IN</td><td>外部検出器 2（デジタル）</td></tr>
-        <tr><td>9</td><td>D6</td><td>DIG_IN1</td><td class="dir-in">IN</td><td>外部検出器 1（デジタル）</td></tr>
-        <tr><td>10</td><td>D7</td><td>COIN_OUT</td><td class="dir-out">OUT</td><td>音声ジャックのデジタル出力</td></tr>
-        <tr><td>11</td><td>D8</td><td>TriggerReset</td><td class="dir-out">OUT</td><td>ピークホールドのリセットパルス</td></tr>
-        <tr><td>12〜16</td><td>D9〜D13</td><td>SPI</td><td>—</td><td>microSD（CS / MOSI / MISO / SCK）</td></tr>
-        <tr><td>19</td><td>A0</td><td>ANA_OUT</td><td class="dir-in">IN (ADC)</td><td>この検出器のピークホールドの値</td></tr>
-        <tr><td>20</td><td>A1</td><td>ANA_IN1</td><td class="dir-in">IN (ADC)</td><td>外部検出器 1（アナログ）</td></tr>
-        <tr><td>21</td><td>A2</td><td>ANA_IN2</td><td class="dir-in">IN (ADC)</td><td>外部検出器 2（アナログ）</td></tr>
-        <tr><td>23</td><td>A4</td><td>SDA</td><td class="dir-bi">I²C</td><td>OLED ＋ BME280</td></tr>
-        <tr><td>24</td><td>A5</td><td>SCL</td><td class="dir-bi">I²C</td><td>OLED ＋ BME280</td></tr>
-        <tr><td>25</td><td>A6</td><td>ANA_IN3</td><td class="dir-in">IN (ADC)</td><td>外部検出器 3（アナログ）</td></tr>
-        <tr><td>26</td><td>A7</td><td>(Vibration)</td><td class="dir-out">OUT</td><td>振動モーター（基板では空き。後付け）</td></tr>
-      </tbody>
-    </table></div>
-    <div class="note"><svg class="i"><use href="#i-info"/></svg><div>
-      <b>ANA_OUT はマイコンから見ると入力です</b>
-      <p>「ANA_OUT」はアナログ回路（ピークホールド）からの出力という意味で、音声ジャックとマイコンの A0 に同じ信号がつながっています。マイコンはこの電圧を読むだけです。</p>
-    </div></div>
-    <h3>信号の流れ</h3>
-    <figure class="fig">
-      <svg class="dg" viewBox="0 0 780 300" role="img" aria-label="SiPM からアンプ、ピークホールドを通り、マイコンの A0 とコンパレータへ。D2 の PWM がしきい値、D8 がリセット">
-        <rect class="box" x="0" y="112" width="84" height="48" rx="6"/><text class="t-b t-c" x="42" y="141">SiPM</text>
-        <path class="ln" d="M84 136 H 108" marker-end="url(#ar)"/>
-        <rect class="box" x="114" y="112" width="84" height="48" rx="6"/><text class="t-b t-c" x="156" y="141">アンプ</text>
-        <path class="ln" d="M198 136 H 222" marker-end="url(#ar)"/>
-        <rect class="box" x="228" y="104" width="128" height="64" rx="6"/><text class="t-b t-c" x="292" y="132">ピーク</text><text class="t-b t-c" x="292" y="152">ホールド</text>
-
-        <path class="ln" d="M330 104 V 70 H 548" marker-end="url(#ar)"/>
-        <circle class="fill-ink" cx="410" cy="70" r="3.5"/>
-        <path class="ln" d="M410 70 V 42" marker-end="url(#ar)"/>
-        <rect class="box-soft" x="340" y="8" width="160" height="30" rx="5"/><text class="t-s t-c" x="420" y="28">音声ジャック ANA_OUT</text>
-
-        <path class="ln" d="M356 140 H 404" marker-end="url(#ar)"/>
-        <path class="box-coral" d="M410 110 L 410 170 L 470 140 Z"/>
-        <text class="t-s t-c" x="440" y="100" style="fill:var(--coral-2)">コンパレータ</text>
-        <path class="ln" d="M470 140 H 548" marker-end="url(#ar)"/>
-
-        <path class="ln-coral" d="M554 226 H 432 V 166" marker-end="url(#ar-coral)"/>
-        <text class="t-s" x="446" y="220" style="fill:var(--coral-2)">しきい値（PWM）</text>
-
-        <path class="ln" d="M554 266 H 292 V 174" marker-end="url(#ar)"/>
-        <text class="t-s" x="304" y="260">リセットのパルス</text>
-
-        <rect class="box-ink" x="554" y="44" width="224" height="246" rx="8"/>
-        <text class="t-b" x="652" y="74" style="fill:var(--paper)">Arduino</text>
-        <text class="t-b" x="652" y="94" style="fill:var(--paper)">Nano ESP32</text>
-        <text class="t-m" x="566" y="74" style="fill:var(--signal)">A0</text>
-        <text class="t-m" x="566" y="144" style="fill:var(--signal)">D0</text><text class="t-s" x="592" y="164" style="fill:#C9C3CF">割り込み</text>
-        <text class="t-m" x="566" y="230" style="fill:var(--signal)">D2</text><text class="t-s" x="592" y="230" style="fill:#C9C3CF">PWM</text>
-        <text class="t-m" x="566" y="270" style="fill:var(--signal)">D8</text><text class="t-s" x="592" y="270" style="fill:#C9C3CF">リセット</text>
-        <text class="t-s" x="652" y="134" style="fill:#C9C3CF">反応したら</text>
-        <text class="t-s" x="652" y="156" style="fill:var(--paper)">D7 → COIN_OUT</text>
-        <text class="t-s" x="652" y="178" style="fill:var(--paper)">D1 → ブザー</text>
-        <text class="t-s" x="652" y="200" style="fill:var(--paper)">A7 → 振動</text>
-
-        <text class="t-s" x="0" y="222">外部検出器 1〜3</text>
-        <text class="t-s" x="0" y="240">DIG_IN1〜3（D6 / D5 / D4）</text>
-        <text class="t-s" x="0" y="258">ANA_IN1〜3（A1 / A2 / A6）</text>
-        <text class="t-s" x="0" y="280">I²C（A4 / A5）: OLED・BME280</text>
-      </svg>
-      <figcaption>ピークホールドは信号の頂点を保ち、マイコンが A0 で読んだあと D8 のパルスでリセットされます。オシロスコープで見える「立ち上がって頂点で止まり、ゆっくり下がる」形はこのためです。</figcaption>
-    </figure>
-    <h3>振動モーターの配線</h3>
-    <div class="note note-warn"><svg class="i"><use href="#i-alert"/></svg><div>
-      <b>GPIO に直接つながないでください</b>
-      <p>振動モーターは <strong>A7（GPIO14）</strong>で動かします。<strong>D13 は使えません</strong>（microSD の SCK と共用で、SD のログが壊れます）。コイン型（10 × 2.7 mm）は 75〜90 mA ほど流れ、起動時はさらに大きく、ESP32-S3 の GPIO の絶対最大定格 40 mA を超えます。A7 → 1 kΩ → NPN トランジスタ（2N3904 / S8050）か N-ch MOSFET（2N7002）で駆動し、モーターと並列に還流ダイオード（1N4148）、端子間に 0.1 µF を入れてください。モーターのノイズは SiPM の誤トリガーの原因にもなります。</p>
-    </div></div>
-
-    <!-- ============================================================ -->
-    <h2 id="a-firmware"><span class="no">付録 D</span>ファームウェアの書き込み</h2>
-    <div class="note note-ok"><svg class="i"><use href="#i-info"/></svg><div>
-      <b>いちばん簡単な方法</b>
-      <p>ESP32-S3 の検出器（v2、v2.1、OTAMA、および ESP32-S3 版の v1）は、<a href="flash.html"><span class="ui">書き込み</span></a>のページから、ボタンを押すだけで最新のファームウェアを書き込めます（Chrome / Edge）。以下は、自分でスケッチを直して書き込むときの手順です。ATmega328P の v1 は、以下の手順で書き込みます。</p>
-    </div></div>
-    <h3>用意するもの</h3>
-    <ul>
-      <li>Arduino IDE 2.x（または PlatformIO）</li>
-      <li>ESP32 Arduino Core（ボードマネージャで <code>esp32</code> by Espressif Systems）</li>
-      <li>USB Type-C ケーブル</li>
-    </ul>
-    <h3>ライブラリ</h3>
-    <div class="table-wrap"><table>
-      <thead><tr><th>ライブラリ</th><th>用途</th></tr></thead>
-      <tbody>
-        <tr><td>Adafruit SSD1306</td><td>OLED</td></tr>
-        <tr><td>Adafruit GFX Library</td><td>描画の土台</td></tr>
-        <tr><td><span class="tag tag-new">v2</span>Adafruit BME280 Library</td><td>温度・湿度・気圧</td></tr>
-        <tr><td><span class="tag tag-new">v2</span>Adafruit Unified Sensor</td><td>BME280 が使う</td></tr>
-      </tbody>
-    </table></div>
-    <p>BLE と Preferences は ESP32 Arduino Core に入っているので、別に入れる必要はありません。</p>
-    <h3>書き込みの手順</h3>
-    <ol class="steps-list">
-      <li><code>v2/COSMICRAY_DETECTOR_ESP32-S3-Nano-v2/COSMICRAY_DETECTOR_ESP32-S3-Nano-v2.ino</code> を Arduino IDE で開きます。</li>
-      <li><span class="ui">ツール</span> &gt; <span class="ui">ボード</span> で <strong>Arduino Nano ESP32</strong> を選び、<code>USB CDC On Boot</code> を <strong>Enabled</strong> にします。</li>
-      <li>ポートを選びます（Windows は <code>COMxx</code>、Mac は <code>/dev/cu.usbmodem…</code>）。</li>
-      <li>✓（検証）でコンパイルし、→（書き込み）で書き込みます。</li>
-      <li>シリアルモニタ（9600 baud）に <code>Booting v2...</code> と出れば完了です。</li>
-    </ol>
-    <div class="note note-warn"><svg class="i"><use href="#i-alert"/></svg><div>
-      <b>書き込めないとき</b>
-      <p>基板の <code>BOOT</code> を押しながら <code>RESET</code> を一瞬押すと書き込みモードになります。そのあと IDE から書き込んでください。書き込み中はこのアプリを閉じておいてください（ポートを取り合います）。</p>
-    </div></div>
-    <h3>起動の流れ</h3>
-    <ol>
-      <li>電源を入れると <code>Booting v2...</code> を送ります。</li>
-      <li>保存してある設定を読みます（初めてのときは自動校正）。</li>
-      <li>Bluetooth の広告を始めます（名前は最初 <code>CosmicRay</code>）。</li>
-      <li>OLED にオープニング画面を出します。</li>
-      <li>BME280 を探します（0x76 → 0x77）。</li>
-      <li>計測を始めます。</li>
-    </ol>
-    <h3>OLED の表示</h3>
-    <pre>Accel Kitchen v2
-Cnt:123  T:00:05:42
-Rate: 0.41+/-0.04
-Thr:30 Duty:7
-Temp:24.3C</pre>
-    <p><strong>Cnt</strong> は累計のイベント数、<strong>T</strong> は経過時間、<strong>Rate</strong> は平均レートと統計誤差、<strong>Thr / Duty</strong> は信号しきい値と PWM duty、<strong>Temp</strong> は温度です。</p>
-
-    <h3 id="face">OLED の顔表示（v2）</h3>
-    <p>OLED は数値の画面のほかに、宇宙線などが来ると表情が変わる<strong>顔の画面</strong>に切り替えられます（ファーム 2026-12-22c から）。切り替えは <span class="ui">詳細設定</span> &gt; <span class="ui">検出器の機能</span> の <span class="ui">顔表示</span> か、コマンドの <code>SET_FACE:ON</code> / <code>OFF</code> で行います。初期値は数値の画面で、選んだ画面は次の起動でも残ります。</p>
-    <table>
-      <tr><th>起きたこと</th><th>顔</th><th>下の文字</th></tr>
-      <tr><td>波高が小さい検出</td><td>にっこり（3 回に 1 回はウインク）</td><td><code>GAMMA?</code></td></tr>
-      <tr><td>波高が大きい検出（2000 以上）</td><td>星の目ときらきら</td><td><code>COSMIC RAY?</code></td></tr>
-      <tr><td>外部検出器と同時</td><td>ハートの目</td><td><code>COINCIDENCE!</code></td></tr>
-      <tr><td>100 件の区切り（30 秒に 1 回まで）</td><td>紙吹雪</td><td><code>200 COUNTS!</code> など</td></tr>
-      <tr><td>30 秒なにも来ない</td><td>眠る</td><td>—</td></tr>
-    </table>
-    <p>ケースの穴の奥の <code>RESET</code> ボタンは、押して離すと検出器を再起動します（ファーム 2026-12-22d から）。件数と経過時間は 0 に戻り、しきい値や顔表示などの設定はそのまま残ります（ボタンで再起動したときは、しきい値の自動校正をしません）。電源を入れるときは押さないでください。書き込みモードで起動します。</p>
-    <p>宇宙線とガンマ線の区別は<strong>波高だけで分けた目安</strong>で、1 台の検出器では粒子の種類は確かめられません。そのため画面の文字にも「?」を付けています。境目は <code>SET_FACE_COSMIC:&lt;0〜4095&gt;</code> で変えられます（初期値 2000）。顔の画面でも記録される値は同じです。</p>
-
     <p><a class="toplink" href="#"><svg class="i"><use href="#i-up"/></svg>ページの先頭へ</a></p>
   </article>
 </div>
@@ -1106,7 +793,7 @@ Temp:24.3C</pre>
 <footer class="foot">
   <span>&copy; 2020&ndash;2026 <a href="https://accel-kitchen.com/" target="_blank" rel="noopener">加速キッチン合同会社</a></span>
   <a href="mailto:info@accel-kitchen.com">info@accel-kitchen.com</a>
-  <span>対応ファーム: COSMICRAY_DETECTOR_ESP32-S3-Nano-v2</span>
+  <span>対応する検出器: OWAN / OHASHI / OTAMA / v2.1</span>
 </footer>
 
 <script>
@@ -1119,7 +806,7 @@ Temp:24.3C</pre>
 
     var heads = Array.prototype.slice.call(document.querySelectorAll('.article h2[id]'));
     var links = {};
-    document.querySelectorAll('.toc a').forEach(function (a) { links[a.getAttribute('href').slice(1)] = a; });
+    document.querySelectorAll('.toc a').forEach(function (a) { links[(a.getAttribute('href').split('#')[1] || '')] = a; });
     var current = null, pending = false;
     function mark() {
       pending = false;
@@ -1133,6 +820,29 @@ Temp:24.3C</pre>
     }
     window.addEventListener('scroll', function () { if (!pending) { pending = true; requestAnimationFrame(mark); } }, { passive: true });
     mark();
+  })();
+</script>
+<script>
+  // 機種の選択。このページの表示を変えるだけで、記録のページの機種（detectorModel）は変えない。
+  (function () {
+    var root = document.documentElement, names = { v1: 'OWAN（お椀・v1）', v2: 'OHASHI（お箸・v2）', otama: 'OTAMA（お玉）', v21: 'v2.1' };
+    var note = document.getElementById('pickNow'), side = document.getElementById('tocModel');
+    function show(m, save) {
+      if (names[m]) root.setAttribute('data-m', m); else { m = ''; root.removeAttribute('data-m'); }
+      document.querySelectorAll('.mpick-g button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-pick') === m)); });
+      note.textContent = m ? names[m] + ' の説明を出しています。' : '選ぶと、その機種に合わせた説明だけになります。いまは全部の機種の説明が出ています。';
+      document.querySelector('.mpick-all').hidden = !m;
+      side.textContent = m ? '表示中: ' + names[m] : '表示中: 全部の機種';
+      if (save) { try { history.replaceState(null, '', location.pathname + '?m=' + (m || 'all') + location.hash); } catch (e) {} }   // file:// では失敗することがある
+    }
+    document.querySelectorAll('[data-pick]').forEach(function (b) { b.addEventListener('click', function () { show(b.getAttribute('data-pick'), true); }); });
+    show(root.getAttribute('data-m') || '', false);
+    // 隠れている説明へのリンクで開いたときは、全部の機種を出してから、そこへ移る
+    function reveal() {
+      var t = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (t && !t.getClientRects().length) { show('', false); t.scrollIntoView(); }
+    }
+    window.addEventListener('hashchange', reveal); reveal();
   })();
 </script>
 </body>
