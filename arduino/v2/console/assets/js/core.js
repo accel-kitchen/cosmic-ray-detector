@@ -987,7 +987,8 @@ let refreshGen = 0;
 //   fmt3       : v2.1 のファーム（FMT:3）。VTH / OFS / CALIBRATE / HV の監視があり、PWM と GPS が無い。
 //                保存ファイルの列も v2.1 の形（GPS の列の代わりに Base / Peak / PeakT / Flags / Dt1〜3）
 //   scopeTrig  : オシロの撮り方（SET_SCOPE_TRIG）と再アーム（SET_SCOPE_REARM）がある
-//   scopePausesCount : オシロを開いている間、計数が止まる（v2.1 は DMA が回り続けるので止まらない）
+//   scopePausesCount : オシロを開いている間、計数が止まる（v2.1 は DMA が回り続けるので止まらない）。
+//                v2 は 2026-12-26 のファームから、自分の A0 だけなら止まらない。画面は scopePauses() を見る
 //   scopeExt   : オシロで外部検出器 1〜3 の入力（ANA_IN）も見られる（SET_SCOPE_CH / SET_SCOPE_THR。2026-12 以降の v2 のファーム）。
 //                古いファームは知らないコマンドに何も返さないので、選んでも確認が来なければ元に戻して知らせる
 //   esp32     : ESP32-S3 の USB-Serial-JTAG（DTR/RTS でリセットできる）。黙ったままの基板を通常起動へ戻す対処に使う
@@ -1153,7 +1154,16 @@ function setPwmCalibrating(on) {
 
 // The firmware stops counting while the scope runs. Make that impossible to miss
 // (R-6), including for how long it has been stopped (N-6). (v2.1 keeps counting:
-// the screen looks at modelProfile.scopePausesCount before saying it stopped.)
+// the screen looks at scopePauses() before saying it stopped.)
+// v2 のファームは 2026-12-26 から、自分の A0 だけを見る間は数え続ける。外部の入力を選ぶと以前と同じく止まる。
+// 版を答えないファームと OTAMA（-ring）は、以前のまま「止まる」とみなす。
+function scopePauses() {
+  if (!modelProfile.scopePausesCount) return false;
+  const b = state.conn.fwBuild || '';
+  if (modelProfile.id !== 'v2' || state.connectionType === 'demo' || isRingBuild(b) || !/^\d{4}-\d{2}-\d{2}/.test(b) || b < '2026-12-26') return true;
+  return scope.chAck.some(ch => ch !== 0);
+}
+
 function setScopeDeviceOn(on) {
   on = !!on;
   if (on && !scope.deviceOn) scope.deviceOnSinceMs = Date.now();
@@ -3834,7 +3844,10 @@ function scopeArmChTimer() {
 // 基板が SCOPE_CH:<list> と答えた。切り替えが成功すれば選んだ組み合わせ、起動に失敗していれば元の組み合わせ
 // （ADC1 と ADC2 を 1 本の DMA に混ぜられないときは、外部 3 を外した組み合わせ）で返ってくる。
 function scopeChConfirmed(list) {
+  const paused = scopePauses();
   scope.chAck = list.slice();
+  if (scope.deviceOn && !paused && scopePauses()) scope.deviceOnSinceMs = Date.now();   // 外部の入力を選んで、いま止まった
+  Bus.emit('scopeDevice');
   if (scope.chPending > 0) scope.chPending--;
   if (scope.chPending > 0) return;     // 続けて切り替えたときの途中の答え。最後の答えを待つ
   const want = scope.chWant;

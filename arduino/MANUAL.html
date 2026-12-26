@@ -307,7 +307,8 @@ SiPM で受けたパルスをアンプ・ピークホールド回路で増幅し
 <h3>4.3 ボード設定</h3>
 <ol>
   <li>Arduino IDE → <code>ツール</code> → <code>ボード</code> → <strong>Arduino Nano ESP32</strong> を選択</li>
-  <li><code>USB CDC On Boot</code> を <strong>Enabled</strong> に設定 (USB シリアルが使えるようになる)</li>
+  <li><code>Pin Numbering</code> を <strong>By GPIO number (legacy)</strong> に設定 (スケッチは GPIO 番号でピンを指定しているため。既定のままだと動きません)</li>
+  <li><code>USB CDC On Boot</code> の項目があれば <strong>Enabled</strong> に設定 (USB シリアルが使えるようになる。配布ファイルは <code>ESP32S3 Dev Module</code> とこの設定で作っています)</li>
   <li>ポートは Nano ESP32 を USB 接続後、<code>COMxx</code> (Win) / <code>/dev/cu.usbmodem...</code> (Mac) を選択</li>
 </ol>
 
@@ -329,7 +330,7 @@ SiPM で受けたパルスをアンプ・ピークホールド回路で増幅し
 <h3>6.1 起動時のシーケンス</h3>
 <ol>
   <li>電源 ON → シリアルで "Booting v2..." 出力</li>
-  <li>Preferences から閾値を読込 (初回は自動校正)</li>
+  <li>Preferences から閾値を読込 (<code>SET_THRESH</code> で決めた値がなければ自動校正)。前回のトリガーモードも読込 (2026-12-26 以降)</li>
   <li>BLE 広告開始: デバイス名 <strong>"CosmicRay"</strong></li>
   <li>OLED にオープニング画面 (2 秒)</li>
   <li>BME280 を探索 (0x76 → 0x77)</li>
@@ -405,7 +406,8 @@ Temp:24.3C
 
 <div class="cmd-card">
   <div class="syntax">SET_THRESH:&lt;signal&gt;</div>
-  <p>ANALOG モードの信号閾値を 0-4095 の範囲で設定し、Preferences に保存します。例: <code>SET_THRESH:1200</code>。</p>
+  <p>ANALOG モードの信号閾値を 0-4095 の範囲で設定し、Preferences に保存します。例: <code>SET_THRESH:1200</code>。
+  2026-12-26 以降のファームは、この値を次の起動でも使います。<code>AUTO_THRESH</code> を送ると、起動のたびに自動で決める動作に戻ります。</p>
   <div class="callout warn" style="margin: .5rem 0;">
     <strong>v1 から仕様変更</strong>: カンマ区切りの 2 引数 (<code>SET_THRESH:sig,rst</code>) は廃止。
     RESET_THRESHOLD はハードウェアコンパレータが担当するため不要です。
@@ -435,7 +437,7 @@ Temp:24.3C
   <div class="syntax">GET_MODE / SET_MODE:DIGITAL|DUAL|ANALOG</div>
   <p>計測モードを取得・設定します。応答は <code>MODE:ANALOG|DUAL|DIGITAL</code>。</p>
   <ul>
-    <li><strong>ANALOG</strong> (既定) … A0 のピークホールド値をソフトでポーリングして判定します。</li>
+    <li><strong>ANALOG</strong> (既定) … A0 のピークホールド値をソフトで判定します (2 点続けて閾値を超えたとき)。</li>
     <li><strong>DIGITAL / DUAL</strong> … 外部コンパレータ出力 (D0) の割込でトリガーします。</li>
   </ul>
 </div>
@@ -466,7 +468,8 @@ Temp:24.3C
   <div class="syntax">SET_SCOPE:ON|OFF / GET_SCOPE</div>
   <p>波形ストリーミング (オシロスコープ) モードを ON/OFF します。応答は <code>SCOPE:ON</code> / <code>SCOPE:OFF</code>。</p>
   <div class="callout warn" style="margin: .5rem 0;">
-    SCOPE が ON の間は<strong>計測 (カウント) は一時停止</strong>します。
+    2026-12-26 以降のファームは、自分の波形だけを見ている間は<strong>計測を続けます</strong>。
+    外部入力 (<code>SET_SCOPE_CH</code> の 1〜3) を選んだときと、それより古いファームでは、ON の間は計測 (カウント) が一時停止します。
   </div>
 </div>
 
@@ -530,8 +533,7 @@ Temp:24.3C
 <div class="cmd-card">
   <div class="syntax">VIB_TEST</div>
   <p>min / 中間 / max の長さで順に振動させ、設定を確認します。
-  <code>BEEP_TEST</code> と違い待ち時間の間ブロックしますが、
-  その分は<strong>デッドタイムに計上される</strong>ので計数率は狂いません。</p>
+  振動している間も計測は続きます (2026-12-23 までのファームでは止まり、その時間はデッドタイムに入ります)。</p>
 </div>
 
 <h3>8.6 機能 ON/OFF</h3>

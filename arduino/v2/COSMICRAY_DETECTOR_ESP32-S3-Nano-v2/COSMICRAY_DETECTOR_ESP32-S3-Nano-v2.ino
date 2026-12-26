@@ -15,6 +15,12 @@
     - Temperature read from a BME280 on the shared I2C bus (U4), not an NTC.
     - Master/Slave pair mode removed.
 
+  2026-12-26: 計数を割り込みの中で完結させた（下の「計数エンジン」）
+    - USB・BLE・SD への出力や、自分の A0 のオシロの間も計数が止まらない。
+    - 波高 (ADC) は、トリガから放電までの標本の最大値。以前の 1 回読みより大きく出る（1 台の実測で約 1.4 倍）ので、
+      以前の記録や、しきい値・エネルギーの換算とはそのまま比べられない。
+    - 起動時のモードは前回のもの。SET_THRESH で決めたしきい値は次の起動でも使う（AUTO_THRESH で自動に戻る）。
+
   Library requirements:
     1. Adafruit SSD1306
     2. Adafruit GFX Library
@@ -39,6 +45,18 @@
 #include "esp_err.h"
 #include "esp_timer.h"               // GPS の PPS エッジを割り込み内で 64 ビット µs で刻む
 #include "esp32-hal-periman.h"       // ADC1 の所有権を oneshot から DMA へ渡すため
+#include "driver/gptimer.h"          // COIN_OUT・DIG_IN・放電の時刻を決めるタイマー
+#include "driver/gpio.h"
+// Serial の中身はボードの設定で変わる。"ESP32S3 Dev Module" は HWCDC（USB-Serial-JTAG。配布ファイルはこちら）、
+// "Arduino Nano ESP32" は USBCDC（TinyUSB）。下の USB 送信の手当ては HWCDC だけのもの。
+#if ARDUINO_USB_MODE && ARDUINO_USB_CDC_ON_BOOT
+#define SERIAL_IS_HWCDC 1
+#include "hal/usb_serial_jtag_ll.h"
+#else
+#define SERIAL_IS_HWCDC 0
+#endif
+#include "soc/gpio_struct.h"
+#include "esp_cpu.h"
 #include "esp_system.h"              // esp_reset_reason()（ボタンでの再起動を見分ける）
 #include "face.h"                    // OLED の顔画面（描画と表情の切り替わり）
 
@@ -57,7 +75,7 @@
 // コンソールはこの 2 つを比べて、基板のファームが古ければ知らせる。
 static constexpr const char* FW_VERSION = "2.0.0";
 static constexpr const char* FW_BOARD   = "v2";
-static constexpr const char* FW_BUILD   = "2026-12-23";
+static constexpr const char* FW_BUILD   = "2026-12-26";
 
 // ==========================================
 //   設定
@@ -158,21 +176,14 @@ static constexpr uint32_t FACE_MIN_REDRAW_MS = 100;   // 表情が同じで数�
 // センサ読み出し間隔 (ms) とトリガーリセットパルス幅 (us)
 static constexpr unsigned long TEMP_READ_INTERVAL_MS = 2000;
 static constexpr unsigned int TRIG_RESET_PULSE_US = 20;
-static constexpr unsigned int ADC_SAMPLE_DELAY_US = 5;
-// 注意: この 5us は「トリガから ADC を読むまで」ではない。
-// handleTriggerEvent() は extEnabled(既定 true) のとき先に
-// COIN_SYNC_DELAY_US(50us) + digitalRead x3 を通るので、
-// 実際のサンプル点はトリガから約 55〜60us 後になる。
-// ピークホールドの整定・ドループに対して妥当かは未測定。
-// 測定用: v2/COSMICRAY_WAVEFORM_ESP32-S3-Nano-v2
-// COIN_OUT パルス幅 (us, 非ブロッキング / micros() で管理)
+// COIN_OUT パルス幅 (us, 計数エンジンのタイマーで管理)
 static constexpr unsigned int COIN_OUT_PULSE_US = 100;
 // 自ボードが COIN_OUT HIGH を出してから DIG_IN を読むまでの同期待ち時間 (us)
 // 相手ボードが自身の ISR を処理して COIN_OUT HIGH を立てるまでのマージン。
 static constexpr unsigned int COIN_SYNC_DELAY_US = 50;
 // ブザートーン (Hz) と鳴動時間 (ms)
 // ブザー: 宇宙線イベント毎に波高(ADC=エネルギー)で音程を変える ("ピっ")
-// 音の高さ ∝ log(エネルギー) の対数マッピング（後述 handleTriggerEvent 内）。
+// 音の高さ ∝ log(エネルギー) の対数マッピング（後述 outputEvent 内）。
 // 人の音感は対数（オクターブ=2倍）で、線源スペクトルも急峻に落ちるため、線形だと
 // 大多数の低エネルギー事象が狭い低音域に潰れて聞き分けられない。対数なら
 // 「エネルギー2倍 = 一定の音程差」になり波高差が耳で分かる。
@@ -210,6 +221,19 @@ struct ScreenSnap {
   bool face;
 };
 
+// 計数エンジンが仕上げる 1 件（下の「計数エンジン」）。
+struct EngEv {
+  int64_t  t0;          // トリガの時刻（esp_timer の us）
+  int64_t  tReset;      // 放電を始めた時刻。まだなら INT64_MAX
+  uint64_t deadBefore;  // このイベントより前までのデッドタイムの合計
+  uint32_t seq;         // トリガの通し番号（ana3Val の添字）
+  uint32_t gTrig;       // T 以降で最初の A0 の標本の番号
+  int16_t  adc;
+  int16_t  ana[2];
+  uint8_t  dig;         // bit0〜2 = 検出 + 50 us の DIG_IN 1〜3
+  bool     scope;       // 波形も出す（窓が終わるまで放電を待つ）
+};
+
 enum TriggerMode : uint8_t {
   TRIGGER_MODE_DIGITAL_ONLY = 0,
   TRIGGER_MODE_DUAL = 1,
@@ -227,6 +251,7 @@ BLEServer* pServer = nullptr;
 BLECharacteristic* pTxCharacteristic = nullptr;
 bool bleDeviceConnected = false;
 bool bleOldDeviceConnected = false;
+static volatile bool bleTxFailed = false;
 
 // BLE advertising name (editable at runtime via SET_BLENAME).
 // Max 24 printable ASCII chars + null. Applied on next boot.
@@ -265,7 +290,7 @@ float pressureHPa = NAN;
 int adc = 0;
 int pwmDuty = 0;
 TriggerMode triggerMode = TRIGGER_MODE_ANALOG_ONLY;
-bool analogArmed = true;
+bool thrAuto     = true;   // しきい値を起動時に自動で合わせるか。SET_THRESH で決めたら false（保存した値をそのまま使う）
 bool sdEnabled   = true;
 bool extEnabled  = true;
 bool oledEnabled = true;
@@ -286,26 +311,20 @@ bool gpsHeaderPending = false;
 bool gpsEnabled = false;   // GPS モジュール (UART1 + 1PPS)。既定は OFF、Console のスイッチ / SET_GPS:ON で有効にする
 unsigned long ledOffMs = 0;
 unsigned long vibOffMs = 0;
-unsigned long coinOffUs = 0;
 
 // ==========================================
-//   オシロスコープモード（DMA 専用・計数停止）の状態
+//   オシロスコープモードの状態
 // ==========================================
-// 「測定を止めて信号そのものを見る」ための独立モード。計数経路とは排他。
+// 自分の A0 だけを見るとき（既定）は、計数エンジンが取っている標本からイベントの前後を切り出して出す。
+// 計数は止まらない。波形を出すイベント（SET_SCOPE_RATE の間隔）だけは、減衰まで見えるように
+// 窓が終わるまで（約 1.6 ms）ピークホールドの放電を待つ。その時間は正直にデッドタイムへ入る。
 //
-// なぜ計数を止めるのか:
-//   ESP32-S3 の ADC1 は oneshot(analogRead) と continuous(DMA) のどちらか一方しか
-//   持てない（adc_oneshot_new_unit のエラーに ESP_ERR_NOT_FOUND "already in use" がある）。
-//   A0 を 12us 間隔で見るには DMA が要るが、そうすると analogRead が使えず
-//   handleTriggerEvent() が動かせない。「見ている間は測っていない」と割り切ることで、
-//   計数経路にもコインシデンスにも一切手を入れずに済む。
+// 外部入力（ANA_IN 1〜3）を選んだとき（scopeLegacy）は以前と同じ専用モードで、計数は止まる。
+// ADC1 と ADC2 の並びを組み替えるため。滞在時間はデッドタイムに計上する。
 //
-// 滞在時間はデッドタイムに計上するので、オシロを見たあとも計数率は正しいままになる。
-//
-// V2 固有の注意: A0 はアンプの生出力ではなく【ピークホールドの出力】。
-// ホールドはラッチするので、窓を切り出したら必ず TRIG_RESET を叩いて放電すること。
-// 叩かないと 2 発目以降が永久に来ない。
+// A0 はアンプの生出力ではなく【ピークホールドの出力】。
 bool     scopeOn   = false;
+bool     scopeLegacy = false;   // 外部入力（ANA_IN）を撮っている。このときだけ計数が止まる
 uint32_t scopeRate = 3;
 static constexpr uint32_t SCOPE_RATE_MAX = 20;
 // 再アームの水準 = SIGNAL_THRESHOLD − scopeRearmOffset。波形を 1 本取ると、A0 がこの水準以下に
@@ -369,12 +388,9 @@ int      scopePendSlot  = 0;
 uint32_t scopeEmitted   = 0;
 uint32_t scopeOvfCount  = 0;
 unsigned long scopeEnterMs    = 0;
-uint64_t      scopeEnterUs    = 0;
 unsigned long scopeLastEmitMs = 0;
 
 // ISR フラグ
-volatile bool triggerFlag = false;
-volatile uint64_t trigEdgeUs = 0;   // onTriggerISR が最初のエッジで取った esp_timer の µs (DIGITAL / DUAL)
 volatile uint32_t compEdgeCount = 0;  // コンパレータ端の総数（onTriggerISR で加算、AUTO_PWM で使用）
 static bool triggerIsrAttached = false;  // tracks whether the TRIGGER_IN ISR is currently attached
 
@@ -472,9 +488,14 @@ void runCommand(const char* cmd);
 void executeCommand(const char* cmd);
 void processBleCommands();
 void printCmdTooLong();
-void dualPrint(const char* str);
+void waitMs(uint32_t ms);
+void txDrain(uint32_t ms);
+void txService();
+void serPrintln(const char* s);
+void sdFlushBuf();
+void printDiag();
+int  scopePostNow();
 void dualPrintln(const char* str);
-void bleSend(const char* data, size_t len);
 void writeSdLine(const char* str);
 bool openNextSdLogFile();
 void initSdLogging();
@@ -520,9 +541,12 @@ void printGpsStatus();
 void printGpsEnabled();
 void printGpsHeader();
 void stopGps();
-void handleTriggerEvent(bool fromDigitalTrigger, uint64_t tEdgeUs);
+void eventService();
 int scaleAdcValue(int value, int fromBits, int toBits);
 bool scopeSetOn(bool on);
+bool scopeEnter();
+void scopeLeave();
+void scopeFreeService();
 void scopeService();
 void scopeHoldReset();
 bool scopeAdcStart();
@@ -554,6 +578,13 @@ class MyServerCallbacks : public BLEServerCallbacks {
   }
 };
 
+// 送信が受け付けられなかったことを bleService() に知らせる。
+class MyTXCallbacks : public BLECharacteristicCallbacks {
+  void onStatus(BLECharacteristic* c, Status st, uint32_t code) override {
+    if (st == Status::ERROR_GATT) bleTxFailed = true;
+  }
+};
+
 class MyRXCallbacks : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic* pCharacteristic) override {
     // コア 3.x の getValue() は String を値で返す。getValue().c_str() と書くと
@@ -577,59 +608,192 @@ class MyRXCallbacks : public BLECharacteristicCallbacks {
 };
 
 // ==========================================
-//   BLE送信ヘルパー
+//   出力（USB・BLE・SD。どれも溜めてから少しずつ送る）
 // ==========================================
-void bleSend(const char* data, size_t len) {
-  if (!bleDeviceConnected || !pTxCharacteristic) return;
-  size_t offset = 0;
-  while (offset < len) {
-    size_t chunkSize = min((size_t)20, len - offset);
-    pTxCharacteristic->setValue((uint8_t*)(data + offset), chunkSize);
-    pTxCharacteristic->notify();
-    offset += chunkSize;
-    if (offset < len) delay(3);
+// 1 行は丸ごと積むか、丸ごと捨てるかのどちらか（途中で切れた行を出さない）。送るのは loop() の txService()。
+struct TxRing {
+  char*  buf;
+  size_t mask;
+  size_t head = 0, tail = 0;
+  TxRing(char* b, size_t cap) : buf(b), mask(cap - 1) {}
+  size_t used() const { return head - tail; }
+  size_t space() const { return mask + 1 - used(); }
+  void   clear() { tail = head; }
+  bool push(const char* s, size_t n, const char* eol, size_t ne) {
+    if (n + ne > space()) return false;
+    for (size_t i = 0; i < n; i++) buf[(head + i) & mask] = s[i];
+    for (size_t i = 0; i < ne; i++) buf[(head + n + i) & mask] = eol[i];
+    head += n + ne;
+    return true;
   }
+  size_t contiguous() const {
+    const size_t u = used(), e = mask + 1 - (tail & mask);
+    return u < e ? u : e;
+  }
+};
+static char serTxBuf[16384];
+static char bleTxBuf[8192];
+static TxRing serTx(serTxBuf, sizeof(serTxBuf));
+static TxRing bleTx(bleTxBuf, sizeof(bleTxBuf));
+static uint32_t statTxDrop = 0, statBleDrop = 0, statSdMaxMs = 0, statSdBytes = 0;
+static unsigned bleMtuNow = 0;
+static unsigned long serLastOkMs = 0, serKickMs = 0, bleNextMs = 0;
+
+void serPrintln(const char* s) { if (!serTx.push(s, strlen(s), "\r\n", 2)) statTxDrop++; }
+void blePrintln(const char* s) {
+  if (bleDeviceConnected && !bleTx.push(s, strlen(s), "\n", 1)) statBleDrop++;
 }
 
-void dualPrint(const char* str) {
-  Serial.print(str);
-  bleSend(str, strlen(str));
+// USB の送信が止まったままになることがある（コア 3.3.10。実機で V2.1 と V2 に 1 回ずつ。計数と SD は続いていた）。
+// 送信の割り込みは、PC が前の分を受け取ったときの合図 (IN_EMPTY) で動く。合図が失われると、次に送るものが
+// 無いので合図も二度と来ない（これを疑っている。実機の停止の原因そのものは未確認）。
+// そこで、コアの送信バッファに残りがあるのに 100 ms 減らなければ、FIFO を flush して PC に受け取らせ、合図を作り直す。
+// 合図をわざと消した試験では、これで動き出した。PC がポートを開いていないだけのときも同じに見えるが、害は無い。
+static uint32_t usbStall1 = 0, usbStall2 = 0, usbStallMs = 0, usbSnap[4] = { 0, 0, 0, 0 };   // GET_DIAG に出す（手当て 1 回 / 2 回以上で動き出した回数）
+static uint8_t  usbStage = 0;       // 今の停止で手当てした回数
+static int      usbFree = 0, usbFreeMax = 0;
+static unsigned long usbMoveMs = 0;
+void writeSdLine(const char* str);
+#if SERIAL_IS_HWCDC
+void usbWatch() {
+  static bool noted = false;
+  const int fr = Serial.availableForWrite();
+  const unsigned long now = millis();
+  if (fr > usbFreeMax) usbFreeMax = fr;
+  if (fr >= usbFreeMax || fr > usbFree) {   // 空、または減った
+    if (usbStage) { usbStallMs = now - usbMoveMs; if (usbStage == 1) usbStall1++; else usbStall2++; usbStage = 0; }
+    usbFree = fr;
+    usbMoveMs = now;
+    return;
+  }
+  if (now - usbMoveMs < 100 || now - serKickMs < 100) return;
+  serKickMs = now;
+  if (usbStage == 0) {
+    usbSnap[0] = USB_SERIAL_JTAG.int_raw.val;
+    usbSnap[1] = USB_SERIAL_JTAG.int_ena.val;
+    usbSnap[2] = USB_SERIAL_JTAG.ep1_conf.val;
+    usbSnap[3] = Serial.isPlugged();
+  }
+  if (usbStage < 255) usbStage++;
+  usb_serial_jtag_ll_txfifo_flush();
+  usb_serial_jtag_ll_ena_intr_mask(USB_SERIAL_JTAG_INTR_SERIAL_IN_EMPTY);
+  // 直らないときは、止まったときの状態を SD に残す（起動ごとに 1 回。だれもポートを開いていないときも出る）
+  if (!noted && now - usbMoveMs > 1500 && Serial.isPlugged()) {
+    noted = true;
+    char b[120];
+    snprintf(b, sizeof(b), "### USB output is not being read: raw=%lx ena=%lx conf=%lx now raw=%lx conf=%lx", (unsigned long)usbSnap[0], (unsigned long)usbSnap[1],
+             (unsigned long)usbSnap[2], (unsigned long)USB_SERIAL_JTAG.int_raw.val, (unsigned long)USB_SERIAL_JTAG.ep1_conf.val);
+    writeSdLine(b);
+  }
+}
+#endif
+void serialService() {
+#if SERIAL_IS_HWCDC
+  usbWatch();
+#endif
+  if (serTx.used() == 0) { serLastOkMs = millis(); return; }
+  size_t n = serTx.contiguous();
+  const int space = Serial.availableForWrite();
+  if (space <= 0) {   // 一杯。100 ms ごとに 1 バイトだけ試す（write() が USB の部品をつつく）
+    const unsigned long now = millis();
+    static unsigned long tryMs = 0;
+    if (now - serLastOkMs < 100 || now - tryMs < 100) return;
+    tryMs = now;
+    n = 1;
+  } else if (n > (size_t)space) n = (size_t)space;
+  const size_t w = Serial.write((const uint8_t*)&serTx.buf[serTx.tail & serTx.mask], n);
+  serTx.tail += w;
+  if (w) {
+    serLastOkMs = millis();
+    usbFree = Serial.availableForWrite();
+  } else if (millis() - serLastOkMs > 2000) { statTxDrop++; serTx.clear(); }   // だれも読んでいない。溜めておかない
+}
+
+void bleService() {
+  if (!bleDeviceConnected || !pTxCharacteristic) { bleTx.clear(); return; }
+  if (bleTx.used() == 0) return;
+  const unsigned long now = millis();
+  if ((long)(now - bleNextMs) < 0) return;
+  const uint16_t mtu = pServer ? pServer->getPeerMTU(pServer->getConnId()) : 23;   // 相手と決めた 1 回分の大きさ
+  bleMtuNow = mtu;
+  size_t chunk = mtu > 23 ? (size_t)(mtu - 3) : 20;
+  if (chunk > 244) chunk = 244;
+  size_t n = bleTx.used();
+  if (n > chunk) n = chunk;
+  uint8_t tmp[244];
+  for (size_t i = 0; i < n; i++) tmp[i] = (uint8_t)bleTx.buf[(bleTx.tail + i) & bleTx.mask];
+  bleTxFailed = false;
+  pTxCharacteristic->setValue(tmp, n);
+  pTxCharacteristic->notify();
+  if (bleTxFailed) { bleNextMs = now + 20; return; }   // 送信側が一杯。同じところから送り直す
+  bleTx.tail += n;
+  bleNextMs = now + 3;
+}
+
+void txService() { serialService(); bleService(); }
+
+// USB の分を送り切るまで待つ（再起動の前、Serial へ直接書く前だけに使う）。
+void txDrain(uint32_t ms) {
+  const uint32_t t0 = millis();
+  while ((serTx.used() || bleTx.used()) && millis() - t0 < ms) { txService(); delay(1); }
+}
+
+// delay() の代わり。待つ間も送信は進める。
+void waitMs(uint32_t ms) {
+  const uint32_t t0 = millis();
+  while (millis() - t0 < ms) { txService(); delay(1); }
 }
 
 void dualPrintln(const char* str) {
-  Serial.println(str);
-  size_t len = strlen(str);
-  char buf[160];
-  if (len + 1 < sizeof(buf)) {
-    memcpy(buf, str, len);
-    buf[len] = '\n';
-    bleSend(buf, len + 1);
-  } else {
-    bleSend(str, len);
-    bleSend("\n", 1);
-  }
+  serPrintln(str);
+  blePrintln(str);
   writeSdLine(str);
+}
+
+// SD は 1 秒分か 4 KB をまとめて書く。電源を抜いたときに失うのは最後の約 1 秒分。
+static char   sdBuf[8192];
+static size_t sdLen = 0;
+static unsigned long sdFirstMs = 0;
+
+void sdFail() {
+  sdLen = 0;
+  if (!sdWriteFailed) {
+    sdWriteFailed = true;
+    serPrintln("SD: write failed");
+    blePrintln("SD: write failed");
+  }
+  sdLogFile.close();
+  sdReady = false;
+}
+
+void sdFlushBuf() {
+  if (!sdLen) return;
+  if (!sdReady || !sdLogFile) { sdLen = 0; return; }
+  const uint32_t t0 = millis();
+  const size_t w = sdLogFile.write((const uint8_t*)sdBuf, sdLen);
+  if (w != sdLen) { sdFail(); return; }
+  sdLogFile.flush();
+  statSdBytes += sdLen;
+  sdLen = 0;
+  sdWriteFailed = false;
+  const uint32_t ms = millis() - t0;
+  if (ms > statSdMaxMs) statSdMaxMs = ms;
 }
 
 void writeSdLine(const char* str) {
   if (!sdReady || !sdLogFile) return;
+  const size_t n = strlen(str);
+  if (n + 2 > sizeof(sdBuf)) return;
+  if (sdLen + n + 2 > sizeof(sdBuf)) { sdFlushBuf(); if (!sdReady) return; }
+  if (!sdLen) sdFirstMs = millis();
+  memcpy(sdBuf + sdLen, str, n);
+  sdBuf[sdLen + n] = '\r';
+  sdBuf[sdLen + n + 1] = '\n';
+  sdLen += n + 2;
+}
 
-  if (!sdLogFile.println(str)) {
-    if (!sdWriteFailed) {
-      sdWriteFailed = true;
-      Serial.println(F("SD: write failed"));
-      bleSend("SD: write failed\n", 17);
-    }
-    sdLogFile.close();
-    sdReady = false;
-    return;
-  }
-
-  if (sdWriteFailed) {
-    sdWriteFailed = false;
-  }
-
-  sdLogFile.flush();
+void sdService() {
+  if (sdLen >= 4096 || (sdLen && millis() - sdFirstMs >= 1000)) sdFlushBuf();
 }
 
 bool openNextSdLogFile() {
@@ -728,27 +892,558 @@ void printBootHeader() {
 
   // printf を通らないので % は 1 つで書く（"%%" だとそのまま "%%" と出る）。
   dualPrintln("### Event Time[us] ADC[0-4095] Deadtime[us] Temp[C] Hum[%] Press[hPa] Dig1 Dig2 Dig3 Ana1 Ana2 Ana3 PPS_UTC[s] PPS_dt[us] PPS_period[us] Lat[deg] Lon[deg]");
+  if (extEnabled) dualPrintln("### DT <Event> <dt1> <dt2> <dt3> : DIG_IN edge minus this event's time [us], nan = no edge within 500 us");
   dualPrintln(hdr1);
+}
+
+// ==========================================
+//   計数エンジン（A0 を休まず取り続け、1 件を割り込みの中で完結させる）
+// ==========================================
+// 以前は loop() が analogRead で A0 を見に行き、1 件ごとに 待つ→読む→文字にする→USB・BLE・SD へ送る
+// を続けて行っていた。その間（USB だけで約 0.8 ms、BLE 接続中は約 10 ms）は次の信号を数えられない。
+//
+// 今は ADC1 の連続変換（DMA、12 us 間隔）を止めずに回し、96 us ごとの割り込み engConvDone() で
+// しきい値越えとピークを拾う。COIN_OUT・DIG_IN の読み取り・ピークホールドの放電は 1 MHz のタイマー
+// engTimerCb() が決まった時刻に行う。loop() は出来上がったイベントを列から取り出して出力するだけなので、
+// 出力が遅れても計数は止まらない。数えられないのは「トリガ → 放電が終わる」までの約 0.1〜0.2 ms だけ。
+//
+//   トリガ (T)   DIGITAL / DUAL: コンパレータの割り込み。ANALOG: 2 点続けてしきい値を越えた最初の標本の時刻
+//   検出 + 50 us  DIG_IN 1〜3 の HIGH を読む（相手の COIN_OUT。以前と同じ時刻）
+//   検出 + 60 us  TRIG_RESET を 20 us。相手も鳴っていたときは + 200 us まで待つ（相手が ANA_IN で波高を読むため）
+//   検出 + 100 us COIN_OUT を下げ、次のトリガを受け付ける
+//   波高 (ADC)    T から放電までの標本の最大値
+//
+// EXT が ON のときは A0 A1 A0 A2 の順に変換する（A0 は 24 us 間隔）。OFF なら A0 だけで 12 us 間隔。
+// 外部 3 の A6 は ADC2 なので、専用のタスク ana3Task が analogRead で読む。
+static constexpr uint32_t ENG_FS_HZ        = 83333;   // S3 の上限。実際は 2.5 MHz / 30 = 12 us ちょうど
+static constexpr int      ENG_CONV_US      = 12;
+static constexpr int      ENG_FRAME        = 8;       // 1 回の割り込みで受け取る変換の数（96 us）
+static constexpr int64_t  ENG_GAP_NS       = 450000;  // 予定よりこれ以上遅れたら、取りこぼしがあったとみなす（DMA の控えは 5 回分 = 480 us）
+static constexpr uint32_t ENG_DIG_AT_US    = COIN_SYNC_DELAY_US;
+static constexpr uint32_t ENG_RESET_AT_US  = 60;
+static constexpr uint32_t ENG_RESET_COIN_US = 200;
+static constexpr uint32_t ENG_SETTLE_US    = 12;      // 放電が終わってから次を受け付けるまで
+static constexpr uint32_t ENG_RING         = 4096;    // A0 の標本の列（EXT ON で 98 ms、OFF で 49 ms 分）
+static constexpr uint32_t ENG_RING_MASK    = ENG_RING - 1;
+static constexpr uint32_t ENG_EVQ          = 256;     // 出力待ちのイベント
+static constexpr uint32_t ENG_G_NONE       = 0xFFFFFFFFUL;
+static constexpr int32_t  DT_WINDOW_US     = 500;     // "### DT" に残す時刻の差の範囲
+static constexpr int32_t  COIN_EDGE_WIN_US = 100;     // 立ち上がりの差がこれ以内なら Dig を 1 にする
+static constexpr uint32_t EVENT_WAIT_US    = DT_WINDOW_US + 100;  // 相手の立ち上がりを待ってから出力する
+
+static portMUX_TYPE engMux = portMUX_INITIALIZER_UNLOCKED;   // ここから engMux で守る
+static adc_continuous_handle_t engAdc = nullptr;
+static gptimer_handle_t engTimer = nullptr;
+static TaskHandle_t ana3TaskH = nullptr;
+static EngEv    engFly[4];                    // 進行中・標本待ち（最大でも 2〜3 件）
+static volatile uint32_t engFlyHead = 0, engFlyTail = 0;
+static EngEv    engQ[ENG_EVQ];
+static volatile uint32_t engQHead = 0, engQTail = 0;
+static uint16_t engRing[ENG_RING];
+static volatile uint32_t engA0N = 0;          // 受け取った A0 の標本の数
+static volatile int      engA0Us = ENG_CONV_US;  // A0 の間隔
+static volatile bool     engBusy = false;     // トリガから放電が終わるまで
+static volatile uint8_t  engStep = 0;
+static volatile uint32_t engStepAt = 0;
+static volatile bool     engPaused = true;    // 校正中など。トリガを受け付けない
+static volatile bool     engSweep = false;    // AUTO_PWM の掃引中（端を数えるだけ）
+static int64_t  engPauseT = 0;
+static int64_t  engEndNs = 0;                 // 最後の変換の時刻（割り込みの遅れを除いた推定）
+static bool     engTimeOk = false;
+static volatile int64_t engReadyT = 0;        // この時刻より後の標本からトリガを見る
+static bool     engArmed = false;
+// ANALOG では、越えた標本の次も高いとき（ピークホールドなので本物なら残る）だけ数える。OLED の描き直しなどが
+// A0 に 1 点だけ乗る雑音を落とすため（実機で、顔画面のときに毎秒約 10 件のにせのイベントになっていた）。
+static int      engCandV = 0;
+static int64_t  engCandT = 0;
+static volatile uint32_t engGlitch = 0;
+static bool     engClearing = false;          // 放電し直しの最中（イベントではない）
+static uint8_t  engClears = 0;
+static volatile int64_t engFullT = 0;         // 列が満杯で断り始めた時刻（0 = 満杯でない）
+static volatile bool    engScopeOn = false;   // 計数しながら波形を出す
+static volatile int64_t engScopeNextT = 0;
+static uint16_t ana3Val[512];
+static volatile uint32_t ana3Seq = 0;
+// 校正用: 標本の最小と最大
+static volatile int calMin = ADC_MAX, calMax = 0;
+// 状態の記録（GET_DIAG）
+static volatile int64_t  engLastFrameT = 0;   // 最後に標本を受け取った時刻
+static uint32_t engRestarts = 0;
+static volatile uint32_t engGaps = 0, engGapUs = 0, engReclears = 0, engStorms = 0, engRefused = 0;
+static volatile uint32_t engIsrN = 0, engIsrMaxCy = 0;
+static volatile uint64_t engIsrCy = 0;
+static uint32_t engQMax = 0;
+
+// DIG_IN（相手の COIN_OUT）の立ち上がりの時刻。入力ごとに直近 64 個。
+static volatile int64_t  digEdgeT[3][64];
+static volatile uint32_t digEdgeN[3] = { 0, 0, 0 };
+static volatile int64_t  digWinT[3] = { 0, 0, 0 };
+static volatile uint32_t digWinN[3] = { 0, 0, 0 };
+static volatile uint8_t  digMuted = 0;        // 雑音が続いて割り込みを止めている入力
+static bool digIsrAttached = false;
+// コンパレータの端の嵐の保護。しきい値が雑音の中にあると割り込みだけで CPU が埋まる。
+static constexpr uint32_t STORM_EDGES = 1000;   // 10 ms あたり
+static volatile int64_t  stormWinT = 0, stormAtT = 0;
+static volatile uint32_t stormN = 0;
+static volatile bool     stormTripped = false;
+
+// 検出からの時刻 at [us] にタイマーの割り込みを予約する。タイマーは止めも戻しもせず（呼ぶ関数を 1 つに
+// 減らして割り込みを短くするため）、esp_timer との差 engTimerOff で時刻を合わせる。両方とも同じ水晶。
+// すでに過ぎた時刻なら、タイマーはすぐに割り込む。
+static int64_t engTimerOff = 0;
+static volatile int64_t engBase = 0;          // 検出した時刻
+static inline void IRAM_ATTR engAlarm(uint32_t at) {
+  gptimer_alarm_config_t a = {};
+  a.alarm_count = (uint64_t)(engBase + (int64_t)at + engTimerOff);
+  engStepAt = at;
+  gptimer_set_alarm_action(engTimer, &a);
+}
+static inline void IRAM_ATTR pinHigh(int pin) { GPIO.out_w1ts = 1UL << pin; }   // GPIO0〜31 用
+static inline void IRAM_ATTR pinLow(int pin)  { GPIO.out_w1tc = 1UL << pin; }
+
+// デッドタイムに足す。RESET より前の分は数えない。engMux の中で呼ぶ。
+static inline void IRAM_ATTR engDead(int64_t from, int64_t to) {
+  if (from < (int64_t)start_time_us) from = (int64_t)start_time_us;
+  if (to > from) total_deadtime_us += (uint64_t)(to - from);
+}
+
+// 1 件を始める。engMux の中（割り込み）で呼ぶ。t0 = トリガの時刻、now = 今。
+static EngEv* IRAM_ATTR engStart(int64_t t0, int64_t now) {
+  engBase = now;
+  if (engFullT) { engRefused = engRefused + 1; return nullptr; }
+  if (engFlyHead - engFlyTail >= 4 || engQHead - engQTail >= ENG_EVQ - 4) {
+    engFullT = t0;                       // 空きができるまでの時間は eventService() がデッドタイムに足す
+    engRefused = engRefused + 1;
+    return nullptr;
+  }
+  if (extEnabled) pinHigh(COIN_OUT_PIN);   // 相手に知らせるのを最優先にする
+  EngEv& e = engFly[engFlyHead & 3];
+  e.t0 = t0;
+  e.tReset = INT64_MAX;
+  e.deadBefore = total_deadtime_us;
+  e.seq = engFlyHead;
+  e.gTrig = ENG_G_NONE;
+  e.adc = 0; e.ana[0] = 0; e.ana[1] = 0; e.dig = 0;
+  e.scope = engScopeOn && !scopeFree && now >= engScopeNextT;
+  if (e.scope) engScopeNextT = now + 1000000LL / (int64_t)(scopeRate ? scopeRate : 1);
+  engFlyHead = engFlyHead + 1;
+  engBusy = true;
+  engClears = 0;
+  engStep = 1;
+  engAlarm(ENG_DIG_AT_US);
+  return &e;
+}
+
+// 外部 3 (A6) を読ませる。ADC2 の analogRead は約 90 us 割り込みを止めるので、相手 3 も鳴っているときだけ
+// すぐに読み（放電は + 200 us まで待つので間に合う）、そうでなければ自分の放電が終わってから読む。
+static inline void IRAM_ATTR ana3Request(uint32_t seq) {
+  if (!ana3TaskH) return;
+  ana3Seq = seq;
+  BaseType_t w = pdFALSE;
+  vTaskNotifyGiveFromISR(ana3TaskH, &w);
+  if (w) portYIELD_FROM_ISR();
+}
+
+// 検出からの時刻で進む手順。
+static bool IRAM_ATTR engTimerCb(gptimer_handle_t t, const gptimer_alarm_event_data_t* d, void* u) {
+  portENTER_CRITICAL_ISR(&engMux);
+  const int64_t now = esp_timer_get_time();
+  EngEv& e = engFly[(engFlyHead - 1) & 3];
+  switch (engStep) {
+    case 1: {   // DIG_IN を読む
+      if (extEnabled) {
+        for (int i = 0; i < 3; i++) if (gpio_get_level((gpio_num_t)DIG_IN_PINS[i])) e.dig |= (uint8_t)(1 << i);
+        if (e.dig & 4) ana3Request(e.seq);
+      }
+      uint32_t at = e.dig ? ENG_RESET_COIN_US : ENG_RESET_AT_US;
+      if (e.scope) {
+        const uint32_t w = (uint32_t)(e.t0 - engBase + (int64_t)scopePostNow() * engA0Us + 2 * engA0Us);
+        if (w > at) at = w;
+      }
+      if (at > COIN_OUT_PULSE_US) { engStep = 2; engAlarm(COIN_OUT_PULSE_US); engStepAt = at; }
+      else                        { engStep = 3; engAlarm(at); }
+      break;
+    }
+    case 2: {   // 放電が遅いとき: 先に COIN_OUT を下げる
+      pinLow(COIN_OUT_PIN);
+      const uint32_t at = engStepAt;
+      engStep = 3;
+      engAlarm(at);
+      break;
+    }
+    case 3:     // 放電を始める
+      pinHigh(TRIG_RESET);
+      if (!engClearing) e.tReset = now;
+      engStep = 4;
+      engAlarm((uint32_t)(now - engBase) + TRIG_RESET_PULSE_US);
+      break;
+    case 4: {   // 放電を終える
+      pinLow(TRIG_RESET);
+      uint32_t at = (uint32_t)(now - engBase) + ENG_SETTLE_US;
+      if (!engClearing && at < COIN_OUT_PULSE_US) at = COIN_OUT_PULSE_US;
+      engStep = 5;
+      engAlarm(at);
+      break;
+    }
+    case 5:     // 次を受け付ける
+      pinLow(COIN_OUT_PIN);
+      engDead(engClearing ? engReadyT : e.t0, now);
+      engReadyT = now;
+      if (!engClearing && extEnabled && !(e.dig & 4)) ana3Request(e.seq);
+      engClearing = false;
+      engBusy = false;
+      engArmed = false;
+      engStep = 0;
+      break;
+    default: break;
+  }
+  portEXIT_CRITICAL_ISR(&engMux);
+  return false;
+}
+
+// 放電のあともしきい値を下回らないとき（数えられない間に別の信号が来た）、イベントにせず放電し直す。
+static inline void IRAM_ATTR engClearAgain(int64_t t) {
+  engClears = engClears + 1;
+  engReclears = engReclears + 1;
+  engClearing = true;
+  engReadyT = t;        // ここから放電が終わるまでをデッドタイムに足す
+  engBusy = true;
+  engBase = esp_timer_get_time();
+  engStep = 3;
+  engAlarm(0);
+}
+
+// 標本を受け取るたび（96 us ごと）の割り込み。
+static bool IRAM_ATTR engConvDone(adc_continuous_handle_t h, const adc_continuous_evt_data_t* ed, void* u) {
+  const uint32_t cy0 = esp_cpu_get_cycle_count();
+  const int64_t now = esp_timer_get_time();
+  engLastFrameT = now;
+  const adc_digi_output_data_t* p = (const adc_digi_output_data_t*)ed->conv_frame_buffer;
+  const int n = (int)(ed->size / SOC_ADC_DIGI_RESULT_BYTES);
+  portENTER_CRITICAL_ISR(&engMux);
+
+  // 最後の変換の時刻。割り込みは早くは来ないので、予定と今の早いほうを採る。
+  const int64_t nowNs = now * 1000;
+  if (!engTimeOk) { engEndNs = nowNs; engTimeOk = true; }
+  else {
+    engEndNs += (int64_t)n * ENG_CONV_US * 1000;
+    const int64_t lag = nowNs - engEndNs;
+    if (lag < 0) engEndNs = nowNs;
+    else if (lag > ENG_GAP_NS) {          // 書き込みなどで割り込みが止まり、標本を取りこぼした
+      const int64_t us = lag / 1000;
+      engGaps = engGaps + 1;
+      engGapUs = engGapUs + (uint32_t)us;
+      if (!engBusy && !engPaused) { engDead(now - us, now); engReadyT = now; engArmed = false; engCandV = 0; }
+      engEndNs = nowNs;
+    } else engEndNs += lag >> 10;
+  }
+  int64_t ts = engEndNs / 1000 - (int64_t)(n - 1) * ENG_CONV_US;
+
+  const bool sw = triggerMode == TRIGGER_MODE_ANALOG_ONLY;
+  const int thr = SIGNAL_THRESHOLD;
+  for (int i = 0; i < n; i++, ts += ENG_CONV_US) {
+    if (p[i].type2.unit != 0) continue;
+    const uint32_t ch = p[i].type2.channel;
+    const int v = (int)p[i].type2.data;
+    // 放電が始まったイベントは波高が決まった。出力待ちの列へ。
+    while (engFlyTail != engFlyHead && ts >= engFly[engFlyTail & 3].tReset) {
+      engQ[engQHead % ENG_EVQ] = engFly[engFlyTail & 3];
+      engQHead = engQHead + 1;
+      engFlyTail = engFlyTail + 1;
+    }
+    EngEv* e = (engFlyTail != engFlyHead) ? &engFly[engFlyTail & 3] : nullptr;
+    if (e && ts < e->t0) e = nullptr;
+    if (ch == 0) {
+      const uint32_t g = engA0N;
+      engRing[g & ENG_RING_MASK] = (uint16_t)v;
+      engA0N = g + 1;
+      if (v < calMin) calMin = v;
+      if (v > calMax) calMax = v;
+      if (!e && sw && !engBusy && !engPaused && ts > engReadyT) {
+        if (engCandV) {          // 1 つ前の標本がしきい値を越えていた
+          const int v1 = engCandV;
+          engCandV = 0;
+          if (v >= v1 - (v1 >> 2) && v >= thr - (thr >> 3)) {
+            engArmed = false;
+            e = engStart(engCandT, now);
+            if (e) { e->adc = (int16_t)v1; e->gTrig = g - 1; }
+          } else {
+            engGlitch = engGlitch + 1;   // 1 点だけの雑音。armed のまま続ける
+          }
+        } else if (v < thr) {
+          engClears = 0;
+          engArmed = true;
+        } else if (engArmed) {
+          engCandV = v;
+          engCandT = ts;
+        } else if (engClears < 3) {
+          engClearAgain(ts);
+        }
+      }
+      if (e) {
+        if (v > e->adc) e->adc = (int16_t)v;
+        if (e->gTrig == ENG_G_NONE) e->gTrig = g;
+      }
+    } else if (e && (ch == 1 || ch == 2)) {
+      if (v > e->ana[ch - 1]) e->ana[ch - 1] = (int16_t)v;
+    }
+  }
+  const uint32_t cy = esp_cpu_get_cycle_count() - cy0;
+  engIsrCy = engIsrCy + cy;
+  engIsrN = engIsrN + 1;
+  if (cy > engIsrMaxCy) engIsrMaxCy = cy;
+  portEXIT_CRITICAL_ISR(&engMux);
+  return false;
+}
+
+// コンパレータの立ち上がり（DIGITAL / DUAL）。
+void IRAM_ATTR onTriggerISR() {
+  const int64_t t = esp_timer_get_time();
+  compEdgeCount = compEdgeCount + 1;
+  if (engSweep) return;
+  if (t - stormWinT > 10000) { stormWinT = t; stormN = 0; }
+  stormN = stormN + 1;
+  if (stormN > STORM_EDGES) {
+    gpio_intr_disable((gpio_num_t)TRIGGER_IN);
+    stormAtT = t;
+    stormTripped = true;
+    return;
+  }
+  portENTER_CRITICAL_ISR(&engMux);
+  if (!engPaused && !engBusy && engAdc) engStart(t, t);
+  portEXIT_CRITICAL_ISR(&engMux);
+}
+
+static inline void IRAM_ATTR digRecord(int k) {
+  const int64_t t = esp_timer_get_time();
+  const uint32_t n = digEdgeN[k];
+  digEdgeT[k][n & 63] = t;
+  digEdgeN[k] = n + 1;
+  if (t - digWinT[k] > 10000) { digWinT[k] = t; digWinN[k] = 0; }
+  digWinN[k] = digWinN[k] + 1;
+  if (digWinN[k] > 200) { gpio_intr_disable((gpio_num_t)DIG_IN_PINS[k]); digMuted = digMuted | (uint8_t)(1 << k); }
+}
+void IRAM_ATTR digIsr0() { digRecord(0); }
+void IRAM_ATTR digIsr1() { digRecord(1); }
+void IRAM_ATTR digIsr2() { digRecord(2); }
+
+// 外部 3 (A6 = ADC2)。DMA には混ぜられないので、このタスクが読む（時刻は ana3Request() が決める）。
+static void ana3Task(void*) {
+  for (;;) {
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    const uint32_t seq = ana3Seq;
+    ana3Val[seq & 511] = (uint16_t)analogRead(ANA_IN_PINS[2]);
+  }
+}
+
+void engTimerInit() {
+  gptimer_config_t c = {};
+  c.clk_src = GPTIMER_CLK_SRC_DEFAULT;
+  c.direction = GPTIMER_COUNT_UP;
+  c.resolution_hz = 1000000;
+  if (gptimer_new_timer(&c, &engTimer) != ESP_OK) { engTimer = nullptr; return; }
+  gptimer_event_callbacks_t cbs = {};
+  cbs.on_alarm = engTimerCb;
+  gptimer_register_event_callbacks(engTimer, &cbs, nullptr);
+  gptimer_enable(engTimer);
+  gptimer_start(engTimer);
+  uint64_t cnt = 0;
+  gptimer_get_raw_count(engTimer, &cnt);
+  cnt = 0;
+  gptimer_get_raw_count(engTimer, &cnt);          // 2 回目は速い（関数がキャッシュに載っている）
+  engTimerOff = (int64_t)cnt - esp_timer_get_time();
+}
+
+static bool engFail(const char* what, esp_err_t err) {
+  char buf[128];
+  snprintf(buf, sizeof(buf), "### ERROR: %s failed: %s (0x%x)", what, esp_err_to_name(err), (unsigned)err);
+  dualPrintln(buf);
+  if (engAdc) { adc_continuous_deinit(engAdc); engAdc = nullptr; }
+  return false;
+}
+
+// 連続変換を始める。止まっていた間のデッドタイムは呼ぶ側（engPause / オシロ）が足す。
+bool engDmaStart() {
+  if (engAdc) return true;
+  perimanClearPinBus(ANA_IN_PINS[0]);
+  perimanClearPinBus(ANA_IN_PINS[1]);
+  perimanClearPinBus(SELF_SIG_IN);
+  adc_continuous_handle_cfg_t hc = {};
+  hc.max_store_buf_size = 1024;           // ドライバの控えは使わない（割り込みの中で受け取る）
+  hc.conv_frame_size = ENG_FRAME * SOC_ADC_DIGI_RESULT_BYTES;
+  esp_err_t err = adc_continuous_new_handle(&hc, &engAdc);
+  if (err != ESP_OK) { engAdc = nullptr; return engFail("adc_continuous_new_handle", err); }
+  static const adc_channel_t chs[4] = { ADC_CHANNEL_0, ADC_CHANNEL_1, ADC_CHANNEL_0, ADC_CHANNEL_2 };
+  const int np = extEnabled ? 4 : 1;
+  adc_digi_pattern_config_t pat[4] = {};
+  for (int i = 0; i < np; i++) {
+    pat[i].atten = ADC_ATTEN_DB_12;
+    pat[i].channel = (uint8_t)chs[i];
+    pat[i].unit = ADC_UNIT_1;
+    pat[i].bit_width = ADC_BITS;
+  }
+  adc_continuous_config_t cc = {};
+  cc.pattern_num = (uint32_t)np;
+  cc.adc_pattern = pat;
+  cc.sample_freq_hz = ENG_FS_HZ;
+  cc.conv_mode = ADC_CONV_SINGLE_UNIT_1;
+  cc.format = ADC_DIGI_OUTPUT_FORMAT_TYPE2;
+  err = adc_continuous_config(engAdc, &cc);
+  if (err != ESP_OK) return engFail("adc_continuous_config", err);
+  adc_continuous_evt_cbs_t cbs = {};
+  cbs.on_conv_done = engConvDone;
+  err = adc_continuous_register_event_callbacks(engAdc, &cbs, nullptr);
+  if (err != ESP_OK) return engFail("adc_continuous_register_event_callbacks", err);
+  engA0Us = extEnabled ? 2 * ENG_CONV_US : ENG_CONV_US;
+  engTimeOk = false;
+  engArmed = false;
+  engLastFrameT = esp_timer_get_time();
+  err = adc_continuous_start(engAdc);
+  if (err != ESP_OK) return engFail("adc_continuous_start", err);
+  return true;
+}
+
+void engDmaStop() {
+  if (!engAdc) return;
+  adc_continuous_stop(engAdc);
+  adc_continuous_deinit(engAdc);
+  engAdc = nullptr;
+}
+
+// 計数を止める / 再開する。止めていた時間はデッドタイムに入る。
+void engPause() {
+  if (engPaused) return;
+  portENTER_CRITICAL(&engMux);
+  engPaused = true;
+  engPauseT = esp_timer_get_time();
+  portEXIT_CRITICAL(&engMux);
+  const uint32_t t0 = millis();
+  while (engBusy && millis() - t0 < 20) {}   // 進行中の 1 件を終わらせる
+}
+
+void engResume() {
+  if (!engPaused) return;
+  scopeHoldReset();
+  portENTER_CRITICAL(&engMux);
+  const int64_t now = esp_timer_get_time();
+  engDead(engPauseT, now);
+  engReadyT = now;
+  engArmed = false;
+  engCandV = 0;
+  engClears = 0;
+  engPaused = false;
+  portEXIT_CRITICAL(&engMux);
+}
+
+// EXT の切り替えで変換の並びが変わったとき。
+void engRestart() {
+  if (!engAdc) return;       // 外部入力のオシロ中。閉じたときに新しい並びで始まる
+  engPause();
+  engDmaStop();
+  engDmaStart();
+  engResume();
+}
+
+void attachDigIsr(bool on) {
+  static void (*const isrs[3])() = { digIsr0, digIsr1, digIsr2 };
+  if (on == digIsrAttached) return;
+  for (int i = 0; i < 3; i++) {
+    if (on) attachInterrupt(digitalPinToInterrupt(DIG_IN_PINS[i]), isrs[i], RISING);
+    else    detachInterrupt(digitalPinToInterrupt(DIG_IN_PINS[i]));
+  }
+  digIsrAttached = on;
+  digMuted = 0;
+}
+
+// t に一番近い立ち上がりとの差（相手 - 自分）。DT_WINDOW_US の外なら false。
+static bool digNearest(int k, int64_t t, int32_t* dt) {
+  const uint32_t n = digEdgeN[k];
+  int64_t best = INT64_MAX;
+  for (uint32_t i = 0; i < 64 && i < n; i++) {
+    const int64_t d = digEdgeT[k][(n - 1 - i) & 63] - t;
+    if (llabs(d) < llabs(best)) best = d;
+    if (d < -DT_WINDOW_US) break;
+  }
+  if (llabs(best) > DT_WINDOW_US) return false;
+  *dt = (int32_t)best;
+  return true;
+}
+
+// 割り込みを止めた入力と、止まった連続変換を戻す。
+void engGuardService() {
+  // 設定の保存（フラッシュへの書き込み）で割り込みが約 0.5 ms 以上止まると、DMA の受け皿が尽きて連続変換が
+  // 止まったままになる。3 ms 標本が来なければ起こし直し、止まっていた時間はデッドタイムに入れる。
+  if (engAdc && esp_timer_get_time() - engLastFrameT > 3000) {
+    adc_continuous_stop(engAdc);
+    scopeHoldReset();
+    portENTER_CRITICAL(&engMux);
+    const int64_t now = esp_timer_get_time();
+    if (!engPaused) engDead(engLastFrameT, now);
+    engTimeOk = false;
+    engArmed = false;
+    engCandV = 0;
+    engClears = 0;
+    engReadyT = now;
+    engLastFrameT = now;
+    engRestarts = engRestarts + 1;
+    portEXIT_CRITICAL(&engMux);
+    adc_continuous_start(engAdc);
+  }
+  static int64_t lastWarn = -60000000LL;
+  static uint32_t digBackMs = 0;
+  if (stormTripped && esp_timer_get_time() - stormAtT > 200000) {
+    portENTER_CRITICAL(&engMux);
+    const int64_t now = esp_timer_get_time();
+    engDead(stormAtT, now);
+    stormTripped = false;
+    stormN = 0;
+    engStorms = engStorms + 1;
+    portEXIT_CRITICAL(&engMux);
+    gpio_intr_enable((gpio_num_t)TRIGGER_IN);
+    if (now - lastWarn > 10000000LL) {
+      lastWarn = now;
+      dualPrintln("### WARN: the comparator is triggering on noise. Raise SET_PWM or run AUTO_PWM.");
+    }
+  }
+  if (digMuted && millis() - digBackMs > 1000) {
+    digBackMs = millis();
+    const uint8_t m = digMuted;
+    digMuted = 0;
+    if (digIsrAttached) for (int i = 0; i < 3; i++) if (m & (1 << i)) gpio_intr_enable((gpio_num_t)DIG_IN_PINS[i]);
+  }
+}
+
+void printDiag() {
+  char b[320];
+  const uint32_t n = engIsrN ? engIsrN : 1;
+  snprintf(b, sizeof(b), "### DIAG frames=%lu isr_avg_cy=%lu isr_max_cy=%lu gaps=%lu gap_us=%lu reclears=%lu refused=%lu restarts=%lu glitches=%lu storms=%lu qmax=%lu a0_us=%d",
+           (unsigned long)engIsrN, (unsigned long)(engIsrCy / n), (unsigned long)engIsrMaxCy, (unsigned long)engGaps,
+           (unsigned long)engGapUs, (unsigned long)engReclears, (unsigned long)engRefused, (unsigned long)engRestarts, (unsigned long)engGlitch, (unsigned long)engStorms,
+           (unsigned long)engQMax, (int)engA0Us);
+  dualPrintln(b);
+  snprintf(b, sizeof(b), "### DIAG comp_edges=%lu dig_edges=%lu,%lu,%lu dig_level=%d%d%d a0_min=%d a0_max=%d tx_drop=%lu ble_drop=%lu sd_max_ms=%lu sd_bytes=%lu mtu=%u heap=%lu",
+           (unsigned long)compEdgeCount, (unsigned long)digEdgeN[0], (unsigned long)digEdgeN[1], (unsigned long)digEdgeN[2],
+           digitalRead(DIG_IN_PINS[0]), digitalRead(DIG_IN_PINS[1]), digitalRead(DIG_IN_PINS[2]), calMin, calMax,
+           (unsigned long)statTxDrop, (unsigned long)statBleDrop, (unsigned long)statSdMaxMs, (unsigned long)statSdBytes,
+           (unsigned)bleMtuNow, (unsigned long)ESP.getFreeHeap());
+  dualPrintln(b);
+  snprintf(b, sizeof(b), "### DIAG usb_stall1=%lu usb_stall2=%lu stage=%u last_ms=%lu raw=%lx ena=%lx conf=%lx plugged=%lu", (unsigned long)usbStall1, (unsigned long)usbStall2,
+           (unsigned)usbStage, (unsigned long)usbStallMs, (unsigned long)usbSnap[0], (unsigned long)usbSnap[1], (unsigned long)usbSnap[2], (unsigned long)usbSnap[3]);
+  dualPrintln(b);
+  engIsrMaxCy = 0; engIsrCy = 0; engIsrN = 0; engQMax = 0; statSdMaxMs = 0;
+  calMin = ADC_MAX; calMax = 0;
 }
 
 // ==========================================
 // Command handling (Serial / BLE)
 // ==========================================
 // Serial / BLE のコマンドはすべてここを通す。
-// コマンドを実行している間は検出ループが回らない（BLE の応答は 20 バイトごとに
-// 3 ms 待つので数 ms、AUTO_THRESH は約 1 秒、AUTO_PWM は約 7 秒）。その時間を
-// まとめてデッドタイムに計上する。個々のコマンドの中では計上しない。
-// 例外: オシロ中（前後どちらか）は滞在時間ごと scopeSetOn() が計上するので足さない。
-//       RESET は計上の起点そのものを作り直すので足さない。
 void runCommand(const char* cmd) {
   // どのコマンドもオシロの無操作タイマーを延長する（GET_SCOPE はその keepalive）。
+  // 計数は割り込みの中で続くので、コマンドの時間はデッドタイムに入れない。計数を止めるコマンド
+  // （AUTO_THRESH・AUTO_PWM・外部入力のオシロ・EXT の切り替え）は、それぞれが止めた分を足す。
   lastCommandMs = millis();
-  const bool scopeBefore = scopeOn;
-  const uint64_t t0 = micros64();
   executeCommand(cmd);
-  if (!scopeBefore && !scopeOn && strcmp(cmd, "RESET") != 0) {
-    total_deadtime_us += micros64() - t0;
-  }
 }
 
 void executeCommand(const char* cmd) {
@@ -757,6 +1452,7 @@ void executeCommand(const char* cmd) {
     if (sscanf(cmd + 11, "%d", &sig) == 1) {
       if (sig >= 0 && sig <= ADC_MAX) {
         SIGNAL_THRESHOLD = sig;
+        thrAuto = false;   // 自分で決めた値は、次の起動でもそのまま使う
         saveThresholds();
         applyThresholdPwm();
       }
@@ -786,6 +1482,7 @@ void executeCommand(const char* cmd) {
     printPwm();
   } else if (strcmp(cmd, "AUTO_THRESH") == 0) {
     dualPrintln("### Auto-calibrating threshold...");
+    thrAuto = true;
     calibrateThreshold(100, autoMargin);
     saveThresholds();
     applyThresholdPwm();
@@ -799,6 +1496,7 @@ void executeCommand(const char* cmd) {
       saveThresholds();
     }
     dualPrintln("### Auto-calibrating threshold...");
+    thrAuto = true;
     calibrateThreshold(100, autoMargin);
     saveThresholds();
     applyThresholdPwm();
@@ -806,12 +1504,12 @@ void executeCommand(const char* cmd) {
     printAutoMargin();
   } else if (strcmp(cmd, "RESET") == 0) {
     count = 0;
+    portENTER_CRITICAL(&engMux);
     start_time_us = micros64();
     total_deadtime_us = 0ULL;
+    engQTail = engQHead;      // 前の起点のイベントは出さない
+    portEXIT_CRITICAL(&engMux);
     gpsForceMark = true;   // 時計の起点が変わるので、新しい起点での PPS を早めに 1 本残す
-    // オシロ中の RESET: 閉じたときに計上する滞在時間を RESET 以降の分にする。
-    // そのままだと RESET 前の滞在まで足され、デッドタイムが経過時間を超える。
-    if (scopeOn) scopeEnterUs = start_time_us;
     dualPrintln("RESET:OK");
     logPcTime();           // Time[us] の起点が変わったので、新しい起点で PC の時刻を残し直す
   } else if (strcmp(cmd, "GET_AUTO_MARGIN") == 0) {
@@ -833,7 +1531,6 @@ void executeCommand(const char* cmd) {
     } else if (strcmp(cmd + 9, "ANALOG") == 0) {
       triggerMode = TRIGGER_MODE_ANALOG_ONLY;
     }
-    analogArmed = true;
     saveThresholds();
     applyTriggerMode();
     printTriggerMode();
@@ -860,6 +1557,8 @@ void executeCommand(const char* cmd) {
       extEnabled = false;
     }
     saveThresholds();
+    attachDigIsr(extEnabled);
+    engRestart();        // 変換の並び（外部入力を混ぜるか）が変わる
     printExtStatus();
   } else if (strcmp(cmd, "GET_EXT") == 0) {
     printExtStatus();
@@ -1055,6 +1754,8 @@ void executeCommand(const char* cmd) {
     printTime();
   } else if (strcmp(cmd, "GET_TIME") == 0) {
     printTime();
+  } else if (strcmp(cmd, "GET_DIAG") == 0) {
+    printDiag();
   } else if (strcmp(cmd, "SD_LIST") == 0) {
     sdList();
   } else if (strncmp(cmd, "SD_READ:", 8) == 0) {
@@ -1073,7 +1774,8 @@ void executeCommand(const char* cmd) {
       saveThresholds();
       printBleName();
       dualPrintln("### BLE name saved. Restarting in 1s...");
-      delay(1000);
+      sdFlushBuf();
+      waitMs(1000);
       ESP.restart();
     } else {
       dualPrintln("### BLE name invalid (1-24 printable ASCII chars).");
@@ -1153,7 +1855,8 @@ static bool sdNameOk(const char* s) {
 // 長い行を途中で切らずに送るため、送る間だけ USB の送信待ちを許す（普段は 0。オシロ中は 50 ms）。
 static void usbTxWait(bool on) {
 #if ARDUINO_USB_CDC_ON_BOOT
-  Serial.setTxTimeoutMs(on ? 500 : (scopeOn ? 50 : 0));
+  if (on) { txDrain(500); }   // 溜めてある行の途中に割り込まない
+  Serial.setTxTimeoutMs(on ? 500 : 0);
 #else
   (void)on;
 #endif
@@ -1161,6 +1864,8 @@ static void usbTxWait(bool on) {
 
 void sdList() {
   if (cmdFromBle) { dualPrintln("SDERR:USB only"); return; }
+  sdFlushBuf();
+  txDrain(500);
   if (!sdReady) { Serial.println("SDERR:no card (SD is OFF or not mounted)"); return; }
   File root = SD.open("/");
   if (!root || !root.isDirectory()) { Serial.println("SDERR:cannot open /"); return; }
@@ -1185,6 +1890,8 @@ void sdList() {
 
 void sdRead(const char* arg) {
   if (cmdFromBle) { dualPrintln("SDERR:USB only"); return; }
+  sdFlushBuf();
+  txDrain(500);
   if (!sdReady) { Serial.println("SDERR:no card (SD is OFF or not mounted)"); return; }
   const char* comma = strrchr(arg, ',');
   char name[40];
@@ -1237,7 +1944,13 @@ void loadThresholds() {
   bool hasStoredThreshold = prefs.isKey("sig_thresh");
   SIGNAL_THRESHOLD = prefs.getInt("sig_thresh", 120);
   int storedAdcBits = prefs.getInt("sig_bits", hasStoredThreshold ? LEGACY_ADC_BITS : ADC_BITS);
-  triggerMode = TRIGGER_MODE_ANALOG_ONLY;  // always boot in Analog mode (ignore saved mode)
+  {   // 前回のトリガーモードで始める
+    // 2026-12-23 までのファームは "trig_mode" に保存しながら、起動時は必ず ANALOG だった。その値を読むと、
+    // 更新しただけで起動時のモードが変わる基板が出るので、別の名前にする。
+    const uint8_t m = prefs.getUChar("boot_mode", TRIGGER_MODE_ANALOG_ONLY);
+    triggerMode = m <= TRIGGER_MODE_ANALOG_ONLY ? (TriggerMode)m : TRIGGER_MODE_ANALOG_ONLY;
+  }
+  thrAuto     = prefs.getUChar("thr_auto", 1) != 0;
   sdEnabled   = prefs.getUChar("sd_en",   1) != 0;
   extEnabled  = prefs.getUChar("ext_en",  1) != 0;
   oledEnabled = prefs.getUChar("oled_en", 1) != 0;
@@ -1282,7 +1995,8 @@ void saveThresholds() {
   prefs.begin("cosmic", false);
   prefs.putInt("sig_thresh", SIGNAL_THRESHOLD);
   prefs.putInt("sig_bits", ADC_BITS);
-  prefs.putUChar("trig_mode", (uint8_t)triggerMode);
+  prefs.putUChar("boot_mode", (uint8_t)triggerMode);
+  prefs.putUChar("thr_auto", thrAuto ? 1 : 0);
   prefs.putUChar("sd_en",   sdEnabled   ? 1 : 0);
   prefs.putUChar("ext_en",  extEnabled  ? 1 : 0);
   prefs.putUChar("oled_en", oledEnabled ? 1 : 0);
@@ -1393,6 +2107,7 @@ void printAutoMargin() {
 
 void applySdEnable() {
   if (!sdEnabled) {
+    sdFlushBuf();
     if (sdLogFile) {
       sdLogFile.close();
     }
@@ -1406,56 +2121,53 @@ void applySdEnable() {
 // ==========================================
 // Threshold calibration and sensor helpers
 // ==========================================
+// 約 1 秒（10 ms の区間を samples 個）A0 を見て、雑音の上の端 + margin をしきい値にする。
+// 以前は 100 点の最大値を使っていたので、その間に信号が 1 つ入るだけで高くなりすぎた（線源の近くで
+// max=431 → 481 になった例がある）。区間ごとの最大値を並べ、下から 1/4 の値を使えば、
+// 信号の入った区間は上のほうに集まるので影響しない（区間の半分以上に信号が入る高い計数率まで）。
 void calibrateThreshold(int samples, int margin) {
-  // オシロ中は ADC1 が DMA に取られていて analogRead が通らない。
-  // 一時的に DMA を降ろして校正し、終わったら戻す。
-  const bool resumeScope = scopeOn;
-  if (resumeScope) {
-    scopeAdcStop();
-#if ARDUINO_USB_CDC_ON_BOOT
-    Serial.setTxTimeoutMs(0);
-#endif
-  }
-
-  // A0 はピークホールド出力。ラッチしたままだとベースラインではなく
-  // 前回の波高を測ってしまうので、必ず放電してから校正する。
+  const bool legacy = scopeOn && scopeLegacy;
+  const bool wasPaused = engPaused;   // オシロ中と起動時は、終わっても止めたままにする
+  if (legacy) { scopeAdcStop(); engDmaStart(); }
+  engPause();
   scopeHoldReset();
-  delay(5);
-
+  waitMs(5);
+  if (samples > 100) samples = 100;
+  static uint16_t mx[100];
   int minValue = ADC_MAX;
-  int maxValue = 0;
+  int n = 0;
   for (int i = 0; i < samples; i++) {
-    int currentValue = analogRead(SELF_SIG_IN);
-    if (currentValue < minValue) {
-      minValue = currentValue;
-    }
-    if (currentValue > maxValue) {
-      maxValue = currentValue;
-    }
-    delay(10);
+    portENTER_CRITICAL(&engMux);
+    calMin = ADC_MAX; calMax = 0;
+    portEXIT_CRITICAL(&engMux);
+    waitMs(10);
+    portENTER_CRITICAL(&engMux);
+    const int lo = calMin, hi = calMax;
+    portEXIT_CRITICAL(&engMux);
+    if (lo > hi) continue;           // 標本が来ていない
+    if (lo < minValue) minValue = lo;
+    int k = n++;                     // 小さい順に入れる
+    while (k > 0 && mx[k - 1] > hi) { mx[k] = mx[k - 1]; k--; }
+    mx[k] = (uint16_t)hi;
   }
-
-  SIGNAL_THRESHOLD = maxValue + margin;
-  if (SIGNAL_THRESHOLD < 0) SIGNAL_THRESHOLD = 0;
-  if (SIGNAL_THRESHOLD > ADC_MAX) SIGNAL_THRESHOLD = ADC_MAX;
-
-  char buf[96];
-  snprintf(buf, sizeof(buf),
-           "### Auto-threshold calib: min=%d max=%d margin=%d -> thr=%d",
-           minValue, maxValue, margin, SIGNAL_THRESHOLD);
-  dualPrintln(buf);
-
-  if (resumeScope) {
-    if (scopeAdcStart()) {
-#if ARDUINO_USB_CDC_ON_BOOT
-      Serial.setTxTimeoutMs(50);
-#endif
-    } else {
-      // 戻せなかったら黙ってオシロを畳む（analogRead は生きているので計数は続く）
-      scopeOn = false;
-      total_deadtime_us += micros64() - scopeEnterUs;
+  char buf[112];
+  if (n < samples / 2) {
+    dualPrintln("### Auto-threshold calib: no ADC data, threshold kept.");
+  } else {
+    const int maxValue = mx[n / 4];
+    SIGNAL_THRESHOLD = maxValue + margin;
+    if (SIGNAL_THRESHOLD < 0) SIGNAL_THRESHOLD = 0;
+    if (SIGNAL_THRESHOLD > ADC_MAX) SIGNAL_THRESHOLD = ADC_MAX;
+    snprintf(buf, sizeof(buf), "### Auto-threshold calib: min=%d max=%d margin=%d -> thr=%d",
+             minValue, maxValue, margin, SIGNAL_THRESHOLD);
+    dualPrintln(buf);
+  }
+  if (!wasPaused) engResume();
+  if (legacy) {
+    engDmaStop();
+    if (!scopeAdcStart()) {
       dualPrintln("### SCOPE: could not resume after calibration, scope is OFF.");
-      printScope();
+      scopeSetOn(false);
     }
   }
 }
@@ -1473,13 +2185,16 @@ void applyThresholdPwm() {
 }
 
 void applyTriggerMode() {
-  triggerFlag = false;
   if (triggerMode == TRIGGER_MODE_ANALOG_ONLY) {
     if (triggerIsrAttached) {
       detachInterrupt(digitalPinToInterrupt(TRIGGER_IN));
       triggerIsrAttached = false;
     }
-  } else {
+    portENTER_CRITICAL(&engMux);
+    engArmed = false;
+    engClears = 0;
+    portEXIT_CRITICAL(&engMux);
+  } else if (!triggerIsrAttached) {
     attachInterrupt(digitalPinToInterrupt(TRIGGER_IN), onTriggerISR, RISING);
     triggerIsrAttached = true;
   }
@@ -1490,7 +2205,7 @@ void applyTriggerMode() {
 // ==========================================
 uint32_t measureCompRate(uint32_t windowMs) {
   const uint32_t e0 = compEdgeCount;
-  delay(windowMs);
+  waitMs(windowMs);
   const uint32_t e1 = compEdgeCount;
   return (uint32_t)(((uint64_t)(e1 - e0) * 1000ULL) / windowMs);
 }
@@ -1499,6 +2214,10 @@ uint32_t measureCompRate(uint32_t windowMs) {
 // マージンを足して採用する。DIGITAL/DUAL トリガを使う前に一度実行する
 // （ANALOG_ONLY はコンパレータを使わないので影響なし）。
 int autoPwm(uint32_t targetRate) {
+  // 掃引の間は計数を止め（デッドタイムに入る）、端だけを数える。
+  const bool wasPaused = engPaused;
+  engPause();
+  engSweep = true;
   // 掃引中はトリガモードに関わらずエッジを数えたいので一時的に ISR を張る。
   const bool wasAttached = triggerIsrAttached;
   if (!wasAttached) {
@@ -1516,7 +2235,7 @@ int autoPwm(uint32_t targetRate) {
   for (int d = 0; d <= PWM_MAX && n < 40; d += AUTO_PWM_STEP) {
     pwmDuty = d;
     analogWrite(PWM_THRESH, pwmDuty);
-    delay(AUTO_PWM_SETTLE_MS);
+    waitMs(AUTO_PWM_SETTLE_MS);
     const uint32_t rate = measureCompRate(AUTO_PWM_WINDOW_MS);
     dutyArr[n] = d;
     rateArr[n] = rate;
@@ -1549,7 +2268,7 @@ int autoPwm(uint32_t targetRate) {
 
   pwmDuty = chosen;
   analogWrite(PWM_THRESH, pwmDuty);
-  delay(AUTO_PWM_SETTLE_MS);
+  waitMs(AUTO_PWM_SETTLE_MS);
   const uint32_t finalRate = measureCompRate(AUTO_PWM_WINDOW_MS);
 
   char b[128];
@@ -1558,11 +2277,10 @@ int autoPwm(uint32_t targetRate) {
            chosen, (unsigned long)finalRate, (unsigned long)peakRate, (unsigned long)targetRate);
   dualPrintln(b);
 
-  // トリガモードに応じた ISR 状態へ戻す（掃引で溜まった triggerFlag も落とす）
+  // トリガモードに応じた ISR 状態へ戻し、計数を再開する。
   applyTriggerMode();
-  triggerFlag = false;
-  // 較正の所要時間（約 7 秒）のデッドタイムは runCommand() が計上する。
-  // オシロ中に実行された場合は滞在時間に含まれるので二重には足さない。
+  engSweep = false;
+  if (!wasPaused) engResume();
   return chosen;
 }
 
@@ -1593,17 +2311,6 @@ int scaleAdcValue(int value, int fromBits, int toBits) {
 }
 
 // ==========================================
-// Trigger ISR
-// ==========================================
-void IRAM_ATTR onTriggerISR() {
-  // 最初のエッジの時刻だけ残す (フラグが立っている間は上書きしない)。ループが SD / BLE で遅れても、
-  // イベント時刻は検出器が反応した瞬間に近い値になる。
-  if (!triggerFlag) trigEdgeUs = (uint64_t)esp_timer_get_time();
-  triggerFlag = true;
-  compEdgeCount++;
-}
-
-// ==========================================
 // BLE initialization
 // ==========================================
 void initBLE() {
@@ -1620,6 +2327,7 @@ void initBLE() {
     CHARACTERISTIC_UUID_TX,
     BLECharacteristic::PROPERTY_NOTIFY);
   pTxCharacteristic->addDescriptor(new BLE2902());
+  pTxCharacteristic->setCallbacks(new MyTXCallbacks());
 
   BLECharacteristic* pRxCharacteristic = pService->createCharacteristic(
     CHARACTERISTIC_UUID_RX,
@@ -1636,7 +2344,7 @@ void initBLE() {
 
   char buf[64];
   snprintf(buf, sizeof(buf), "BLE: Advertising as '%s'", bleName);
-  Serial.println(buf);
+  serPrintln(buf);
 }
 
 // ==========================================
@@ -1740,14 +2448,10 @@ static void gpsStampFor(uint64_t tEv, uint32_t& utc, int32_t& dtUs, uint32_t& pe
   periodUs = (uint32_t)period;
 }
 
-// SD にも Serial にも書くが BLE には流さない (BLE は 20 バイトごとに 3ms 待つので検出を止める)。
-// 書いた時間は測定を止めた時間なのでデッドタイムに足す。オシロ中は滞在時間全体が
-// 閉じるときに計上されるので、ここで足すと二重になる。
+// SD にも Serial にも書くが BLE には流さない (BLE の帯域はイベントのために空けておく)。
 static void gpsLogLine(const char* str) {
-  const uint64_t t0 = micros64();
-  Serial.println(str);
+  serPrintln(str);
   writeSdLine(str);
-  if (!scopeOn) total_deadtime_us += micros64() - t0;
 }
 
 // ==========================================
@@ -1977,11 +2681,13 @@ void setup() {
   analogWriteResolution(PWM_THRESH, PWM_BITS);
   analogWriteFrequency(PWM_THRESH, PWM_FREQ_HZ);
 
+#if SERIAL_IS_HWCDC
+  Serial.setTxBufferSize(2048);
+#endif
   Serial.begin(9600);
   // USB CDC の既定 TX タイムアウトは 250ms。ポートを開いたままダッシュボードを
   // 閉じると Serial.print() が 1 回あたり最大 250ms ブロックし、
   // 検出器が壊れたように見える巨大なデッドタイムになる。0 にして非ブロッキングにする。
-  // オシロ中だけは行が途中で切れないよう scopeSetOn() が 50ms に戻す。
 #if ARDUINO_USB_CDC_ON_BOOT
   Serial.setTxTimeoutMs(0);
 #endif
@@ -1989,7 +2695,7 @@ void setup() {
   while (!Serial && (millis() - t0 < 1500)) { delay(10); }
 
   delay(200);
-  Serial.println(F("\nBooting v2..."));
+  serPrintln("\r\nBooting v2...");
 
   pinMode(TRIGGER_IN, INPUT);
   pinMode(TRIG_RESET, OUTPUT);
@@ -2013,10 +2719,17 @@ void setup() {
   // 高い値になって保存値を上書きするので、ボタンを押すたびに走らせない。
   const bool buttonReboot = esp_reset_reason() == ESP_RST_SW && buttonRebootMark == BUTTON_REBOOT_MAGIC;
   buttonRebootMark = 0;
+  // 計数エンジンを起こす（この時点では engPaused = true。計数は setup() の最後で始める）。
+  engTimerInit();
+  if (xTaskCreatePinnedToCore(ana3Task, "ana3", 3072, nullptr, 10, &ana3TaskH, 1) != pdPASS) ana3TaskH = nullptr;
+  if (!engTimer) dualPrintln("### ERROR: event timer failed to start.");
+  engDmaStart();
   if (buttonReboot) {
-    Serial.println(F("### Restarted by the RESET button (threshold kept)"));
+    serPrintln("### Restarted by the RESET button (threshold kept)");
+  } else if (!thrAuto) {
+    serPrintln("### Using the saved threshold (set by SET_THRESH). AUTO_THRESH turns boot calibration back on.");
   } else {
-    Serial.println(F("### Auto-calibrating threshold on boot..."));
+    serPrintln("### Auto-calibrating threshold on boot...");
     calibrateThreshold(100, autoMargin);
     saveThresholds();
   }
@@ -2032,34 +2745,38 @@ void setup() {
       oledReady = true;
       display.setRotation(2);  // 実機の取り付け向きに合わせる（旧 1 は 90 度回っていた）
       OpeningScreen();
-      delay(2000);
+      waitMs(2000);
       display.setTextSize(1);
     } else {
-      Serial.println(F("OLED Error: display.begin failed."));
+      serPrintln("OLED Error: display.begin failed.");
     }
   }
 
   if (bme.begin(0x76, &Wire) || bme.begin(0x77, &Wire)) {
     bmeReady = true;
-    Serial.println(F("BME280: OK"));
+    serPrintln("BME280: OK");
     updateBme();
   } else {
     bmeReady = false;
-    Serial.println(F("BME280: not found"));
+    serPrintln("BME280: not found");
   }
 
   applyTriggerMode();
+  attachDigIsr(extEnabled);
   printBootHeader();
 
-  delay(900);
+  waitMs(900);
   start_time_us = micros64();
+  total_deadtime_us = 0ULL;
+  engPauseT = (int64_t)start_time_us;
+  engResume();
 
   // ここから先、I2C（OLED と BME280）を使うのは画面タスクだけ。一度閉じてタスク側で開き直すと、
   // I2C の割り込みもタスクのコアに付き、検出ループの邪魔をしない。
   publishScreen();
   Wire.end();
   if (xTaskCreatePinnedToCore(screenTask, "screen", 8192, nullptr, 1, nullptr, SCREEN_TASK_CORE) != pdPASS) {
-    Serial.println(F("Screen task: failed to start"));
+    serPrintln("Screen task: failed to start");
   }
 }
 
@@ -2081,11 +2798,6 @@ void loop() {
   if (vibOffMs && (long)(now - vibOffMs) >= 0) {
     digitalWrite(VIB_PIN, LOW);
     vibOffMs = 0;
-  }
-
-  if (coinOffUs && (int32_t)(micros() - coinOffUs) >= 0) {
-    digitalWrite(COIN_OUT_PIN, LOW);
-    coinOffUs = 0;
   }
 
   processSerialCommand();
@@ -2113,26 +2825,12 @@ void loop() {
     bleOldDeviceConnected = true;
   }
 
-  // 検出 / オシロは排他。ADC1 は oneshot と DMA のどちらか一方しか持てない。
-  if (scopeOn) {
-    scopeService();
-  } else if (triggerMode == TRIGGER_MODE_ANALOG_ONLY) {
-    int analogNow = analogRead(SELF_SIG_IN);
-    if (analogNow >= SIGNAL_THRESHOLD) {
-      if (analogArmed) {
-        // しきい値を超えたと分かった直後の時刻。COIN の待ちや追加の ADC 読み取りより前に取る。
-        const uint64_t tDetect = (uint64_t)esp_timer_get_time();
-        handleTriggerEvent(false, tDetect);
-        analogArmed = false;
-      }
-    } else {
-      analogArmed = true;
-    }
-  } else if (triggerFlag) {
-    const uint64_t tEdge = trigEdgeUs;
-    handleTriggerEvent(triggerMode == TRIGGER_MODE_DUAL, tEdge);
-    triggerFlag = false;
-  }
+  if (scopeOn && scopeLegacy) scopeService();   // 外部入力のオシロ（計数は止まっている）
+  else if (scopeOn && scopeFree) scopeFreeService();
+  eventService();
+  engGuardService();
+  sdService();
+  txService();
 
   static unsigned long lastPublishMs = 0;
   if (now - lastPublishMs >= SCREEN_PUBLISH_MS) {
@@ -2164,10 +2862,40 @@ static void slUInt(uint32_t v) {
   while (n) slChar(t[--n]);
 }
 static void slFlush() {
-  slChar('\n');
-  Serial.write((const uint8_t*)scopeLine, scopeLineLen);
-  bleSend(scopeLine, scopeLineLen);
+  if (!serTx.push(scopeLine, scopeLineLen, "\n", 1)) statTxDrop++;
+  if (bleDeviceConnected && !bleTx.push(scopeLine, scopeLineLen, "\n", 1)) statBleDrop++;
   scopeLineLen = 0;
+}
+
+// 計数しながら出す波形の点数。A0 の間隔が 24 us（EXT ON）でも、窓の長さは 12 us のときと同じ約 1.9 ms にする。
+int scopePostNow() { return extEnabled ? SCOPE_POST / 2 : SCOPE_POST; }
+
+static void scopeEmitRing(uint32_t gTrig) {
+  const uint32_t post = (uint32_t)scopePostNow();
+  uint32_t npre = extEnabled ? SCOPE_PRE / 2 : SCOPE_PRE;
+  if (gTrig < npre) npre = gTrig;
+  const uint32_t g0 = gTrig - npre, ntot = npre + 1 + post;
+  if (engA0N - g0 > ENG_RING - 64) return;          // もう上書きされた
+  if ((int32_t)(engA0N - (g0 + ntot)) < 0) return;  // まだ来ていない
+  scopeLineLen = 0;
+  slStr("WF,");  slUInt(scopeEmitted);
+  slChar(',');   slUInt((uint32_t)(millis() - scopeEnterMs));
+  slStr(",U,");  slUInt(npre);
+  slChar(',');   slUInt(ntot);
+  slChar(',');   slUInt((uint32_t)engA0Us * 1000U);
+  for (uint32_t i = 0; i < ntot; i++) { slChar(','); slUInt(engRing[(g0 + i) & ENG_RING_MASK]); }
+  slFlush();
+  scopeEmitted++;
+}
+
+// 連続撮影（SET_SCOPE_TRIG:FREE）: いちばん新しい窓を一定の間隔で出す。計数は続く。
+void scopeFreeService() {
+  const unsigned long now = millis();
+  if (now - scopeLastEmitMs < 1000UL / (scopeRate ? scopeRate : 1)) return;
+  const uint32_t need = (uint32_t)scopePostNow() + 1;
+  if (engA0N < need) return;
+  scopeLastEmitMs = now;
+  scopeEmitRing(engA0N - need);
 }
 
 void scopeFail(const char* what, esp_err_t err) {
@@ -2185,7 +2913,7 @@ static bool IRAM_ATTR scopeOvfCb(adc_continuous_handle_t h,
   return false;
 }
 
-// ピークホールドの放電。handleTriggerEvent() と同じ叩き方。
+// ピークホールドの放電。計数エンジン と同じ叩き方。
 void scopeHoldReset() {
   digitalWrite(TRIG_RESET, HIGH);
   delayMicroseconds(TRIG_RESET_PULSE_US);
@@ -2510,6 +3238,11 @@ bool scopeSetCh(int mask) {
   if (mask == 0) return false;
   if (mask == (int)scopeChMask) return true;
   if (!scopeOn) { scopeChMask = (uint8_t)mask; return true; }
+  if (!scopeLegacy || mask == 0x01) {   // 計数しながらのオシロと専用モードを行き来する
+    scopeLeave();
+    scopeChMask = (uint8_t)mask;
+    return scopeEnter();
+  }
   const uint8_t prev = scopeChMask;
   scopeAdcStop();
   scopeChMask = (uint8_t)mask;
@@ -2525,26 +3258,53 @@ bool scopeSetCh(int mask) {
   return true;
 }
 
+// オシロを始める / 終える（画面への知らせは出さない）。
+bool scopeEnter() {
+  scopeLegacy = scopeChMask != 0x01;
+  if (scopeLegacy) {
+    engPause();
+    engDmaStop();
+    if (!scopeAdcStartOrDrop()) {
+      engDmaStart();
+      engResume();
+      scopeLegacy = false;
+      scopeOn = false;
+      return false;
+    }
+    scopeHoldReset();  // ラッチしていた値を捨ててから始める
+  } else {
+    engScopeNextT = 0;
+    engScopeOn = true;
+  }
+  scopeOn = true;
+  scopeEnterMs = millis();
+  scopeEmitted = 0;
+  scopeOvfCount = 0;
+  scopeLastEmitMs = 0;
+  return true;
+}
+
+void scopeLeave() {
+  engScopeOn = false;
+  if (scopeLegacy) {
+    scopeAdcStop();
+    engDmaStart();
+    engResume();       // 止めていた時間はここでデッドタイムに入る
+    scopeLegacy = false;
+  }
+  scopeOn = false;
+}
+
 bool scopeSetOn(bool on) {
   if (on == scopeOn) return true;
 
   if (on) {
-    if (!scopeAdcStartOrDrop()) {
+    if (!scopeEnter()) {
       dualPrintln("### SCOPE: failed to start DMA, staying in counting mode.");
       return false;
     }
-    scopeOn = true;
-    scopeEnterMs = millis();
-    scopeEnterUs = micros64();
-    scopeEmitted = 0;
-    scopeOvfCount = 0;
-    scopeLastEmitMs = 0;
-    scopeHoldReset();  // ラッチしていた値を捨ててから始める
-#if ARDUINO_USB_CDC_ON_BOOT
-    // 検出ループが止まっている間だけ、行が途中で切れないよう送信待ちを許す。
-    Serial.setTxTimeoutMs(50);
-#endif
-    dualPrintln("### SCOPE: ON - counting is PAUSED while the scope is open.");
+    dualPrintln(scopeLegacy ? "### SCOPE: ON - counting is PAUSED while the scope shows external inputs."
+                            : "### SCOPE: ON - counting continues.");
     if (scopeChMask & 0x01) {
       dualPrintln("###        A0 is the PEAK-HOLD output, not the raw amplifier pulse.");
     }
@@ -2567,12 +3327,13 @@ bool scopeSetOn(bool on) {
       } else {
         // 選んだ入力ごとのトリガー水準。どれかが超えたら、全入力を同じ時刻の窓で撮る。
         int n = snprintf(info, sizeof(info), "###        trigger above");
+        if (!scopeLegacy) n += snprintf(info + n, sizeof(info) - n, " own=%d (the counted events)", SIGNAL_THRESHOLD);
         for (int s = 0; s < scopeSlots && n < (int)sizeof(info) - 24; s++) {
           const int ch = scopeSlotCh[s];
           static const char* const nm[4] = { "own", "ext1", "ext2", "ext3" };
           n += snprintf(info + n, sizeof(info) - n, " %s=%d", nm[ch], scopeTrigLevel(ch));
         }
-        snprintf(info + n, sizeof(info) - n, ", re-arm at or below level - %d.", scopeRearmOffset);
+        if (scopeLegacy) snprintf(info + n, sizeof(info) - n, ", re-arm at or below level - %d.", scopeRearmOffset);
       }
       dualPrintln(info);
     }
@@ -2583,20 +3344,9 @@ bool scopeSetOn(bool on) {
     return true;
   }
 
-  scopeAdcStop();
-  scopeOn = false;
-#if ARDUINO_USB_CDC_ON_BOOT
-  Serial.setTxTimeoutMs(0);
-#endif
-  scopeHoldReset();
-  // 見ていた時間は測定していない時間なので、正直にデッドタイムへ計上する。
-  // これをやらないとオシロを開いた回数だけ計数率が下がって見える。
-  total_deadtime_us += micros64() - scopeEnterUs;
-  // DIGITAL / DUAL ではオシロ中もコンパレータの割り込みが triggerFlag を立てている。
-  // 残したままだと、次の loop() がホールドを放電した直後のベースラインを
-  // 1 件のイベントとして数えてしまう（DIGITAL はしきい値の再確認をしない）。
-  triggerFlag = false;
-  dualPrintln("### SCOPE: OFF - counting resumed.");
+  const bool was = scopeLegacy;
+  scopeLeave();
+  dualPrintln(was ? "### SCOPE: OFF - counting resumed." : "### SCOPE: OFF");
   printScope();
   return true;
 }
@@ -2604,52 +3354,25 @@ bool scopeSetOn(bool on) {
 // ==========================================
 // Trigger event handling
 // ==========================================
-// COIN_OUT を下げる。記録の出力（SD の flush・BLE の分割送信）は 1 件で十数 ms かかることがあるので、
-// その前に必ず呼ぶ。loop() 任せにすると出力が終わるまで HIGH が続き、相手の基板が
-// 無関係なイベントを「同時」と数える。幅は COIN_OUT_PULSE_US 以上（出力の前までの処理が長ければその分）。
-static inline void coinOutEnd() {
-  if (!coinOffUs) return;
-  while ((int32_t)(micros() - coinOffUs) < 0) {}
-  digitalWrite(COIN_OUT_PIN, LOW);
-  coinOffUs = 0;
-}
-
-void handleTriggerEvent(bool fromDigitalTrigger, uint64_t tEdgeUs) {
-  unsigned long measurement_t1 = micros();
+// 計数エンジンが仕上げた 1 件を出力する（loop()）。ここに時間がかかっても計数は止まらない。
+void outputEvent(const EngEv& ev) {
+  if (ev.t0 < (int64_t)start_time_us) return;     // RESET より前
+  if (ev.gTrig == ENG_G_NONE) return;             // 連続変換が止まっていて波高が無い（その時間はデッドタイムに入る）
+  adc = ev.adc;
+  if (triggerMode == TRIGGER_MODE_DUAL && adc < SIGNAL_THRESHOLD) return;   // 使った時間はデッドタイムに入っている
 
   int dig[3] = {0, 0, 0};
   int ana[3] = {0, 0, 0};
-
-  if (extEnabled) {
-    // まず COIN_OUT を HIGH に立てる (相手ボードに自トリガを通知)。
-    // 相手も対称に動作するので、両者が「相手の COIN_OUT HIGH」を観測できる。
-    // LOW に戻すのは記録を出力する直前（下の coinOutEnd()）。
-    digitalWrite(COIN_OUT_PIN, HIGH);
-    coinOffUs = micros() + COIN_OUT_PULSE_US;
-
-    // 相手側が ISR → COIN_OUT HIGH に到達するのを待つ。
-    delayMicroseconds(COIN_SYNC_DELAY_US);
-
-    // 相手の COIN_OUT (= 自ボードの DIG_IN) を読む。
-    for (int i = 0; i < 3; i++) {
-      dig[i] = digitalRead(DIG_IN_PINS[i]);
-    }
-  }
-
-  delayMicroseconds(ADC_SAMPLE_DELAY_US);
-  adc = analogRead(SELF_SIG_IN);
-  if (fromDigitalTrigger && adc < SIGNAL_THRESHOLD) {
-    digitalWrite(TRIG_RESET, HIGH);
-    delayMicroseconds(TRIG_RESET_PULSE_US);
-    digitalWrite(TRIG_RESET, LOW);
-    total_deadtime_us += micros() - measurement_t1;
-    return;
-  }
-
+  int32_t dt[3];
+  bool hasDt[3] = {false, false, false};
   if (extEnabled) {
     for (int i = 0; i < 3; i++) {
-      ana[i] = analogRead(ANA_IN_PINS[i]);
+      hasDt[i] = digNearest(i, ev.t0, &dt[i]);
+      dig[i] = ((ev.dig >> i) & 1) || (hasDt[i] && abs(dt[i]) <= COIN_EDGE_WIN_US) ? 1 : 0;
     }
+    ana[0] = ev.ana[0];
+    ana[1] = ev.ana[1];
+    ana[2] = ana3Val[ev.seq & 511];
   }
 
   // 宇宙線イベント毎に、波高(ADC=エネルギー)に応じた音程で短くビープ。
@@ -2693,10 +3416,6 @@ void handleTriggerEvent(bool fromDigitalTrigger, uint64_t tEdgeUs) {
     if (!vibOffMs || (long)(vibOff - vibOffMs) > 0) vibOffMs = vibOff;
   }
 
-  digitalWrite(TRIG_RESET, HIGH);
-  delayMicroseconds(TRIG_RESET_PULSE_US);
-  digitalWrite(TRIG_RESET, LOW);
-
   count++;
 
   // 顔画面へ何が来たかを知らせる（ビットを立てるだけなので、検出は待たない）。
@@ -2710,8 +3429,7 @@ void handleTriggerEvent(bool fromDigitalTrigger, uint64_t tEdgeUs) {
     ledOffMs = millis() + LED_BLINK_MS;
   }
 
-  // イベント時刻は検出の瞬間 (tEdgeUs)。ここまでの待ち・ブザー計算・リセットパルスの分は含めない。
-  const uint64_t tEv = tEdgeUs ? tEdgeUs : (uint64_t)esp_timer_get_time();
+  const uint64_t tEv = (uint64_t)ev.t0;
   uint32_t ppsUtc, ppsPeriodUs;
   int32_t  ppsDtUs;
   gpsStampFor(tEv, ppsUtc, ppsDtUs, ppsPeriodUs);
@@ -2722,15 +3440,41 @@ void handleTriggerEvent(bool fromDigitalTrigger, uint64_t tEdgeUs) {
            "%lu %llu %d %llu %.1f %.1f %.1f %d %d %d %d %d %d %lu %ld %lu %.5f %.5f",
            count,
            (unsigned long long)(tEv > start_time_us ? tEv - start_time_us : 0ULL), adc,
-           (unsigned long long)total_deadtime_us,
+           (unsigned long long)ev.deadBefore,
            temperatureC, humidityPct, pressureHPa,
            dig[0], dig[1], dig[2], ana[0], ana[1], ana[2],
            (unsigned long)ppsUtc, (long)ppsDtUs, (unsigned long)ppsPeriodUs,
            hasPos ? gpsLat : (double)NAN, hasPos ? gpsLon : (double)NAN);
-  coinOutEnd();
   dualPrintln(eventBuf);
 
-  total_deadtime_us += micros() - measurement_t1;
+  // 同時計測の時刻の差。イベント行の列は増やさず（古いコンソールが読めなくなるため）、別の行で残す。
+  if (hasDt[0] || hasDt[1] || hasDt[2]) {
+    char d[3][12];
+    for (int i = 0; i < 3; i++) {
+      if (hasDt[i]) snprintf(d[i], sizeof(d[i]), "%ld", (long)dt[i]);
+      else          strcpy(d[i], "nan");
+    }
+    snprintf(eventBuf, sizeof(eventBuf), "### DT %lu %s %s %s", count, d[0], d[1], d[2]);
+    dualPrintln(eventBuf);
+  }
+  if (ev.scope && scopeOn) scopeEmitRing(ev.gTrig);
+}
+
+void eventService() {
+  for (int n = 0; n < 16 && engQTail != engQHead; n++) {
+    const uint32_t depth = engQHead - engQTail;
+    if (depth > engQMax) engQMax = depth;
+    const EngEv ev = engQ[engQTail % ENG_EVQ];
+    if (extEnabled && esp_timer_get_time() - ev.t0 < (int64_t)EVENT_WAIT_US) break;   // 遅れて来る相手の立ち上がりを待つ
+    engQTail = engQTail + 1;
+    outputEvent(ev);
+  }
+  if (engFullT && engQHead - engQTail < ENG_EVQ / 2) {   // 列に空きができた。断っていた間は数えていない
+    portENTER_CRITICAL(&engMux);
+    engDead(engFullT, esp_timer_get_time());
+    engFullT = 0;
+    portEXIT_CRITICAL(&engMux);
+  }
 }
 
 // ==========================================
@@ -2744,7 +3488,10 @@ static portMUX_TYPE screenMux = portMUX_INITIALIZER_UNLOCKED;
 static ScreenSnap screenSnap = {};
 
 void publishScreen() {
-  const ScreenSnap s = { count, start_time_us, total_deadtime_us, SIGNAL_THRESHOLD, pwmDuty,
+  portENTER_CRITICAL(&engMux);
+  const uint64_t dead = total_deadtime_us;
+  portEXIT_CRITICAL(&engMux);
+  const ScreenSnap s = { count, start_time_us, dead, SIGNAL_THRESHOLD, pwmDuty,
                          oledEnabled, faceEnabled };
   portENTER_CRITICAL(&screenMux);
   screenSnap = s;
@@ -2771,8 +3518,9 @@ void pollButton() {
       pressed = true;
     } else if (pressed) {
       dualPrintln("### RESET button: restarting");
-      Serial.flush();
-      delay(100);
+      sdFlushBuf();
+      txDrain(300);
+      waitMs(100);
       buttonRebootMark = BUTTON_REBOOT_MAGIC;
       ESP.restart();
     }
