@@ -49,8 +49,11 @@ master に push（arduino/v2/console/ が変わったとき）
 master に Console の変更を push し、Actions の「console-deploy」が終わったら（PowerShell からそのまま実行できる）:
 
 ```powershell
-ssh -p 3465 accel-kitchen@accel-kitchen.com "cd ~/app/cosmicray-monitor && git pull --ff-only"
+ssh kaduo@sakura "sudo -n site-deploy accel-kitchen app/cosmicray-monitor"
 ```
+
+> **2026-12-26：サーバーを ConoHa から さくらVPS へ移しました。** 更新は上の1行（パスワード不要）。`accel-kitchen@` での SSH はもう使えません。
+> さくらの置き場所は `/var/www/accel-kitchen/app/cosmicray-monitor`、git の本体は `/var/lib/site-repos/cosmicray-monitor.git`。下の「ホーム＝公開フォルダ」などの説明は ConoHa のときのものです。
 
 - Action の結果は GitHub の Actions タブか、`gh run list --repo accel-kitchen/cosmic-ray-detector --workflow console-deploy.yml` で見る。
 - `--ff-only` なので、サーバー上でファイルを手で書き換えていると止まる（上書きはしない）。
