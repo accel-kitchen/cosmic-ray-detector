@@ -47,7 +47,7 @@ Web Serial そのもの（ポートの選択・開く・DTR/RTS）は通って�
 **実機（ブリッジ）**（2026-11-15）: Web Serial の代わりに、模擬のポートの中身を pyserial で COM60 の実機につないで、コンソールの画面のボタンを順に押した（約 4 分、34 項目すべて合格。最後の切断は模擬のポートが閉じないため打ち切り）。接続直後の値の取得、NOISE、GET_HV、GET_BASE、VTH の手動設定（192 / 198 / 208 / 218 mV で 78 / 32 / 7.4 / 3.5 回/秒と、上げるほど下がる）、AUTO_VTH（掃引の表示と結果）、SET_THRESH・AUTO_THRESH、Dual（しきい値未満のイベント 0 件）・Analog（全部 Flags 8）・Digital、機能スイッチ 5 つの切り替えと戻し、ブザー・振動の設定とテスト、オシロ（波形 29 本、壊れた行 0、その間も計数が増える、矢印キーでしきい値が動いて `THRESH:` が返る）、AUTO_BASE、CALIBRATE、自動保存（`CosmicRay_v21_<日付>.dat` / `.csv`、21 列）。`Unknown command` 0 件、画面のエラー 0 件。AUTO_BASE のあと、ファームが VTH をベースラインの動きに合わせてずらし（196 → 194 mV）ノイズに入ったため、`### WARN: comparator fired > 1000 times in 10 ms ...` が出て画面の警告欄に表示された（ヒントのとおり、続けて VTH を合わせ直す必要がある）。Web Serial そのもの（ポートの選択・DTR/RTS）はこの方法では通らない。
 
 書き込みページ（`flash.html`）は v2 / v2.1 / OKOME / v1 のタブを持つ（2026-11-21）。v2.1 は ESP Web Tools（`firmware/cosmicray-v21.bin`、手順は v2 と同じ）、OKOME は nRF52840 なので UF2 のダウンロードと XIAO-BOOT ドライブへのコピーの案内（ブラウザからの直接の書き込みは無し）。ヘッダーの「書き込み」は全機種に出て、機種のタブ（`#v2` `#v21` `#okome`）で開く。v2 のファームを v2.1 基板に書くと動かない（逆も同じ）ので、ページに警告を出している。
-マニュアル（`manual.html`）に v2.1 の章はまだ無い。
+マニュアル（`manual.html`）は 2026-12-26 に OWAN・OHASHI・OTAMA・v2.1 の 4 機種用に書き直した（下の P1）。
 
 ## OTAMA（お玉。LED リング版。2026-11-29 追加）
 
@@ -79,8 +79,9 @@ OHASHI と同じページ・同じ `core.js` を、機種プロファイル `ota
 | P4 | 校正の保存先は元の plotter.html と同じ（`localStorage.crd_energy_cal_v1`） | — | 同じオリジンで開いたときだけ引き継がれる |
 
 | P5 | マニュアルの図解: 画面写真 13 枚（`assets/img/manual/`、デモと合成データで撮影、番号付き）と図 9 つ（インライン SVG） | `manual.html` | 1366 px・390 px で重なりを確認 |
+| P6 | マニュアルの書き直し（2026-12-26）: `manual.html` は OWAN・OHASHI・OTAMA・v2.1 のはじめての人向け。上で機種を選ぶと、その機種の説明だけになる（`?m=v1` / `v2` / `otama` / `v21` / `all`。無ければ記録のページで選んだ機種）。細かい動き・解析・形式・コマンド・ピンは `manual-ref.html` に分けた。古い `#plotter` などのリンクは `manual-ref.html` へ送る。機種別の設定の写真は `set-v1` / `set-v2` / `set-otama` / `set-v21.webp`（デモ） | `manual.html`・`manual-ref.html`。`ui.js` の `applyModel` が `?m=` を付ける | 1100 px・390 px で 4 機種と全部表示、リンク切れ、転送、JS なし、`file://`（自動・デモ）。実機と生徒の操作では未確認 |
 
-画面写真は UI を変えたら撮り直す。（OKOME 追加で選ぶ画面が変わったので `assets/img/manual/model.webp` は古い。未更新。manual.html は OHASHI の説明のまま、OKOME の章は未作成）番号の位置は写真に対する % なので、写真を差し替えたら合わせ直す。
+画面写真は UI を変えたら撮り直す。（OKOME 追加で選ぶ画面が変わったので `assets/img/manual/model.webp` は古い。未更新。OKOME の章は未作成）番号の位置は写真に対する % なので、写真を差し替えたら合わせ直す。
 
 マニュアルでは、元の MANUAL.html とファームが食い違っていた 2 点をファームに合わせた:
 `AUTO_THRESH` は「最大値 + マージン」（初期値 50）、`SET_SCOPE_RATE` は 1 秒あたりの波形数の上限（1〜20）。

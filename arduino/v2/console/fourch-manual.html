@@ -15,6 +15,8 @@
     .onscreen { font-weight: 700; color: var(--ink); }
     .article .table-wrap { max-height: none; }          /* console.css の高さの上限を外す（表が途中で切れて見えるため） */
     .al td:first-child { min-width: 15em; }
+    .cf td:first-child { min-width: 5.5em; }
+    .sv td:nth-child(2) { min-width: 5em; }
     .shot-s { max-width: 540px; }
     @media (max-width: 640px) { .fig-wide { overflow-x: auto; } .fig-wide .dg { min-width: 640px; } }   /* 図は横に動かして読む */
     @media (max-width: 640px) {                          /* 警告の表は 1 件ずつ縦に並べる */
@@ -64,6 +66,7 @@
       <li><a href="#alarm">警告が出たら</a></li>
       <li><a href="#save">ファイルに保存する</a></li>
       <li><a href="#settings">設定タブ</a></li>
+      <li><a href="#vth">もう 1 つの数え方（VTH）</a></li>
       <li><a href="#trouble">困ったとき</a></li>
       <li><a href="#glossary">用語集</a></li>
     </ol>
@@ -212,7 +215,7 @@
       <b>実際に測った例</b>
       <p>1 cm 角の CsI（ヨウ化セシウム）の結晶を 25 個並べ、4 つのセンサーで囲んだ検出器では、線源なしで、どのチャンネルも毎秒 4〜5 回、全体では毎秒 13〜14 件でした（約 8 分の測定、THR は 805〜914）。ほぼ同時に光ったチャンネルはまとめて 1 件と数えるので、全体の件数は 4 つの合計より少なくなります。この数は、シンチレーターの大きさや種類、センサーの向きで変わります。</p>
     </div></div>
-    <p>カードにある <b>VTH</b> と <b>OFS</b> は、ふつうの測定では変えません。</p>
+    <p>カードにある <b>VTH</b> と <b>OFS</b> は、ふつうの測定では変えません。VTH を使って数える方法もあります。<a href="#vth">もう 1 つの数え方（VTH）</a>を見てください。</p>
 
     <h3>3. 設定を基板に保存する</h3>
     <figure class="shot shot-s">
@@ -420,7 +423,7 @@
     <!-- ============================================================ -->
     <h2 id="save"><span class="no">08</span>ファイルに保存する</h2>
     <p>ファイルはブラウザのダウンロード先に入ります（長時間の記録だけは、選んだフォルダー）。名前には日付と時刻が付きます。</p>
-    <div class="table-wrap"><table>
+    <div class="table-wrap"><table class="sv">
       <thead><tr><th>ボタン</th><th>場所</th><th>中身</th></tr></thead>
       <tbody>
         <tr><td><span class="ui">ログを保存</span></td><td>計測</td><td>ページに残っている 1 件ずつのデータ（<code>.txt</code>、最大で新しいほうから 50 万行）。<strong>迷ったらこれ</strong></td></tr>
@@ -453,7 +456,7 @@
       <thead><tr><th>欄</th><th>できること</th></tr></thead>
       <tbody>
         <tr><td><b>4ch 生波形の保存（RAW4・診断）</b></td><td>開発者が調べるための機能。<span class="ui">OFF</span> のままにする（電源を入れ直すと OFF に戻る）</td></tr>
-        <tr><td><b>トリガー</b></td><td>何をきっかけに数えるか。信号の高さを数字にして THR と比べる方式（<span class="ui">ADC</span>）のままでよい。使わないチャンネルは「トリガーに使う CH」のチェックを外す</td></tr>
+        <tr><td><b>トリガー</b></td><td>何をきっかけに数えるか。信号の高さを数字にして THR と比べる方式（<span class="ui">ADC</span>）のままでよい。もう 1 つの <span class="ui">CMP</span> は <a href="#vth">10</a> で説明する。使わないチャンネルは「トリガーに使う CH」のチェックを外す</td></tr>
         <tr><td><b>測定メモ</b></td><td>センサーの番号、シンチレーターの種類、置き方などを書く。保存するファイルの先頭に入る</td></tr>
         <tr><td><b>表示・音・振動・SD</b></td><td>LED、ブザー、振動、画面（OLED）、SD カードへの記録の ON / OFF と、音の高さや LED の明るさ</td></tr>
         <tr><td><b>つながっている部品</b></td><td>温度センサーなどが見つかっているか。時計合わせはつないだときに自動で行う</td></tr>
@@ -464,12 +467,92 @@
     </table></div>
 
     <!-- ============================================================ -->
-    <h2 id="trouble"><span class="no">10</span>困ったとき</h2>
+    <h2 id="vth"><span class="no">10</span>もう 1 つの数え方（VTH）</h2>
+    <p>4ch の基板には、信号を数える方法が 2 つあります。ここまで説明してきたのは、<strong>THR</strong> を使う方法（<span class="ui">ADC</span>）です。もう 1 つは、<strong>VTH</strong> を使う方法（<span class="ui">CMP</span>）です。<strong>はじめのうちは THR のままで大丈夫です。</strong>次の章へ進んでかまいません。</p>
+    <figure class="fig fig-wide">
+      <svg class="dg" viewBox="0 0 780 232" role="img" aria-label="信号の通り道。センサーの信号を増幅したあと、道が 2 つに分かれる。上の道は比較器が VTH と比べる。下の道は波形をなだらかにして、ADC で数字に直し、THR と比べる。どちらで数えても、波高は下の道の数字から求める">
+        <rect class="box" x="6" y="98" width="92" height="44" rx="5"/><text class="t-b t-c" x="52" y="125">センサー</text>
+        <path class="ln" d="M98 120H128"/>
+        <rect class="box" x="128" y="98" width="84" height="44" rx="5"/><text class="t-b t-c" x="170" y="125">増幅</text>
+        <path class="ln" d="M212 120H238M238 46V178M238 46H420M238 178H262"/>
+        <rect class="box-coral" x="420" y="18" width="160" height="56" rx="5"/><text class="t-b t-c" x="500" y="42">比較器</text><text class="t-s t-c" x="500" y="61">電圧を VTH と比べる</text>
+        <path class="ln" d="M580 46H626"/>
+        <text class="t-b" x="634" y="42">CMP で数える</text><text class="t-s" x="634" y="61">いつ超えたかが細かく分かる</text>
+        <rect class="box" x="262" y="152" width="118" height="52" rx="5"/><text class="t-b t-c" x="321" y="174">整形</text><text class="t-s t-c" x="321" y="192">波をなだらかにする</text>
+        <path class="ln" d="M380 178H420"/>
+        <rect class="box-sig" x="420" y="150" width="160" height="56" rx="5"/><text class="t-b t-c" x="500" y="174">ADC</text><text class="t-s t-c" x="500" y="193">数字に直して THR と比べる</text>
+        <path class="ln" d="M580 178H626"/>
+        <text class="t-b" x="634" y="174">ADC で数える</text><text class="t-s" x="634" y="193">ふだんはこちら</text>
+        <path class="ln-soft" d="M500 150V74"/><text class="t-s" x="510" y="116">波高は、どちらで数えても ADC の数字を使う</text>
+      </svg>
+      <figcaption>信号の通り道。VTH と THR は、比べている場所も単位も違います。</figcaption>
+    </figure>
+    <h3>2 つの違い</h3>
+    <div class="table-wrap"><table class="cf">
+      <thead><tr><th></th><th>THR で数える（ADC）</th><th>VTH で数える（CMP）</th></tr></thead>
+      <tbody>
+        <tr><td><b>しくみ</b></td><td>信号を数字に直してから、THR と比べる</td><td>比較器という部品が、電圧のまま VTH と比べる</td></tr>
+        <tr><td><b>単位</b></td><td>counts（基板が測った目盛りの数）</td><td>mV（電圧）</td></tr>
+        <tr><td><b>合わせ方</b></td><td><span class="ui">ベースライン+10σ</span> を CH ごとに押す</td><td><span class="ui">VTH を自動調整（4 CH）</span> を 1 回押す。起動のたびに基板が自分で合わせる設定もあり、はじめは ON</td></tr>
+        <tr><td><b>時刻の細かさ</b></td><td>1 つの CH を見るのは 48 µs（マイクロ秒。1 µs は 100 万分の 1 秒）に 1 回</td><td>超えた瞬間を数 µs の細かさで記録できる作り（実際の精度はまだ測っていない）</td></tr>
+        <tr><td><b>しきい値が低すぎるとき</b></td><td>雑音をたくさん数える</td><td>雑音で反応しつづけ、基板がその CH を 0.5 秒ずつ休ませる。休んだ時間は「デッド」に入らないので、計数率が正しく出ない</td></tr>
+        <tr><td><b>波高</b></td><td colspan="2">どちらも同じ。ADC の数字から求める</td></tr>
+      </tbody>
+    </table></div>
+    <p>しきい値をきちんと合わせれば、どちらでもほぼ同じ数になります。2026 年 12 月 19 日に本物の基板で 10 分間くらべたときは、2 つの CH の計数率はどちらの方法でも毎秒 5 回ほどで、波高の真ん中の値もほとんど変わりませんでした。くらべたのは、この 1 回だけです。</p>
+    <p><b>VTH を試すとよいのは、</b>チャンネルどうしの時間の差を細かく見たいときや、THR で数えた結果を別の方法で確かめたいときです。</p>
+
+    <h3>VTH で数える手順</h3>
+    <div class="side">
+      <figure class="shot">
+        <a class="shot-frame" href="assets/img/manual/fourch-autovth.webp?v=20261226" target="_blank" rel="noopener"><img src="assets/img/manual/fourch-autovth.webp?v=20261226" width="548" height="405" alt="調整タブの「基板の設定」。いちばん下の「VTH を自動調整（4 CH）」のそばに、CH ごとの VTH の結果が出ている" loading="lazy"></a>
+        <figcaption>自動調整が終わったところ（デモの画面）</figcaption>
+      </figure>
+      <div>
+        <ol class="steps-list">
+          <li>先に <a href="#setup">03</a> のとおりに THR を合わせます。VTH が使えないとき、基板は THR で数えるからです。</li>
+          <li>放射線源を離し、光が入っていないことを確かめます。</li>
+          <li><span class="ui">調整</span> タブのいちばん下にある <span class="ui">VTH を自動調整（4 CH）</span> を押します。15 秒ほど待つと「終わりました」と出て、CH ごとの VTH が並びます。</li>
+        </ol>
+      </div>
+    </div>
+    <div class="side">
+      <figure class="shot">
+        <a class="shot-frame" href="assets/img/manual/fourch-trig.webp?v=20261226" target="_blank" rel="noopener"><img src="assets/img/manual/fourch-trig.webp?v=20261226" width="657" height="363" alt="設定タブの「トリガー」の欄。トリガー元の ADC と CMP のうち、CMP が選ばれている" loading="lazy"></a>
+        <figcaption>トリガー元を CMP にしたところ（デモの画面）</figcaption>
+      </figure>
+      <div>
+        <ol class="steps-list" style="counter-reset: st 3">
+          <li><span class="ui">設定</span> タブの「トリガー」で、<span class="ui">CMP</span> を押します。使わない CH は「トリガーに使う CH」のチェックを外します。</li>
+          <li>上の帯に <span class="onscreen">実効トリガー CMP</span> と出れば、VTH で数えています。</li>
+          <li><span class="ui">計測</span> タブで <span class="ui">RESET（数え直す）</span> を押してから測ります。</li>
+        </ol>
+      </div>
+    </div>
+    <p>THR に戻すときは、同じ場所で <span class="ui">ADC</span> を押し、もう一度 <span class="ui">RESET（数え直す）</span> を押します。どちらを選んだかは基板に保存され、次に電源を入れたときも同じです。</p>
+
+    <h3>うまくいっているかの見分け方</h3>
+    <div class="table-wrap"><table class="al">
+      <thead><tr><th>画面のようす</th><th>考えられること</th><th>すること</th></tr></thead>
+      <tbody>
+        <tr><td>THR で数えたときと、計数率が同じくらい</td><td>VTH は合っている</td><td>そのまま測る</td></tr>
+        <tr><td>上の帯が <span class="onscreen">実効トリガー ADC（要求 CMP …）</span> のまま</td><td>VTH が決まっていない CH があるので、全部の CH を THR で数えている</td><td>自動調整をもう一度行う。使わない CH は「トリガーに使う CH」から外す</td></tr>
+        <tr><td><span class="onscreen">比較器が 10 ms に 300 回を超えて切り替わっています</span></td><td>VTH が低く、雑音の中に入っている</td><td>その CH のカードで、VTH の <span class="ui">+5</span> を何回か押す。光もれも確かめる</td></tr>
+        <tr><td>THR のときより、ずっと少ない</td><td>VTH が高すぎるか、雑音で休んでいる</td><td>自動調整をやり直す</td></tr>
+      </tbody>
+    </table></div>
+    <div class="note"><svg class="i"><use href="#i-info"/></svg><div>
+      <b>VTH は、電源を入れるたびに基板が合わせ直します</b>
+      <p>はじめの設定では、起動してから 20 秒ほどのあいだに基板が自分で VTH を合わせます。そのあいだは数えません。いつも同じ VTH を使いたいときは、設定タブの <span class="ui">起動時に VTH を自動で合わせる</span> を OFF にし、VTH を決めてから、調整タブの <span class="ui">設定を基板に保存</span> を押します。VTH のちょうどよい値は、センサーの電圧や温度で少し変わります。条件を変えたら、自動調整をやり直してください。</p>
+    </div></div>
+
+    <!-- ============================================================ -->
+    <h2 id="trouble"><span class="no">11</span>困ったとき</h2>
     <h3>つながらない</h3>
     <details><summary>「このブラウザは Web Serial に対応していません」と出る<svg class="i"><use href="#i-chevron"/></svg></summary>
       <ul>
         <li>パソコンの Chrome か Edge で開き直してください。</li>
-        <li>Chrome なのに出るときは、ページの開き方が原因かもしれません。<a href="manual.html#open">USB が使える開き方の表</a>を見て、開き直してください。</li>
+        <li>Chrome なのに出るときは、ページの開き方が原因かもしれません。<a href="manual-ref.html#open">USB が使える開き方の表</a>を見て、開き直してください。</li>
       </ul>
     </details>
     <details><summary>ポートの一覧に基板が出ない<svg class="i"><use href="#i-chevron"/></svg></summary>
@@ -526,8 +609,8 @@
     </details>
     <details><summary>「VTH が 2000 mV のままです」と出る<svg class="i"><use href="#i-chevron"/></svg></summary>
       <ul>
-        <li>VTH は、数えるきっかけを「CMP」にしたときに使う別のしきい値です。ふつうの測定（ADC）はこのままで動きます。</li>
-        <li>合わせておくなら <span class="ui">自動調整する</span> を押します。15 秒ほどかかり、終わると件数が 0 に戻ります。</li>
+        <li>VTH は、<a href="#vth">もう 1 つの数え方</a>（CMP）で使うしきい値です。ふつうの測定（ADC）はこのままで動きます。</li>
+        <li>CMP を使うなら <span class="ui">自動調整する</span> を押します。15 秒ほどかかり、終わると件数が 0 に戻ります。</li>
       </ul>
     </details>
     <details><summary>「受信欠番」と出る<svg class="i"><use href="#i-chevron"/></svg></summary>
@@ -568,7 +651,7 @@
     <p>snap 版でない Firefox（151 以降）は USB でつなぐ仕組みを持っています。ただし、<a href="#record">長時間の記録</a>のボタンは、フォルダーへの保存に対応していないブラウザでは出ません。測定には Chrome か Edge をおすすめします。</p>
 
     <!-- ============================================================ -->
-    <h2 id="glossary"><span class="no">11</span>用語集</h2>
+    <h2 id="glossary"><span class="no">12</span>用語集</h2>
     <dl class="terms">
       <dt>イベント</dt><dd>数えた 1 件。ほぼ同時に光ったチャンネルは、まとめて 1 件と数えます。</dd>
       <dt>トリガー</dt><dd>「ここで 1 件と数える」きっかけ。ふつうは、信号が THR を超えたときです。</dd>
@@ -578,7 +661,8 @@
       <dt>ベースライン</dt><dd>信号がないときの、ふだんの高さ。</dd>
       <dt>σ（シグマ）</dt><dd>雑音のゆれの幅。</dd>
       <dt>THR（しきい値）</dt><dd>この高さを超えたら数える、という線。単位は counts。</dd>
-      <dt>VTH</dt><dd>基板の「比較器」という部品が使う、別のしきい値。単位は mV。</dd>
+      <dt>VTH</dt><dd>基板の「比較器」という部品が使う、別のしきい値。単位は mV。<a href="#vth">もう 1 つの数え方</a>（CMP）で使います。</dd>
+      <dt>比較器（コンパレータ）</dt><dd>2 つの電圧を比べて、どちらが高いかを知らせる部品。信号が VTH を超えた瞬間が分かります。</dd>
       <dt>OFS</dt><dd>ベースラインの高さを動かす設定。ふつうは触りません。</dd>
       <dt>ADC・DAC</dt><dd>ADC は電圧を数字に直す部品、DAC は数字から電圧を作る部品。</dd>
       <dt>HV</dt><dd>センサーにかける電圧（バイアス電圧）。このページの値は基板が自分で測った目安です。</dd>
