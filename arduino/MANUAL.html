@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<title>Cosmic Ray Detector v2 - ユーザーマニュアル</title>
+<title>Cosmic Ray Detector v2.1 - ユーザーマニュアル</title>
 <style>
   :root {
     --fg: #1a1a1a;
@@ -149,8 +149,8 @@
 <body>
 
 <header>
-  <h1>Cosmic Ray Detector v2</h1>
-  <p>ESP32-S3-Nano ファームウェア ユーザーマニュアル</p>
+  <h1>Cosmic Ray Detector v2.1</h1>
+  <p>ESP32-S3-Nano ファームウェア ユーザーマニュアル（FW 2.1.0・ログ形式 FMT:3）</p>
 </header>
 
 <div class="wrap">
@@ -159,7 +159,7 @@
   <h2>目次</h2>
   <ol>
     <li><a href="#overview">装置の概要</a></li>
-    <li><a href="#whatsnew">v1 からの主な変更点</a></li>
+    <li><a href="#whatsnew">v2 からの主な変更点</a></li>
     <li><a href="#hardware">ハードウェア仕様・ピン割り当て</a></li>
     <li><a href="#setup">開発環境のセットアップ</a></li>
     <li><a href="#flash">ファームウェアの書き込み</a></li>
@@ -175,115 +175,254 @@
 
 <h2 id="overview">1. 装置の概要</h2>
 <p>
-本装置は <strong>SiPM (Silicon Photomultiplier) を用いた宇宙線検出器</strong>の v2 基板用ファームウェアです。
-SiPM で受けたパルスをアンプ・ピークホールド回路で増幅し、外部コンパレータで閾値判定したものをマイコンが
-記録します。さらに <strong>外部 3 系統の検出器</strong>（デジタル + アナログ）を接続して同時計測、
-コインシデンス判定、音声ジャックへの出力、ブザー鳴動に対応しています。
+本装置は <strong>SiPM (Silicon Photomultiplier) を用いた宇宙線検出器</strong>です。
+このマニュアルは <strong>v2.1 基板</strong>用のファームウェア（FW 2.1.0）について説明します。
+</p>
+<p>
+SiPM のパルスはアンプ（U2A）で増幅されます。コンパレータ（U5）はアンプの出力を見ていて、
+しきい値 VTH を超えると D8（Trigger）を High にします。マイコンはこの立ち上がりを割り込みで受けて、時刻を記録します。
+同じパルスは整形段（U2B、τ 47 µs）を通って A0 に入ります。マイコンは A0 を ADC の DMA で取り続け、
+トリガの前後の点からパルスの高さを求めます。
+</p>
+<p>
+ほかに、外部の検出器 3 台までの入力（デジタル・アナログ）、同時計数の出力、ブザー、振動モーター、
+OLED、BME280（温度・湿度・気圧）、microSD への記録、BLE（Nordic UART）を備えています。
 </p>
 <div class="callout info">
   <strong>対応ボード</strong>
   Arduino Nano ESP32 (ESP32-S3)。ボード定義は Arduino IDE の「ボードマネージャ」から <code>esp32</code>
-  by Espressif Systems を入れると使えます。
+  by Espressif Systems（3.x）を入れると使えます。<strong>ピン番号の設定（4.3 節）が必須</strong>です。
+</div>
+<div class="callout warn">
+  <strong>基板とファームの組み合わせ</strong>
+  <ul>
+    <li><strong>v2.1 基板</strong>: <code>arduino/COSMICRAY_DETECTOR_ESP32-S3-Nano-v2.1/</code>。ダッシュボードは <code>arduino/index.html</code> です。</li>
+    <li><strong>v2 基板</strong>: これまでどおり v2 のファーム <code>COSMICRAY_DETECTOR_ESP32-S3-Nano-v2/</code> とダッシュボード <code>index.html</code> を使います。どちらも v2 のフォルダ（<code>cosmic-ray-detector-v2/arduino/v2/</code>）にあります。</li>
+  </ul>
+  v2 のファームを v2.1 基板に書かないでください。v2 のファームは D8 を出力にするので、v2.1 基板ではコンパレータの出力とぶつかります。
+  D2（HV_MON）にも PWM を出します。v2.1 のファームも、ピンが違うので v2 基板では動きません。
+</div>
+<div class="callout info">
+  <strong>動作確認の状況（2026-10）</strong>
+  このファームは、2 つのボード設定（4.3 節）でコンパイルできることを確かめています。
+  v2.1 基板がまだないので、実機では確かめていません。
 </div>
 
-<h2 id="whatsnew">2. v1 からの主な変更点</h2>
+<h2 id="whatsnew">2. v2 からの主な変更点</h2>
 <table>
   <thead>
-    <tr><th>項目</th><th>v1 (旧)</th><th>v2 (新)</th></tr>
+    <tr><th>項目</th><th>v2</th><th>v2.1</th></tr>
   </thead>
   <tbody>
     <tr>
-      <td>トリガー方式</td>
-      <td>ADC を polling し閾値比較</td>
-      <td><strong>外部コンパレータ + 割り込み</strong>。閾値は D2 の PWM Duty で設定</td>
+      <td>コンパレータのしきい値</td>
+      <td>D2 の PWM Duty を RC で平滑</td>
+      <td><strong>MCP4728 の ch A（VTH）</strong>。0.5 mV 刻み。D2 は HV_MON になった</td>
     </tr>
     <tr>
-      <td>ピークホールド</td>
-      <td>信号レベルが下がるまで待機</td>
-      <td><strong>D8 から短いパルスを出して強制リセット</strong></td>
+      <td>波高の取り方</td>
+      <td>ピークホールドを analogRead。D8 のパルスでリセット</td>
+      <td><strong>ピークホールドなし</strong>。整形段（τ 47 µs）の出力を ADC の DMA で取り続け、トリガの前後からピークを探す</td>
     </tr>
     <tr>
-      <td>温度センサ</td>
-      <td>NTC サーミスタ (A3, ADC)</td>
-      <td><strong>BME280</strong> (I²C, U4)</td>
+      <td>Trigger の入力</td>
+      <td>D0</td>
+      <td><strong>D8</strong></td>
     </tr>
     <tr>
-      <td>コインシデンス</td>
-      <td>Master/Slave 2 台構成</td>
-      <td><strong>3 台の外部検出器を同時入力</strong> (DIG_IN1-3)</td>
+      <td>ベースライン</td>
+      <td>持ち上げなし</td>
+      <td><strong>MCP4728 の ch C で +90 mV 持ち上げる</strong>。A0 の静止値が 55 mV 以上あるかを確かめる</td>
     </tr>
     <tr>
-      <td>出力インターフェース</td>
-      <td>なし (LED のみ)</td>
-      <td><strong>ブザー</strong>、音声ジャック (COIN_OUT, ANA_OUT)</td>
+      <td>較正</td>
+      <td>起動のたびに「A0 の最大値＋マージン」</td>
+      <td><strong>初回の起動と <code>CALIBRATE</code> のときだけ</strong>。以後は保存した値を使う</td>
+    </tr>
+    <tr>
+      <td>起動時のモード</td>
+      <td>必ず ANALOG</td>
+      <td>保存したモード（既定 DIGITAL）</td>
+    </tr>
+    <tr>
+      <td>HV</td>
+      <td>29.0 V 固定。監視なし</td>
+      <td>29.0 V 固定。<strong>D2 の HV_MON で監視</strong></td>
+    </tr>
+    <tr>
+      <td>ピンの移動</td>
+      <td>ブザー D1、ANA_IN3 A6</td>
+      <td>ブザー A6、ANA_IN3 A3。microSD のカード検出 D10。D0・D1 は空き</td>
+    </tr>
+    <tr>
+      <td>振動モーター</td>
+      <td>基板に未接続（後付け）</td>
+      <td>基板に駆動回路（Q2）とコネクタ J11 がある</td>
+    </tr>
+    <tr>
+      <td>COIN_OUT</td>
+      <td>loop() で出す。幅が数〜10 ms に伸びる</td>
+      <td>割り込みで立て、タイマで <strong>100 µs</strong> 後に落とす</td>
+    </tr>
+    <tr>
+      <td>同時計数の判定</td>
+      <td>トリガ後に DIG_IN のレベルを読む</td>
+      <td>DIG_IN の立ち上がりの時刻を比べる（±COIN_WIN、既定 100 µs）。時刻差もログに残す</td>
     </tr>
     <tr>
       <td>ログ</td>
-      <td>Mode 欄 (Master/Slave)</td>
-      <td><strong>Dig1-3 / Ana1-3 欄</strong>を末尾に追加</td>
+      <td>13 列</td>
+      <td><strong>20 列（FMT:3）</strong>。先頭 13 列の並びは v2 と同じ。ADC 列は「ピーク − 直前のベースライン」</td>
+    </tr>
+    <tr>
+      <td>オシロ（SET_SCOPE）</td>
+      <td>計数を止める</td>
+      <td>計数を止めない</td>
+    </tr>
+    <tr>
+      <td>BLE</td>
+      <td>20 バイトずつ 3 ms 待って送る。コマンドは BLE の受信処理の中で実行</td>
+      <td>MTU の大きさ（最大 244 バイト）で送る。コマンドはキューに積み、loop() で実行</td>
+    </tr>
+    <tr>
+      <td>コマンドの長さ</td>
+      <td>31 文字。超えた分を切って実行</td>
+      <td>64 文字。超えた行は実行しない</td>
+    </tr>
+    <tr>
+      <td>設定の保存先</td>
+      <td>Preferences <code>cosmic</code></td>
+      <td>Preferences <code>cosmic21</code>。BLE 名だけ v2 から引き継ぐ</td>
     </tr>
   </tbody>
 </table>
 
 <h2 id="hardware">3. ハードウェア仕様・ピン割り当て</h2>
 
-<h3>3.1 Nano ESP32 ピンマップ</h3>
+<h3>3.1 Nano ESP32 のピン割り当て（v2.1 基板）</h3>
+<p>ファームはピンを <strong>GPIO 番号</strong>で書いています（4.3 節）。</p>
 <table>
   <thead>
     <tr>
-      <th>Nano Pin</th><th>Arduino ラベル</th><th>ネット名</th><th>方向</th><th>用途</th>
+      <th>ピン</th><th>GPIO</th><th>ネット名</th><th>方向</th><th>用途</th>
     </tr>
   </thead>
   <tbody>
-    <tr><td>1</td><td>D1 / TX</td><td>(Buzzer)</td><td class="pin-dir-out">OUT</td><td>ブザー駆動 (tone)</td></tr>
-    <tr><td>2</td><td>D0 / RX</td><td>Trigger</td><td class="pin-dir-in">IN (INT)</td><td>コンパレータ出力 → 割込</td></tr>
-    <tr><td>5</td><td>D2</td><td>PWM</td><td class="pin-dir-out">OUT</td><td>コンパレータ閾値 (Duty)</td></tr>
-    <tr><td>7</td><td>D4</td><td>DIG_IN3</td><td class="pin-dir-in">IN</td><td>外部検出器 3 (デジタル)</td></tr>
-    <tr><td>8</td><td>D5</td><td>DIG_IN2</td><td class="pin-dir-in">IN</td><td>外部検出器 2 (デジタル)</td></tr>
-    <tr><td>9</td><td>D6</td><td>DIG_IN1</td><td class="pin-dir-in">IN</td><td>外部検出器 1 (デジタル)</td></tr>
-    <tr><td>10</td><td>D7</td><td>COIN_OUT</td><td class="pin-dir-out">OUT</td><td>音声ジャック デジタル出力</td></tr>
-    <tr><td>11</td><td>D8</td><td>TriggerReset</td><td class="pin-dir-out">OUT</td><td>ピークホールドリセットパルス</td></tr>
-    <tr><td>12-16</td><td>D9-D13</td><td>SPI 系</td><td>—</td><td>CS1/CS2/MOSI/MISO/SCLK (未使用)</td></tr>
-    <tr><td>19</td><td>A0</td><td>ANA_OUT</td><td class="pin-dir-in">IN (ADC)</td><td>自検出器 SiPM ピークホールド値</td></tr>
-    <tr><td>20</td><td>A1</td><td>ANA_IN1</td><td class="pin-dir-in">IN (ADC)</td><td>外部検出器 1 (アナログ)</td></tr>
-    <tr><td>21</td><td>A2</td><td>ANA_IN2</td><td class="pin-dir-in">IN (ADC)</td><td>外部検出器 2 (アナログ)</td></tr>
-    <tr><td>23</td><td>A4</td><td>SDA</td><td class="pin-dir-bi">I²C</td><td>OLED + BME280</td></tr>
-    <tr><td>24</td><td>A5</td><td>SCL</td><td class="pin-dir-bi">I²C</td><td>OLED + BME280</td></tr>
-    <tr><td>25</td><td>A6</td><td>ANA_IN3</td><td class="pin-dir-in">IN (ADC)</td><td>外部検出器 3 (アナログ)</td></tr>
-    <tr><td>26</td><td>A7</td><td>(Vibration)</td><td class="pin-dir-out">OUT</td><td><strong>振動モーター</strong>駆動 (基板未接続・後付け)</td></tr>
+    <tr><td>D0 / RX</td><td>44</td><td>—</td><td>—</td><td>空き（UART0 の RX と兼用）。PPS・1-Wire の候補</td></tr>
+    <tr><td>D1 / TX</td><td>43</td><td>—</td><td>—</td><td>空き（UART0 の TX と兼用。起動時に ROM のログが出る）</td></tr>
+    <tr><td>D2</td><td>5</td><td>HV_MON</td><td class="pin-dir-in">IN (ADC)</td><td>HV ÷ 11（29.0 V で 2.64 V）。HV の監視（3.5 節）</td></tr>
+    <tr><td>D3</td><td>6</td><td>LED1</td><td class="pin-dir-out">OUT</td><td>イベントごとに 20 ms 点灯</td></tr>
+    <tr><td>D4 / D5 / D6</td><td>7 / 8 / 9</td><td>DIG_IN3 / 2 / 1</td><td class="pin-dir-in">IN (割込)</td><td>外部検出器 3 / 2 / 1 のデジタル入力。74LVC1G17 経由で 5 V 入力に耐える</td></tr>
+    <tr><td>D7</td><td>10</td><td>COIN_OUT</td><td class="pin-dir-out">OUT</td><td>同時計数の出力（100 µs のパルス）→ J3</td></tr>
+    <tr><td>D8</td><td>17</td><td>Trigger</td><td class="pin-dir-in">IN (割込)</td><td>コンパレータ U5 の出力。アンプの出力 &gt; VTH で High</td></tr>
+    <tr><td>D9</td><td>18</td><td>CS2</td><td class="pin-dir-out">OUT</td><td>microSD の CS</td></tr>
+    <tr><td>D10</td><td>21</td><td>SD_CD</td><td class="pin-dir-in">IN</td><td>microSD のカード検出（内部プルアップで読む）</td></tr>
+    <tr><td>D11 / D12 / D13</td><td>38 / 47 / 48</td><td>MOSI / MISO / SCLK</td><td class="pin-dir-bi">SPI</td><td>microSD。D13 は Nano 上の LED もつながっていて、SD に書くたびに光る</td></tr>
+    <tr><td>A0</td><td>1</td><td>ANA_OUT</td><td class="pin-dir-in">IN (ADC・DMA)</td><td>整形段の出力（TP3）。12 µs 間隔で常時取り込む</td></tr>
+    <tr><td>A1 / A2 / A3</td><td>2 / 3 / 4</td><td>ANA_IN1 / 2 / 3</td><td class="pin-dir-in">IN (ADC)</td><td>外部検出器 1 / 2 / 3 のアナログ入力</td></tr>
+    <tr><td>A4 / A5</td><td>11 / 12</td><td>SDA / SCL</td><td class="pin-dir-bi">I²C</td><td>BME280（0x76）、OLED（0x3C）、MCP4728（0x60）</td></tr>
+    <tr><td>A6</td><td>13</td><td>BUZZER</td><td class="pin-dir-out">OUT</td><td>ブザー BZ1</td></tr>
+    <tr><td>A7</td><td>14</td><td>VIB_GATE</td><td class="pin-dir-out">OUT</td><td>振動モーター。基板の Q2（AO3400A）で駆動し、モーターは J11 につなぐ</td></tr>
+    <tr><td>B0 / B1</td><td>46 / 0</td><td>—</td><td>—</td><td>使わない（ストラッピングピン）</td></tr>
   </tbody>
 </table>
 
+<h3>3.2 DAC（MCP4728）のチャンネル</h3>
+<p>内部基準 2.048 V で使います。1 LSB = 0.5 mV です。</p>
+<table>
+  <thead><tr><th>ch</th><th>名前</th><th>用途</th></tr></thead>
+  <tbody>
+    <tr><td>A</td><td>VTH</td><td>コンパレータのしきい値。R25 + C12 で平滑（τ 1 ms）。<code>SET_VTH</code> / <code>AUTO_VTH</code></td></tr>
+    <tr><td>B</td><td>—</td><td>未接続</td></tr>
+    <tr><td>C</td><td>OFS</td><td>ベースラインの持ち上げ。R38 100 kΩ を通してアンプの入力（AMP_IN）へ。<code>SET_OFS</code> / <code>AUTO_BASE</code></td></tr>
+    <tr><td>D</td><td>—</td><td>未接続</td></tr>
+  </tbody>
+</table>
+<p>
+決めた ch A・ch C は MCP4728 の EEPROM にも書きます（値が変わったときだけ）。
+電源を入れた直後から正しい値が出るので、ファームが起動するまでの間にコンパレータが反転し続けることはありません。
+</p>
+
 <div class="callout warn">
   <strong>注意: ANA_OUT はマイコンから見ると入力です</strong>
-  ネット名「ANA_OUT」は<strong>アナログ前段 (ピークホールド) からの出力</strong>の意味で、音声ジャックと
-  マイコン A0 の両方に同じ信号が繋がっています。マイコンはこの電圧を ADC で読み取るだけで、
-  出力はしません。
+  ネット名「ANA_OUT」は<strong>アナログ前段（整形段）からの出力</strong>の意味です。同じ信号が A0 と、
+  U7 のバッファを通って J3（ANA_EXT）に出ます。マイコンはこの電圧を ADC で読むだけで、出力はしません。
+  v2 までと違い、ピークホールドの値ではありません。パルスが出ている時間は短く、ピークの 98 % 以上の時間は約 19 µs です。
 </div>
 
-<h3>3.2 信号の流れ (簡易図)</h3>
+<h3>3.3 信号の流れ (簡易図)</h3>
 <pre>
-  SiPM → アンプ → ピークホールド ─┬─ A0 (ADC 読取)
-                                    └─ 音声ジャック (ANA_OUT)
+  SiPM ── J1/J2 ── U2A ──┬── U5 ── D8 (Trigger, 割り込み)
+                  [TP2]  │    ↑ VTH = MCP4728 ch A
+                         │
+                         └── U2B ──┬── A0 (ADC の DMA)
+                            [TP3]  └── U7 ── J3 (ANA_EXT)
 
-  ピークホールド ─ コンパレータ ─ D0 (割込入力: Trigger)
-                      ↑
-                      PWM Duty (D2) で閾値設定
+  MCP4728 ch C ── R38 100 kΩ ── U2A の入力 (AMP_IN)   ベースラインの持ち上げ
+  SiPM の FAST ── J9 (U.FL、子基板)
+  HV 29.0 V ── R50 / R51 (÷11) ── D2 (HV_MON)
+  J5 / J6 / J7 ── D6 / D5 / D4 (DIG_IN1〜3)、A1 / A2 / A3 (ANA_IN1〜3)
 
-  D8 (TriggerReset) ─ パルス → ピークホールドをクリア
-
-  外部検出器1-3 ─ DIG_IN1-3 (D6/D5/D4) / ANA_IN1-3 (A1/A2/A6)
-
-  コインシデンス成立 → D7 (COIN_OUT) パルス & D1 (ブザー) 鳴動 & A7 (振動モーター) 振動
+  イベント → D7 (COIN_OUT 100 µs) → J3、A6 ブザー、A7 振動モーター、D3 LED
 </pre>
+<ul>
+  <li><strong>U2A</strong>: アンプ。ゲインは R10 で ×5〜×105（3.4 節）。出力は TP2 で測れます。</li>
+  <li><strong>U5</strong>: コンパレータ。見ているのは<strong>アンプの出力（TP2）</strong>で、整形段の出力ではありません。</li>
+  <li><strong>U2B</strong>: 整形段。τ 47 µs の 2 極で、パルスに ×101、直流に ×1。出力は TP3 で測れます。</li>
+  <li><strong>U7</strong>: J3 へのバッファ（MCP6001）。</li>
+</ul>
+
+<h3>3.4 アナログ前段とゲイン</h3>
+<ul>
+  <li>ゲインは R10（1 回転のトリマ）で ×5〜×105 に合わせられます。<strong>×20〜×105 で使ってください。</strong></li>
+  <li>理由: アンプの出力は 0 V の近く（約 25〜30 mV より下）に下がれないので、小さいパルスの下側が切れます。
+    そこで ch C で静止電圧を +90 mV 持ち上げます。遮光した実機では、ch C が 0 V のときの A0 は約 −20 mV（0 V より下に行こうとする）だったので、+90 mV で A0 は 70 mV 前後になります（以前の既定 +50 mV では 30 mV 前後にしかならず、較正が失敗することがありました）。ch C を最大の 2.048 V にしても +90 mV に届くのは ×29 以上です。それより低いゲインでは ch C が最大のまま、届く分だけ持ち上げます（A0 が 55 mV に届くのは、だいたい ×25 以上です）。
+    ×5〜×10 で使うには R38 を 22 kΩ に替える必要があります。</li>
+  <li>持ち上げた後の A0 の静止値は、約 56 mV（×20）〜86 mV（×105）です。ファームは A0 が <strong>55 mV 以上</strong>あるかを確かめます。</li>
+  <li>整形パルスのピークは、トリガの約 46 µs 後です。ピークの 1 % に戻るまで約 290 µs かかり、
+    その後 −2.4 % のアンダーシュートが約 4.7 ms で戻ります。</li>
+</ul>
+<div class="callout warn">
+  <strong>最初の基板では TP2・TP3 をテスタで測ってください</strong>
+  ファームが直接測れるのは A0（TP3）だけです。TP2 は U2B のずれの分だけ A0 と違います。
+  持ち上げた後（<code>CALIBRATE</code> の後）に TP2 と TP3 の静止電圧を測り、どちらも 55 mV 以上あることを確かめてください。
+  ファームは <code>AUTO_VTH</code> の結果から TP2 をおおよそ推定して表示します（<code>#CFG</code> の <code>TP2_mV</code>）。
+</div>
+
+<h3>3.5 HV（29.0 V 固定）と監視</h3>
+<ul>
+  <li>HV は LT3461 で作る <strong>29.0 V 固定・常時オン</strong>です。電圧は R2・R1 だけで決まり、USB をつなげば出ます。
+    <strong>ファームから電圧を変えることも、止めることもできません。</strong></li>
+  <li>HV_MON = HV ÷ 11 を D2 で読みます（29.0 V で 2.64 V）。起動時と 60 秒ごとに読みます。
+    読む間（約 10 ms）は DMA を HV_MON に切り替えるので、その時間はデッドタイムに入ります。</li>
+  <li>27〜31 V の外、または HV_MON が 3.0 V を超えたら、<code>### WARN: HV ...</code> を出します。OLED の HV 表示にも <code>!</code> が付きます。</li>
+  <li>分圧抵抗の誤差（最大 ±2 %、約 ±0.6 V）があります。テスタで C18 の電圧を測り、<code>SET_HV_CAL:29.03</code> のように送ると、係数を合わせて保存します。</li>
+</ul>
+
+<h3>3.6 コネクタ</h3>
+<table>
+  <thead><tr><th>記号</th><th>名前</th><th>中身</th></tr></thead>
+  <tbody>
+    <tr><td>USB-C（Nano）</td><td>電源・通信</td><td>5 V の給電と USB シリアルを兼ねます。VIN は未接続なので、電源は USB から入れてください。</td></tr>
+    <tr><td>J3</td><td>OUT</td><td>COIN_OUT（3.3 V、幅 100 µs、1 kΩ 経由）と ANA_EXT（自分の整形パルスを U7 でバッファ、1 kΩ 経由）</td></tr>
+    <tr><td>J5 / J6 / J7</td><td>IN1 / IN2 / IN3</td><td>外部検出器の入力。デジタル（74LVC1G17 経由で D6 / D5 / D4）とアナログ（保護つきで A1 / A2 / A3）</td></tr>
+    <tr><td>J8</td><td>microSD</td><td>SPI。カード検出は D10（6.7 節）</td></tr>
+    <tr><td>J9</td><td>FAST（子基板、U.FL）</td><td>SiPM のファスト出力。オシロスコープで速い波形を見るとき用で、ファームは使いません。50 Ω で終端するなら、J9 の手前の R45（49.9 Ω、未実装）を付けます。</td></tr>
+    <tr><td>J11</td><td>振動モーター</td><td>JST XH 2 ピン。A7 → Q2 で駆動します。</td></tr>
+  </tbody>
+</table>
+<div class="callout info">
+  <strong>ジャックからの 5 V 給電はありません</strong>
+  v2.1 ではジャックから外部へ 5 V を出す配線を廃止しました。外部の検出器は、それぞれの USB で給電してください。
+</div>
 
 <h2 id="setup">4. 開発環境のセットアップ</h2>
 
 <h3>4.1 必要なもの</h3>
 <ul class="checklist">
-  <li>Arduino IDE 2.x (または PlatformIO)</li>
-  <li>ESP32 Arduino Core (ボードマネージャから)</li>
-  <li>USB Type-C ケーブル (Nano ESP32 用)</li>
+  <li>Arduino IDE 2.x（または arduino-cli）</li>
+  <li>ESP32 Arduino Core 3.x（ボードマネージャの <code>esp32</code> by Espressif Systems。3.3.10 で確認）</li>
+  <li>USB Type-C ケーブル（Nano ESP32 用）</li>
 </ul>
 
 <h3>4.2 必要ライブラリ</h3>
@@ -293,253 +432,565 @@ SiPM で受けたパルスをアンプ・ピークホールド回路で増幅し
   <tbody>
     <tr><td>Adafruit SSD1306</td><td>OLED ディスプレイ</td></tr>
     <tr><td>Adafruit GFX Library</td><td>グラフィックス基盤</td></tr>
-    <tr><td><span class="badge new">v2 新規</span>Adafruit BME280 Library</td><td>温度・気圧・湿度センサ</td></tr>
-    <tr><td><span class="badge new">v2 新規</span>Adafruit Unified Sensor</td><td>BME280 の依存</td></tr>
+    <tr><td>Adafruit BME280 Library</td><td>温度・気圧・湿度センサ</td></tr>
+    <tr><td>Adafruit Unified Sensor</td><td>BME280 の依存（Adafruit BusIO も一緒に入ります）</td></tr>
   </tbody>
 </table>
 <div class="callout info">
-  BLE と Preferences は ESP32 Arduino Core に含まれるので追加インストール不要です。
+  BLE、Preferences、ADC の DMA（esp_adc）、タイマ（gptimer）は ESP32 Arduino Core に入っているので、追加のインストールは要りません。
+  MCP4728 はファームが直接 I²C で書くので、ライブラリは要りません。
 </div>
 
 <h3>4.3 ボード設定</h3>
 <ol>
-  <li>Arduino IDE → <code>ツール</code> → <code>ボード</code> → <strong>Arduino Nano ESP32</strong> を選択</li>
-  <li><code>USB CDC On Boot</code> を <strong>Enabled</strong> に設定 (USB シリアルが使えるようになる)</li>
-  <li>ポートは Nano ESP32 を USB 接続後、<code>COMxx</code> (Win) / <code>/dev/cu.usbmodem...</code> (Mac) を選択</li>
+  <li>Arduino IDE → <code>ツール</code> → <code>ボード</code> → <code>esp32</code> → <strong>Arduino Nano ESP32</strong> を選ぶ</li>
+  <li><code>ツール</code> → <code>Pin Numbering</code> → <strong>By GPIO number (legacy)</strong> を選ぶ（必須）</li>
+  <li>Nano ESP32 を USB でつなぎ、ポート（<code>COMxx</code> (Win) / <code>/dev/cu.usbmodem...</code> (Mac)）を選ぶ</li>
 </ol>
+<div class="callout danger">
+  <strong>Pin Numbering は「By GPIO number (legacy)」にしてください</strong>
+  ファームはピンを GPIO 番号で書いています。ADC の DMA・タイマ・GPIO の API が GPIO 番号を使うためです。
+  既定の「By Arduino pin」のままだと、コンパイルが
+  <code>#error "Tools -&gt; Pin Numbering -&gt; By GPIO number (legacy) を選んでください"</code> で止まります。
+</div>
+<p>
+ボードに「<strong>ESP32S3 Dev Module</strong>」を選んでもコンパイルできます。その場合は <code>USB CDC On Boot</code> を <strong>Enabled</strong> にしてください（USB シリアルが使えるようになります）。
+</p>
+<details>
+  <summary>arduino-cli でコンパイルする場合</summary>
+  <p>確認済みの FQBN は次の 2 つです。</p>
+<pre><code># Arduino Nano ESP32（ピン番号は GPIO 番号）
+arduino-cli compile --fqbn esp32:esp32:nano_nora:PinNumbers=byGPIONumber \
+  arduino/COSMICRAY_DETECTOR_ESP32-S3-Nano-v2.1
+
+# ESP32S3 Dev Module（USB CDC On Boot = Enabled）
+arduino-cli compile --fqbn esp32:esp32:esp32s3:CDCOnBoot=cdc \
+  arduino/COSMICRAY_DETECTOR_ESP32-S3-Nano-v2.1</code></pre>
+  <p>ライブラリを別のフォルダに置いている場合は <code>--libraries &lt;フォルダ&gt;</code> を足します。</p>
+</details>
 
 <h2 id="flash">5. ファームウェアの書き込み</h2>
 <ol>
-  <li>本ディレクトリ内の <code>COSMICRAY_DETECTOR_ESP32-S3-Nano-v2.ino</code> を Arduino IDE で開く</li>
-  <li>左上の ✓ (検証) ボタンでコンパイル</li>
-  <li>→ (アップロード) ボタンで書き込み</li>
-  <li>書き込み完了後、シリアルモニタ (<strong>9600 baud</strong>) を開くと "Booting v2..." と表示される</li>
+  <li><code>arduino/COSMICRAY_DETECTOR_ESP32-S3-Nano-v2.1/COSMICRAY_DETECTOR_ESP32-S3-Nano-v2.1.ino</code> を Arduino IDE で開く</li>
+  <li>左上の ✓（検証）ボタンでコンパイル</li>
+  <li>→（アップロード）ボタンで書き込み</li>
+  <li>書き込みが終わったらシリアルモニタを開く。<code>Booting v2.1...</code> と表示される
+    （USB シリアルなので速度の設定は関係ありません。9600 のままで構いません）</li>
 </ol>
 <div class="callout warn">
-  <strong>初回書き込み時の注意</strong>
-  Nano ESP32 がブートローダモードにならない場合、ボード上の <code>BOOT</code> ボタンを押しながら
-  <code>RESET</code> を一瞬押してください。その後 IDE からアップロードが可能になります。
+  <strong>書き込めないとき</strong>
+  Nano ESP32 の <code>RESET</code> ボタンを素早く 2 回押す（ダブルタップ）と、ブートローダに入ります。
+  ポートを選び直してから、もう一度アップロードしてください。<code>RESET</code> を 1 回押すのは普通のリセットです。
 </div>
+<div class="callout info">
+  <strong>書き込んだ後の最初の起動</strong>
+  初めて起動したときは、自動で較正（<code>CALIBRATE</code>、十数秒）を行います。
+  センサ（子基板）をつなぎ、光が入らないように蓋を閉めてから USB を挿してください（6.2 節）。
+</div>
+
+<h3>5.1 波形プローブ（診断用のファーム）</h3>
+<p>
+<code>arduino/COSMICRAY_WAVEFORM_ESP32-S3-Nano-v2.1/</code> は、A0 の整形パルスの形を測るための診断用ファームです。
+計数はしません。<code>arduino/wave_plotter.html</code> から使います。ボード設定は本番のファームと同じです。
+</p>
+<ul>
+  <li>主なコマンド: <code>START</code> / <code>STOP</code> / <code>SET_TRIG:COMP|LEVEL</code> / <code>SET_VTH:&lt;mV&gt;</code> /
+    <code>AUTO_VTH</code> / <code>SET_OFS:&lt;mV&gt;</code> / <code>AUTO_BASE</code> / <code>NOISE[:&lt;ms&gt;]</code> /
+    <code>SET_PRE</code> / <code>SET_POST</code> / <code>SET_FS</code> / <code>GET_CFG</code> / <code>BENCH</code>。</li>
+  <li>v2 のプローブの <code>SET_PWM</code>・<code>SET_HOLDRESET</code>・<code>HOLDRESET_NOW</code> は v2.1 にはありません（「無い」と返します）。</li>
+  <li>DAC の値は一時的に変えるだけで、MCP4728 の EEPROM は書き換えません。本番のファームで較正した値をそのまま使います。</li>
+  <li>測り方の例: パルスの形は <code>SET_TRIG:COMP</code>・<code>SET_FS:83333</code>・<code>SET_POST:192</code>、
+    アンダーシュートは <code>SET_POST:384</code>、静止値の分布は <code>NOISE:5000</code>。</li>
+</ul>
+<p>測り終わったら、本番のファームを書き戻してください。</p>
 
 <h2 id="operation">6. 起動と基本操作</h2>
 
-<h3>6.1 起動時のシーケンス</h3>
+<h3>6.1 起動の流れ</h3>
 <ol>
-  <li>電源 ON → シリアルで "Booting v2..." 出力</li>
-  <li>Preferences から閾値を読込 (初回は自動校正)</li>
-  <li>BLE 広告開始: デバイス名 <strong>"CosmicRay"</strong></li>
-  <li>OLED にオープニング画面 (2 秒)</li>
-  <li>BME280 を探索 (0x76 → 0x77)</li>
-  <li>D0 に割込登録 → 計測開始</li>
+  <li>電源 ON → <code>Booting v2.1...</code> を出す（ダッシュボードはこれを見て状態を問い合わせ直します）</li>
+  <li>Preferences（名前空間 <code>cosmic21</code>）から設定を読む。v2 で付けた BLE 名があれば引き継ぐ</li>
+  <li>MCP4728 を探し、保存してある ch A（VTH）・ch C（OFS）を書く。<strong>この時点では Trigger の割り込みはまだ無効</strong>です。
+    較正していない基板では、ch A を 2000 mV（トリガが掛からない安全な値）にします。
+    MCP4728 が見つからないときは <code>### ERROR: MCP4728 (0x60) not found ...</code> を出し、ANALOG モードで動きます</li>
+  <li>ADC の DMA（A0 を 12 µs 間隔）、BLE、microSD（<code>SD:OFF</code> なら初期化しない）、OLED、BME280 を始める。ループのウォッチドッグ（5 秒）を有効にする</li>
+  <li>HV_MON を読み、<code>### HV: 29.02 V ...</code> を出す。27〜31 V の外なら警告</li>
+  <li>初回なら <code>CALIBRATE</code> を自動で行う（十数秒）。2 回目以降は、ゲインを測り直して <code>### Gain check: ...</code> を出し（約 1.2 秒）、
+    A0 の静止値が 55 mV 以上あるかを確かめる。足りなければ ch C を足す。ゲインが前の較正から 20 % 以上変わっていれば
+    <code>### WARN: the gain changed ...</code> を出す。この警告が出たら <code>CALIBRATE</code> を送ってください</li>
+  <li>起動ヘッダ（7.1 節）を出し、ここで初めて Trigger を受け付ける</li>
 </ol>
 
-<h3>6.2 OLED 表示</h3>
+<h3>6.2 較正（CALIBRATE）</h3>
+<p><code>CALIBRATE</code> は次の 4 つを順に行います。単独のコマンドとしても使えます（8 章）。</p>
+<table>
+  <thead><tr><th>順</th><th>コマンド</th><th>決めるもの</th><th>やり方</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td><code>AUTO_BASE</code></td><td>ch C（OFS）</td>
+      <td>ch C を 2047.5 mV と 1447.5 mV（ゲインが低いときは 1847.5 mV）にして A0 の静止値を測り、傾き s を求める（s ÷ 0.0015 がゲインの推定値）。
+        ch C = 90 mV ÷ s にする（×31 で約 1.93 V、×105 で約 0.57 V。×29 未満は 2.048 V で頭打ち）。A0 が 55 mV 未満なら 57.5 mV まで足す</td></tr>
+    <tr><td>2</td><td><code>AUTO_VTH</code></td><td>ch A（VTH）</td>
+      <td>VTH を 2 mV ずつ上げ、コンパレータが静かになる点（ニー。既定は 50 回/秒 以下）を探し、ニー + 4 mV にする。数秒かかる</td></tr>
+    <tr><td>3</td><td><code>AUTO_THRESH</code></td><td>SIGNAL_THRESHOLD</td>
+      <td>A0 を 1 秒集め、(98 % 点 − 中央値) + マージン（既定 10）。DUAL の棄却、ANALOG のトリガ、ブザーの音程の下限に使う</td></tr>
+    <tr><td>4</td><td>—</td><td>MCP4728 の EEPROM</td>
+      <td>決めた ch A・ch C を書く</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>手で <code>CALIBRATE</code> を送るのは、<strong>ゲイン（R10）を変えたとき</strong>、センサを替えたとき、置き場所や温度が大きく変わってノイズの様子が変わったときです。</li>
+  <li>較正の間（<code>AUTO_BASE</code>・<code>AUTO_VTH</code>）は計数を止め、その時間はデッドタイムに入れます。<code>AUTO_THRESH</code> は計数を止めません。</li>
+  <li>センサを外したまま、または光が入る状態で較正すると、正しい値になりません。</li>
+</ul>
+<div class="callout warn">
+  <strong>較正に失敗したとき</strong>
+  <code>### AUTO_BASE: ERROR ...</code> や <code>### AUTO_VTH: ERROR ...</code> が出たら、原因（センサのケーブル、ゲイン、光漏れなど）を直してから、
+  <code>CALIBRATE</code> を送り直してください。<strong>2 回目以降の起動では、較正を自動ではやり直しません。</strong>
+  <code>AUTO_VTH</code> に失敗すると VTH は 2000 mV のままなので、DIGITAL・DUAL ではトリガが掛かりません。
+</div>
+<div class="callout warn">
+  <strong>ch C を最大にしても足りないとき</strong>
+  <code>### AUTO_BASE: WARN ch C is at its maximum ...</code> が出たら、ゲインが ×29 より低くなっています。A0 が 55 mV 以上あればそのまま使えます。
+  R10 を回して ×20 以上にしてから、もう一度 <code>CALIBRATE</code> を送ってください。
+</div>
+
+<h3>6.3 トリガモード</h3>
+<table>
+  <thead><tr><th>モード</th><th>トリガ</th><th>波高</th><th>備考</th></tr></thead>
+  <tbody>
+    <tr><td><strong>DIGITAL</strong>（既定）</td><td>コンパレータ（D8 の立ち上がりを割り込みで記録）</td><td>DMA の A0 からピークを探す</td><td>v2.1 の標準</td></tr>
+    <tr><td><strong>DUAL</strong></td><td>コンパレータ</td><td>同上。高さが SIGNAL_THRESHOLD（ADC カウント）未満なら捨てる</td><td>ノイズのトリガを捨てる。COIN_OUT は捨てる前に出る</td></tr>
+    <tr><td><strong>ANALOG</strong></td><td>A0 の DMA の流れに対するソフトのしきい値（ベースラインの移動平均 + SIGNAL_THRESHOLD）</td><td>同上</td><td>コンパレータを使わない予備。COIN_OUT は約 1 ms 遅れる。MCP4728 が無いときもこのモード</td></tr>
+  </tbody>
+</table>
+<p>モードは保存され、次の起動でもそのモードで始まります（v2 は起動時に必ず ANALOG でした）。</p>
+
+<h3>6.4 波高の読み方とデッドタイム</h3>
+<ul>
+  <li>ADC の DMA（83.3 kHz）が A0 を取り続け、約 197 ms 分をリングバッファに持ちます。</li>
+  <li>Trigger の割り込みで時刻（µs）を記録し、その時刻のサンプルを探します。</li>
+  <li>ベースライン = トリガの 144〜24 µs 前の A0 の平均。ピーク = トリガの −12〜+120 µs の最大値。<strong>高さ = ピーク − ベースライン</strong>（ログの ADC 列）。</li>
+  <li>12 µs 間隔で取った最大値は、本当のピークの 0.992 倍以上です。直前のベースラインを引くので、ダークパルスによるゆっくりした揺れも一部消えます。</li>
+  <li>1 イベントのデッドタイムは 300 µs（パルスが 1 % まで戻る時間）です。その間の次のトリガは、同じパルスとして数えません。</li>
+  <li>loop() が忙しくても計数は止まりません（割り込みと DMA が拾っています）。loop() が 98 ms 以上止まると DMA があふれ、その区間はデッドタイムに入ります。</li>
+</ul>
+
+<h3>6.5 OLED 表示</h3>
 <pre>
-Accel Kitchen v2
-Cnt:123  T:00:05:42
-Rate: 0.41+/-0.04
-Thr:30 Duty:7
-Temp:24.3C
+Accel Kitchen v2.1
+Cnt:123 T:0:05:42
+Rate:0.41+/-0.04
+VTH:112.5 B:58
+HV:29.0V 24.3C
+1013.2hPa 45%
+SD:none DAC?
 </pre>
 <ul>
-  <li><strong>Cnt:</strong> 累積イベント数</li>
-  <li><strong>T:</strong> 経過時間 (HH:MM:SS)</li>
-  <li><strong>Rate:</strong> 平均レート ± 統計誤差 [cps]</li>
-  <li><strong>Thr / Duty:</strong> 現在の閾値 (0-4095) と対応する PWM Duty (0-255)</li>
-  <li><strong>Temp:</strong> BME280 の温度 [°C]</li>
+  <li><strong>Cnt / T:</strong> 累積イベント数と経過時間（時:分:秒）</li>
+  <li><strong>Rate:</strong> 平均レート ± 統計誤差 [cps]（デッドタイムを引いた時間で割る）</li>
+  <li><strong>VTH / B:</strong> コンパレータのしきい値 [mV] と A0 の静止値 [mV]。静止値が 55 mV 未満なら <code>LOW</code> が付く</li>
+  <li><strong>HV:</strong> HV_MON から求めた HV [V]。範囲外なら <code>!</code> が付く。続けて BME280 の温度 [°C]</li>
+  <li>気圧 [hPa] と湿度 [%]</li>
+  <li>最下行は異常があるときだけ: <code>SD:none</code>（SD が使えない）、<code>DAC?</code>（MCP4728 が見つからない）</li>
+</ul>
+<p>表示は 2 秒ごとに更新します。<code>SET_OLED:OFF</code> で消せます。</p>
+
+<h3>6.6 外部検出器との同時計数</h3>
+<ul>
+  <li><strong>COIN_OUT</strong>（J3）: Trigger の割り込みで High にし、タイマで 100 µs 後に Low に戻します。幅は CPU の混み具合に左右されません。
+    <code>EXT:ON</code> のときだけ出します。DUAL で捨てるトリガでも出ます。</li>
+  <li><strong>DIG_IN1〜3</strong>（J5〜J7）: 立ち上がりの時刻を割り込みで記録します。自分のトリガとの差が ±COIN_WIN（既定 100 µs）以内なら同時とみなし、
+    Dig 列を 1 にして、差を Dt 列に出します（7 章）。</li>
+  <li>v2.1 どうしなら窓は 100 µs で足ります。相手が v1・v2 の基板（COIN_OUT を loop() で出すので数 ms 遅れる）なら、
+    <code>SET_COIN_WIN:5000</code> のように広げてください。</li>
+  <li>偶然の同時計数は約 2 × W × R1 × R2 です（1 cps どうし・W = 100 µs で 1 時間に約 0.7 回）。窓を広げるとその分増えます。</li>
+</ul>
+<p><strong>アナログの値（Ana1〜3 列）</strong>: 相手の J3 の ANA_EXT は整形パルスで、ピークは約 46 µs 後、98 % 以上の時間は約 19 µs しかありません。
+v2.1 の受け側では <code>SET_EXT_ANA:1</code> などで ANA_IN を DMA に入れ、自分のトリガの −50〜+200 µs の最大値 − 直前のベースラインを Ana 列に出します。
+取らない入力の Ana 列は 0 です。</p>
+<table>
+  <thead><tr><th>EXT_ANA</th><th>DMA で取る順</th><th>A0 の間隔</th><th>ANA_IN の間隔</th><th>ピークの読み（最小）</th></tr></thead>
+  <tbody>
+    <tr><td>0（既定）</td><td>A0</td><td>12 µs</td><td>—</td><td>0.992</td></tr>
+    <tr><td>1</td><td>A0 A1</td><td>24 µs</td><td>24 µs</td><td>0.968</td></tr>
+    <tr><td>2</td><td>A0 A1 A0 A2</td><td>24 µs</td><td>48 µs</td><td>A0 0.968、外部 0.88</td></tr>
+    <tr><td>3</td><td>A0 A1 A0 A2 A0 A3</td><td>24 µs</td><td>72 µs</td><td>A0 0.968、外部 0.75</td></tr>
+  </tbody>
+</table>
+<div class="callout warn">
+  <strong>v1・v2 の基板で ANA_EXT を受けるとき</strong>
+  v1・v2 のファームはトリガの後に 1 回だけ analogRead するので、ピークからずれて正しい値が取れません。
+  波高はアナログで渡さず、両方のログ（時刻つき）を後で突き合わせる方法も使えます。同時計数の判定は DIG_IN で足ります。
+</div>
+
+<h3>6.7 microSD への記録</h3>
+<ul>
+  <li>FAT32 のカードを入れておくと、起動時に <code>/LOG0001.TXT</code> から順に、まだ無い番号のファイルを作って書きます。</li>
+  <li>書くのは、イベント行とコマンドの応答行と <code>###</code> の行です。オシロの <code>WF</code> 行は書きません。</li>
+  <li>書き出し（flush）は 1 秒ごとです。電源を切る前に 1 秒以上待ってください。</li>
+  <li>カードを抜くと <code>SD: logging stopped (card removed)</code> を出して記録を止めます。挿し直すと、新しいファイルで再開します。</li>
+  <li>カードが無い、または使えない間は、<code>SD: not recording (...)</code> を出して知らせます（カードを抜いたとき、起動時、<code>GET_SD</code> のとき）。</li>
+  <li>カード検出（D10）の極性は、起動時にカードが読めたときのレベルを覚えて判断します（<code>SD: logging to ... (card detect D10 = LOW when inserted)</code>）。</li>
+  <li><code>SET_SD:OFF</code> にすると、次の起動では SD を初期化しません。</li>
 </ul>
 
 <h2 id="logformat">7. ログ出力フォーマット</h2>
-<p>トリガーイベントが発生するごとに、シリアル + BLE の両方に 1 行ログが出力されます。</p>
-<pre>
-### Event Time[us] ADC[0-4095] Deadtime[us] Temp[C] Hum[%] Press[hPa] Dig1 Dig2 Dig3 Ana1 Ana2 Ana3
-42 18732450 1940 1203000 24.3 48.2 1013.2 1 0 1 2448 112 2804
-</pre>
+<p>シリアル・BLE・microSD に同じ行を出します。行は空白 1 文字区切りです。</p>
 
+<h3>7.1 起動ヘッダ</h3>
+<pre>
+##########################################################################################
+### Accel Kitchen
+### https://accel-kitchen.com/
+### info@accel-kitchen.com
+### FMT:3 FW:2.1.0 BOARD:v2.1
+### SD log file: /LOG0001.TXT
+### Signal threshold: 12 (VTH 112.5 mV)
+#CFG FW=2.1.0 BOARD=v2.1 FMT=3 MODE=DIGITAL VTH_mV=112.5 OFS_mV=1591.0 BASE_mV=57.9 TP2_mV=58.1 GAIN=21.0 HV_V=29.02 TAU_us=47 THRESH=12 EXT=1 EXT_ANA=0 COIN_WIN_us=100 DAC=1
+MODE:DIGITAL
+SD:ON
+EXT:ON
+OLED:ON
+VIB:ON
+### Event Time[us] ADC Deadtime[us] Temp[C] Hum[%] Press[hPa] Dig1 Dig2 Dig3 Ana1 Ana2 Ana3 Base[ADC] Peak[mV] PeakT[us] Flags Dt1[us] Dt2[us] Dt3[us]
+##########################################################################################
+</pre>
+<ul>
+  <li><code>### FMT:3</code> がログ形式の版です。v2 のヘッダにはこの行がありません。</li>
+  <li><code>#CFG</code> の行は、その時点の設定です。<code>GAIN</code> は ch C の傾きから推定したゲイン、<code>TP2_mV</code> は <code>AUTO_VTH</code> から推定した TP2 の静止電圧、
+    <code>DAC=1</code> は MCP4728 が見つかったことを表します。</li>
+  <li><code>###</code> と <code>#</code> で始まる行はコメントです（ダッシュボードも読み飛ばします）。</li>
+</ul>
+
+<h3>7.2 イベント行</h3>
+<p>1 イベントにつき 1 行、20 列です。<strong>先頭 13 列の並びは v2 と同じ</strong>なので、13 列を読むツールはそのまま使えます。</p>
+<pre>
+12 3456789 41 3600 23.4 45.0 1013.2 0 0 0 0 0 0 72 32.6 48 0 0 0 0
+</pre>
 <table>
-  <thead><tr><th>カラム</th><th>意味</th><th>範囲</th></tr></thead>
+  <thead><tr><th>列</th><th>名前</th><th>意味</th><th>単位・範囲</th></tr></thead>
   <tbody>
-    <tr><td>Event</td><td>累積イベント番号</td><td>1, 2, 3, ...</td></tr>
-    <tr><td>Time[us]</td><td>起動からの経過時間</td><td>µs (マイクロ秒)</td></tr>
-    <tr><td>ADC</td><td>自検出器ピークホールド値</td><td>0-4095</td></tr>
-    <tr><td>Deadtime[us]</td><td>累積デッドタイム</td><td>µs (マイクロ秒)</td></tr>
-    <tr><td>Temp[C]</td><td>BME280 温度 (2 秒毎に更新)</td><td>°C</td></tr>
-    <tr><td>Hum[%]</td><td>BME280 湿度 (2 秒毎に更新)</td><td>%RH</td></tr>
-    <tr><td>Press[hPa]</td><td>BME280 気圧 (2 秒毎に更新)</td><td>hPa</td></tr>
-    <tr><td><span class="badge new">新</span>Dig1-3</td><td>外部検出器 1-3 のデジタル値</td><td>0 / 1</td></tr>
-    <tr><td><span class="badge new">新</span>Ana1-3</td><td>外部検出器 1-3 のアナログ値</td><td>0-4095</td></tr>
+    <tr><td>1</td><td>Event</td><td>通し番号</td><td>1, 2, 3, ...</td></tr>
+    <tr><td>2</td><td>Time[us]</td><td>計測開始（起動または <code>RESET</code>）からの時刻。トリガの割り込みの時刻</td><td>µs</td></tr>
+    <tr><td>3</td><td>ADC</td><td>整形パルスの高さ = ピーク − 直前のベースライン。<span class="badge changed">v2 と意味が違う</span> v2 はピークホールドの値そのもの</td><td>ADC カウント（0〜4095）</td></tr>
+    <tr><td>4</td><td>Deadtime[us]</td><td>累積デッドタイム</td><td>µs</td></tr>
+    <tr><td>5〜7</td><td>Temp / Hum / Press</td><td>BME280 の温度・湿度・気圧（2 秒ごとに更新）。BME280 が無ければ <code>nan</code></td><td>°C / % / hPa</td></tr>
+    <tr><td>8〜10</td><td>Dig1〜3</td><td>DIG_IN の立ち上がりが自分のトリガの ±COIN_WIN 以内にあれば 1</td><td>0 / 1</td></tr>
+    <tr><td>11〜13</td><td>Ana1〜3</td><td>外部の ANA_IN の高さ。<code>EXT_ANA</code> で取っていない入力は 0</td><td>ADC カウント</td></tr>
+    <tr><td>14</td><td><span class="badge new">新</span>Base[ADC]</td><td>そのイベントのベースライン</td><td>ADC カウント</td></tr>
+    <tr><td>15</td><td><span class="badge new">新</span>Peak[mV]</td><td>高さを ADC の較正で mV にしたもの</td><td>mV</td></tr>
+    <tr><td>16</td><td><span class="badge new">新</span>PeakT[us]</td><td>ピークの、トリガからの時刻。12 µs 刻みで、36〜60 µs 付近になるはず</td><td>µs</td></tr>
+    <tr><td>17</td><td><span class="badge new">新</span>Flags</td><td>下の表のビットの和</td><td>0〜31</td></tr>
+    <tr><td>18〜20</td><td><span class="badge new">新</span>Dt1〜3[us]</td><td>同時と判定した DIG_IN の時刻差（相手 − 自分）。同時でなければ 0</td><td>µs</td></tr>
+  </tbody>
+</table>
+
+<h3>7.3 Flags</h3>
+<table>
+  <thead><tr><th>値</th><th>意味</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>前後のパルスと重なっている（前 400 µs・後 150 µs 以内に別のトリガ）。CsI のように長く光る結晶では、大きなパルスに誤って付く。
+      <code>SET_PILEUP_MIN:50</code> で防げる（8.6 節）</td></tr>
+    <tr><td>2</td><td>ADC が飽和した（4095）</td></tr>
+    <tr><td>4</td><td>ピークが探す窓の端にあった（高さが正しくない可能性）</td></tr>
+    <tr><td>8</td><td>ANALOG モードのソフトのトリガ</td></tr>
+    <tr><td>16</td><td>ベースラインが 55 mV 未満（小さいパルスが欠けている可能性。6.2 節）</td></tr>
   </tbody>
 </table>
 
 <div class="callout ok">
+  <strong>計数率の求め方</strong>
+  計数率 = 件数 ÷（経過時間 − デッドタイム）。経過時間は最後の行の Time、デッドタイムは同じ行の Deadtime を使います。どちらも µs です。
+</div>
+<div class="callout ok">
   <strong>スペース区切り</strong>
   空白 1 文字区切りなので、<code>awk</code>、Python の <code>str.split()</code>、pandas の
-  <code>read_csv(sep=' ')</code> 等で簡単にパース可能です。
+  <code>read_csv(sep=' ', comment='#')</code> 等でパースできます。応答行（<code>MODE:DIGITAL</code> など）も混ざるので、
+  先頭が数字で 20 列ある行だけをイベントとして読んでください。
 </div>
 
 <h2 id="commands">8. コマンドリファレンス</h2>
-<p>シリアル (9600 bps) または BLE RX 特性への書き込みでコマンドを送ります。<strong>改行 (LF または CR) で確定</strong>します。</p>
+<p>
+シリアル（USB）または BLE の RX 特性への書き込みでコマンドを送ります。<strong>改行（LF または CR）で確定</strong>します。
+大文字と小文字は区別します。1 行 64 文字までです。超えた行は実行せず、<code>### ERROR: command too long (max 64 chars), ignored.</code> を返します。
+知らないコマンドには <code>### Unknown command: ... (HELP for the list)</code> を返します。
+</p>
+<p>
+<code>SET_...</code> は、成功してもしなくても、対応する <code>GET_...</code> と同じ応答行を返します。設定は Preferences に保存され、次の起動でも使われます（<code>SET_SCOPE</code>・<code>SET_SCOPE_RATE</code> を除く）。
+</p>
 
-<h3>8.1 閾値・トリガー設定</h3>
+<h3>8.1 ソフトのしきい値・トリガモード</h3>
 
 <div class="cmd-card">
-  <div class="syntax">GET_THRESH</div>
-  <p>現在の閾値と PWM Duty を <code>THRESH:&lt;sig&gt; DUTY:&lt;duty&gt;</code> の形式で返します。</p>
-</div>
-
-<div class="cmd-card">
-  <div class="syntax">SET_THRESH:&lt;signal&gt;</div>
-  <p>ANALOG モードの信号閾値を 0-4095 の範囲で設定し、Preferences に保存します。例: <code>SET_THRESH:1200</code>。</p>
+  <div class="syntax">GET_THRESH / SET_THRESH:&lt;adc&gt;</div>
+  <p>SIGNAL_THRESHOLD（ベースラインからの高さ、ADC カウント 1〜4095）を取得・設定します。応答は <code>THRESH:&lt;n&gt; VTH:&lt;mV&gt;</code>。
+  DUAL の棄却、ANALOG のトリガ、ブザーの音程の下限に使います。例: <code>SET_THRESH:15</code>。</p>
   <div class="callout warn" style="margin: .5rem 0;">
-    <strong>v1 から仕様変更</strong>: カンマ区切りの 2 引数 (<code>SET_THRESH:sig,rst</code>) は廃止。
-    RESET_THRESHOLD はハードウェアコンパレータが担当するため不要です。
-  </div>
-  <div class="callout info" style="margin: .5rem 0;">
-    この閾値は ANALOG モードのソフト判定用です。DIGITAL / DUAL モードのコンパレータ閾値は
-    <code>SET_PWM</code> / <code>AUTO_PWM</code> で<strong>独立</strong>に設定します (旧 ×2 換算式は廃止)。
+    v2 の応答は <code>THRESH:&lt;n&gt; DUTY:&lt;duty&gt;</code> でした。v2 の値（ピークホールドの絶対値）はそのまま使えません。
   </div>
 </div>
 
 <div class="cmd-card">
   <div class="syntax">AUTO_THRESH / AUTO_THRESH:&lt;margin&gt;</div>
-  <p>A0 (ANA_OUT) のノイズフロアを 100 サンプル測定し、<strong>最小値 + マージン</strong> を信号閾値として自動設定します。
-  ダーク環境で一度実行してください。</p>
-  <ul>
-    <li><code>AUTO_THRESH</code> … 現在のマージン (既定 40) で再校正します。</li>
-    <li><code>AUTO_THRESH:&lt;margin&gt;</code> … マージンを指定値に設定してから再校正します (例 <code>AUTO_THRESH:60</code>)。設定値は Preferences に保存されます。</li>
-  </ul>
+  <p>A0 を 1 秒集め、(98 % 点 − 中央値) + margin を SIGNAL_THRESHOLD にします。途中に本物のパルスが入っても跳ね上がりません。計数は止めません。
+  margin を付けると、その値を保存してから求めます。応答は <code>### Auto-threshold calib: ...</code>、<code>THRESH:...</code>、<code>AUTO_MARGIN:&lt;n&gt;</code>。</p>
 </div>
 
 <div class="cmd-card">
   <div class="syntax">GET_AUTO_MARGIN / SET_AUTO_MARGIN:&lt;n&gt;</div>
-  <p><code>AUTO_THRESH</code> がノイズフロアに上乗せするマージンを取得・設定します。応答は <code>AUTO_MARGIN:&lt;n&gt;</code> (既定 40)。Preferences に保存されます。</p>
+  <p><code>AUTO_THRESH</code> のマージンを取得・設定します。応答は <code>AUTO_MARGIN:&lt;n&gt;</code>（既定 10）。</p>
 </div>
 
 <div class="cmd-card">
   <div class="syntax">GET_MODE / SET_MODE:DIGITAL|DUAL|ANALOG</div>
-  <p>計測モードを取得・設定します。応答は <code>MODE:ANALOG|DUAL|DIGITAL</code>。</p>
-  <ul>
-    <li><strong>ANALOG</strong> (既定) … A0 のピークホールド値をソフトでポーリングして判定します。</li>
-    <li><strong>DIGITAL / DUAL</strong> … 外部コンパレータ出力 (D0) の割込でトリガーします。</li>
-  </ul>
+  <p>トリガモード（6.3 節）を取得・設定します。応答は <code>MODE:DIGITAL|DUAL|ANALOG</code>。
+  MCP4728 が見つからないときは ANALOG のままです。</p>
 </div>
 
-<h3>8.2 コンパレータ閾値 (PWM)</h3>
-<p>DIGITAL / DUAL モードでコンパレータ (D0) が使うトリガー閾値です。D2 の PWM Duty で生成します。ANALOG モードでは使用しません。</p>
+<h3>8.2 コンパレータのしきい値（VTH、MCP4728 ch A）</h3>
 
 <div class="cmd-card">
-  <div class="syntax">GET_PWM / SET_PWM:&lt;0-255&gt;</div>
-  <p>コンパレータ閾値の PWM Duty を取得・設定します。応答は <code>PWM:&lt;duty&gt;</code>。</p>
+  <div class="syntax">GET_VTH / SET_VTH:&lt;mV&gt;</div>
+  <p>VTH を取得・設定します（0〜2047.5 mV、0.5 mV 刻み）。応答は <code>VTH:&lt;mV&gt;</code>（<code>SET_VTH</code> は続けて <code>THRESH:...</code> も返す）。
+  VTH はアンプの出力（TP2）の絶対電圧です。ベースライン（TP2 の静止電圧）より上に置きます。
+  EEPROM に書くのは <code>SAVE_DAC</code> か次の起動のときです。</p>
 </div>
 
 <div class="cmd-card">
-  <div class="syntax">AUTO_PWM / AUTO_PWM:&lt;target_edges_per_s&gt;</div>
-  <p>コンパレータ閾値 (D2 の PWM) を自動校正します。Duty を掃引してノイズの尾根 (ridge) のすぐ上の点を探し、
-  完了後に <code>PWM:&lt;duty&gt;</code> を出力します。任意で目標エッジレート (回/秒) を
-  <code>AUTO_PWM:&lt;target_edges_per_s&gt;</code> のように指定できます。
-  <strong>DIGITAL / DUAL トリガーを使う前に一度実行</strong>してください。</p>
-  <div class="callout info" style="margin: .5rem 0;">
-    コンパレータ閾値は <code>SET_THRESH</code> (SIGNAL_THRESHOLD) から<strong>独立</strong>しました
-    (旧バージョンの誤った ×2 換算式は廃止)。ANALOG モードでは使用しません。
-  </div>
+  <div class="syntax">AUTO_VTH / AUTO_VTH:&lt;target/s&gt; / AUTO_VTH:&lt;target/s&gt;,&lt;margin mV&gt;</div>
+  <p>VTH を自動で決めます。</p>
+  <ol>
+    <li>VTH を A0 の静止値の 100 mV 下から 2 mV ずつ上げ、コンパレータの出力が High に張り付いた状態から Low に戻る点（解放点）を探す。
+      解放点 ≈ TP2 の静止電圧 + ヒステリシス（約 22 mV）。</li>
+    <li>解放点から 2 mV ずつ上げ、100 ms のエッジ数が target（既定 50 回/秒）以下になる点（ニー）を探す。</li>
+    <li>VTH = ニー + margin（既定 4 mV）。</li>
+  </ol>
+  <p>途中の値を <code>### &lt;VTH&gt;,&lt;rate&gt;</code> の行で出し、最後に <code>### AUTO_VTH: release ... knee ... VTH ...</code>、<code>VTH:...</code>、<code>THRESH:...</code> を返します。
+  数秒かかり、その間は計数を止めます。v2 の <code>AUTO_PWM</code> も同じ動作の別名として受け付けます。</p>
 </div>
 
-<h3>8.3 オシロスコープ / 波形ストリーミング</h3>
+<div class="cmd-card">
+  <div class="syntax">GET_PWM / SET_PWM:&lt;n&gt;</div>
+  <p><span class="badge changed">v2 用</span>v2.1 には PWM のしきい値はありません。「v2 用」というメッセージを返し、今の VTH を表示するだけです。</p>
+</div>
+
+<h3>8.3 ベースライン（MCP4728 ch C）と較正</h3>
+
+<div class="cmd-card">
+  <div class="syntax">GET_OFS / SET_OFS:&lt;mV&gt;</div>
+  <p>ch C の電圧を直接取得・設定します（0〜2047.5 mV）。応答は <code>OFS:&lt;mV&gt;</code>。
+  ch C を変えると TP2 も動くので、変えた後は <code>AUTO_VTH</code> を送り直してください。設定の間（約 0.3 秒）は計数を止めます。</p>
+</div>
+
+<div class="cmd-card">
+  <div class="syntax">AUTO_BASE / AUTO_BASE:&lt;lift mV&gt;</div>
+  <p>ch C の傾きを測り、ベースラインを lift（既定 90 mV、10〜300）だけ持ち上げます（6.2 節）。lift は保存され、CALIBRATE もこの値を使います。以前のファームで較正した基板は 50 mV が保存されたままなので、<code>AUTO_BASE:90</code> を送ってから CALIBRATE してください。別名 <code>SET_BASE</code>。
+  応答は <code>BASE:&lt;A0 mV&gt; RAW:&lt;ADC&gt; SLOPE:&lt;s&gt; GAIN:&lt;推定ゲイン&gt; OFS:&lt;mV&gt;</code> と <code>OFS:&lt;mV&gt;</code>。
+  VTH は、ベースラインが動いた分だけ一緒に動かします。計数は止めます。</p>
+</div>
+
+<div class="cmd-card">
+  <div class="syntax">GET_BASE</div>
+  <p>A0 の静止値を 0.2 秒測り、<code>BASE:...</code> で返します。計数は止めません。</p>
+</div>
+
+<div class="cmd-card">
+  <div class="syntax">CALIBRATE</div>
+  <p><code>AUTO_BASE</code> → <code>AUTO_VTH</code> → <code>AUTO_THRESH</code> → MCP4728 の EEPROM への書き込み、を続けて行います（十数秒）。
+  最後に <code>#CFG ...</code> と <code>THRESH:...</code> を返します。</p>
+</div>
+
+<div class="cmd-card">
+  <div class="syntax">SAVE_DAC / GET_DAC</div>
+  <p><code>SAVE_DAC</code> は今の ch A・ch C を MCP4728 の EEPROM に書きます。<code>GET_DAC</code> は
+  <code>DAC:VTH=&lt;mV&gt;,OFS=&lt;mV&gt;,EE_VTH=&lt;mV&gt;,EE_OFS=&lt;mV&gt;,PRESENT=&lt;0|1&gt;</code> を返します（EE_ は EEPROM の値）。</p>
+</div>
+
+<h3>8.4 HV の監視</h3>
+
+<div class="cmd-card">
+  <div class="syntax">GET_HV</div>
+  <p>HV_MON を読み、<code>HV:&lt;V&gt; MON:&lt;mV&gt; K:&lt;係数&gt;</code> を返します（約 10 ms 計数を止めます）。範囲外なら警告も出します。</p>
+</div>
+
+<div class="cmd-card">
+  <div class="syntax">SET_HV_CAL:&lt;V&gt;</div>
+  <p>テスタで測った C18 の電圧を渡すと、HV_MON の係数 K を合わせて保存します。例: <code>SET_HV_CAL:29.03</code>。応答は <code>HV:...</code>。
+  HV の電圧そのものは変わりません。</p>
+</div>
+
+<h3>8.5 測定・診断</h3>
+
+<div class="cmd-card">
+  <div class="syntax">NOISE / NOISE:&lt;ms&gt;</div>
+  <p>A0 の静止値の分布を集めます（100〜60000 ms、既定 1000 ms）。計数は止めません。指定した時間の後に
+  <code>NOISE:n=.. mean=.. rms=.. p2=.. p50=.. p98=.. min=.. max=.. zero=.. raw_p50=.. trim=..</code> を返します。
+  値は mV です。<code>zero</code> は ADC が 0 を読んだ点の数、<code>raw_p50</code> は中央値の ADC カウント、
+  <code>trim</code> は中央値 ±40 カウントの点の平均（パルスを除いた静止値）です。
+  静止値が ADC の 0 に当たっていないか、暗い所での揺れ（rms）はどれくらいかを確かめるのに使います。</p>
+</div>
+
+<div class="cmd-card">
+  <div class="syntax">GET_STAT</div>
+  <p>内部の統計を返します。</p>
+  <pre><code>STAT:count=.. trig=.. rejected=.. merged=.. lost=.. discarded=.. overflow=.. restarts=.. edges=.. txdrop=.. bledrop=.. live_s=.. dead_s=..</code></pre>
+  <table>
+    <thead><tr><th>項目</th><th>意味</th></tr></thead>
+    <tbody>
+      <tr><td>count</td><td>ログに出したイベント数</td></tr>
+      <tr><td>trig</td><td>処理したトリガの数</td></tr>
+      <tr><td>rejected</td><td>DUAL で捨てたトリガの数</td></tr>
+      <tr><td>merged</td><td>前のトリガから 300 µs 以内で、同じパルスとして数えなかったエッジの数</td></tr>
+      <tr><td>lost</td><td>キューがあふれて失ったトリガの数</td></tr>
+      <tr><td>discarded</td><td>波形が読めずに捨てたトリガの数（デッドタイム中、データがリングから消えた等）</td></tr>
+      <tr><td>overflow</td><td>DMA があふれた回数</td></tr>
+      <tr><td>restarts</td><td>DMA を始め直した回数</td></tr>
+      <tr><td>edges</td><td>コンパレータの立ち上がりの総数（較正中も数える）</td></tr>
+      <tr><td>### USB: kicks</td><td>次の行に出る。USB の送信が 0.1 秒以上進まず、手当てをして動き出した回数（パソコンがポートを閉じていた間も数える）。raw・ena・conf は、そのときの USB の状態（調査用）</td></tr>
+      <tr><td>txdrop / bledrop</td><td>送信バッファがあふれて捨てた行の数（シリアル / BLE）</td></tr>
+      <tr><td>live_s / dead_s</td><td>測れていた時間とデッドタイム [s]</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="cmd-card">
+  <div class="syntax">GET_CFG / GET_VER / HELP</div>
+  <p><code>GET_CFG</code> は <code>#CFG ...</code>（7.1 節）を、<code>GET_VER</code> は <code>VER:FW=2.1.0 BOARD=v2.1 FMT=3</code> を返します。
+  <code>HELP</code> はコマンドの一覧を <code>###</code> の行で返します。</p>
+</div>
+
+<h3>8.6 外部入出力・同時計数</h3>
+
+<div class="cmd-card">
+  <div class="syntax">GET_EXT / SET_EXT:ON|OFF</div>
+  <p>外部入出力（COIN_OUT・DIG_IN・ANA_IN）を ON/OFF します。応答は <code>EXT:ON</code> / <code>EXT:OFF</code>（既定 ON）。
+  OFF にすると COIN_OUT を出さず、Dig・Ana・Dt 列は 0 になります。</p>
+</div>
+
+<div class="cmd-card">
+  <div class="syntax">GET_EXT_ANA / SET_EXT_ANA:&lt;0-3&gt;</div>
+  <p>外部の ANA_IN を DMA で何本取るかを決めます（6.6 節の表）。応答は <code>EXT_ANA:&lt;n&gt;</code>（既定 0）。
+  1 以上にすると、A0 の間隔が 24 µs になります。</p>
+</div>
+
+<div class="cmd-card">
+  <div class="syntax">GET_COIN_WIN / SET_COIN_WIN:&lt;µs&gt;</div>
+  <p>同時計数の窓（±、1〜10000 µs）を取得・設定します。応答は <code>COIN_WIN:&lt;µs&gt;</code>（既定 100）。</p>
+</div>
+
+<div class="cmd-card">
+  <div class="syntax">GET_PILEUP_MIN / SET_PILEUP_MIN:&lt;µs&gt;</div>
+  <p>トリガからこの時間（0〜149 µs）までにコンパレータがまた鳴っても、同じパルスの続きとみなし、Flags の 1（重なり）を付けません。
+  応答は <code>PILEUP_MIN:&lt;µs&gt;</code>（既定 3）。保存します。変わるのは Flags だけで、計数と波高は変わりません。</p>
+  <p>CsI では、光がゆっくり減る間にコンパレータが何度も鳴ります。実機では、1000 mV 以上のパルスの約 7 割に誤って 1 が付きました。
+  <code>SET_PILEUP_MIN:50</code> にすると約 1 % になりました。CsI を使うときは 50 にしてください。</p>
+</div>
+
+<h3>8.7 オシロスコープ / 波形ストリーミング</h3>
 
 <div class="cmd-card">
   <div class="syntax">SET_SCOPE:ON|OFF / GET_SCOPE</div>
-  <p>波形ストリーミング (オシロスコープ) モードを ON/OFF します。応答は <code>SCOPE:ON</code> / <code>SCOPE:OFF</code>。</p>
-  <div class="callout warn" style="margin: .5rem 0;">
-    SCOPE が ON の間は<strong>計測 (カウント) は一時停止</strong>します。
+  <p>トリガの掛かったイベントごとに、A0 の波形を 1 行で出します。応答は <code>SCOPE:ON</code> / <code>SCOPE:OFF</code>。
+  この設定は保存しません。</p>
+  <pre><code>WF,&lt;n&gt;,&lt;t_ms&gt;,U,&lt;npre&gt;,&lt;ntot&gt;,&lt;period_ns&gt;,&lt;値&gt;,&lt;値&gt;,...</code></pre>
+  <p>値は A0 の ADC カウントで、トリガの前 32 点・後 128 点です（12 µs 間隔なら −384〜+1536 µs）。<code>t_ms</code> は SCOPE を ON にしてからの時間です。
+  A0 は整形パルスで、ピークホールドの値ではありません。WF 行は SD には書きません。</p>
+  <div class="callout ok" style="margin: .5rem 0;">
+    v2.1 では SCOPE が ON の間も<strong>計数を止めません</strong>（v2 は止めていました）。
+    BLE では 1 つの波形が何回もの通知に分かれるので遅くなります。
   </div>
 </div>
 
 <div class="cmd-card">
-  <div class="syntax">SET_SCOPE_RATE:&lt;n&gt; / GET_SCOPE_RATE</div>
-  <p>波形ストリーミングのサンプルレートを取得・設定します。応答は <code>SCOPE_RATE:&lt;n&gt;</code>。</p>
+  <div class="syntax">SET_SCOPE_RATE:&lt;1-20&gt; / GET_SCOPE_RATE</div>
+  <p>1 秒あたりに出す波形の数の上限です。応答は <code>SCOPE_RATE:&lt;n&gt;</code>（既定 3。保存はしません）。</p>
 </div>
 
-<h3>8.4 ブザー音</h3>
+<h3>8.8 ブザー音</h3>
 
 <div class="cmd-card">
-  <div class="syntax">GET_BEEP / SET_BEEP:&lt;min_hz&gt;,&lt;max_hz&gt;,&lt;ms&gt;</div>
-  <p>検出時のビープ音を取得・設定します。応答は <code>BEEP:&lt;min&gt;,&lt;max&gt;,&lt;ms&gt;</code> (既定 <code>500,4000,25</code>)。</p>
-  <p>各イベントは<strong>パルス高 (エネルギー) を対数的にピッチへマッピング</strong>して鳴ります。
-  閾値付近 (低エネルギー) で <code>min_hz</code>、ADC 最大値 (高エネルギー) で <code>max_hz</code> になります。</p>
-  <p>制約: <code>min ≥ 50</code>、<code>max &gt; min</code>、<code>max ≤ 20000</code>、<code>ms は 1–500</code>。</p>
+  <div class="syntax">GET_BEEP / SET_BEEP:&lt;min_hz&gt;,&lt;max_hz&gt;[,&lt;ms&gt;]</div>
+  <p>検出時のビープ音を取得・設定します。応答は <code>BEEP:&lt;min&gt;,&lt;max&gt;,&lt;ms&gt;</code>（既定 <code>500,4000,25</code>）。</p>
+  <p>ブザーは<strong>既定で OFF</strong> です（しきい値がノイズに近いと毎秒数十回鳴り続けるため）。鳴らすときは <code>SET_BUZZER:ON</code> を送ります。</p>
+  <p>各イベントは<strong>パルスの高さを対数で音程に割り当てて</strong>鳴ります。
+  SIGNAL_THRESHOLD 付近で <code>min_hz</code>、ADC の最大値で <code>max_hz</code> になります。</p>
+  <p>制約: <code>min ≥ 50</code>、<code>max &gt; min</code>、<code>max ≤ 20000</code>、<code>ms は 1〜500</code>。</p>
   <div class="callout ok" style="margin: .5rem 0;">
-    ビープはノンブロッキングで鳴るため、<strong>計測デッドタイムを増やしません</strong>。
+    ビープは鳴らしっぱなしで次の処理に進むので、<strong>デッドタイムを増やしません</strong>。
   </div>
 </div>
 
 <div class="cmd-card">
   <div class="syntax">BEEP_TEST</div>
-  <p>min / 中間 / max のテストトーンを順に鳴らし、設定を確認します。</p>
+  <p>min / 中間 / max の音を順に鳴らし、設定を確かめます。</p>
 </div>
 
-<h3>8.5 振動モーター</h3>
+<h3>8.9 振動モーター</h3>
 
-<div class="callout warn" style="margin: .5rem 0;">
-  <strong>配線: GPIO 直結は不可</strong>
-  振動モーターは <strong>A7 (GPIO14)</strong> で駆動します。基板上は未接続の空きピンなので後付け配線が必要です。
-  <strong>D13 は使えません</strong> — microSD の SCK と共用なので、モーターを繋ぐと SPI 波形が潰れて SD ログが壊れ、
-  逆に SD アクセスのたびにモーターが唸ります。<br>
-  1027 コイン型 (10&times;2.7mm) の定格電流は概ね 75〜90mA、起動時はさらに大きく、
-  <strong>ESP32-S3 GPIO の絶対最大定格 40mA を超えます</strong>。直結せず、
-  A7 &rarr; 1k&Omega; &rarr; NPN (2N3904 / S8050) または N-ch MOSFET (2N7002) のベース/ゲート、
-  モーターと並列に<strong>還流ダイオード (1N4148)</strong>、端子間に 0.1&micro;F を入れてください。
-  ブラシノイズと電流スパイクは SiPM 前段の誤トリガ源にもなります。
+<div class="callout info" style="margin: .5rem 0;">
+  <strong>配線</strong>
+  振動モーターは J11（JST XH 2 ピン）につなぎます。A7（GPIO14）が基板の Q2（AO3400A）を駆動するので、追加の部品は要りません。
+  1027 型などのコイン形モーターを想定しています。振動による誤トリガが無いことは、実機で確かめています（review.html MC-01）。
 </div>
 
 <div class="cmd-card">
   <div class="syntax">SET_VIB:ON|OFF / GET_VIB</div>
-  <p>検出時の振動を ON/OFF します。応答は <code>VIB:ON</code> / <code>VIB:OFF</code>。
-  Preferences に保存されるので次回起動時も維持されます (既定 ON)。
-  OFF にすると鳴動中でも即座に停止します。</p>
+  <p>検出時の振動を ON/OFF します。応答は <code>VIB:ON</code> / <code>VIB:OFF</code>（既定 ON）。
+  OFF にすると、振動中でもすぐに止めます。</p>
 </div>
 
 <div class="cmd-card">
   <div class="syntax">GET_VIB_MS / SET_VIB_MS:&lt;min_ms&gt;,&lt;max_ms&gt;</div>
-  <p>振動の長さを取得・設定します。応答は <code>VIBMS:&lt;min&gt;,&lt;max&gt;</code> (既定 <code>20,120</code>)。</p>
-  <p>ブザーがピッチを変えるのと同じ考え方で、各イベントは<strong>パルス高 (エネルギー) を対数的に
-  振動時間へマッピング</strong>します。閾値付近 (低エネルギー) で <code>min_ms</code>、
-  ADC 最大値 (高エネルギー) で <code>max_ms</code>。大きい事象ほど長く「ぶるっ」と来ます。</p>
+  <p>振動の長さを取得・設定します。応答は <code>VIBMS:&lt;min&gt;,&lt;max&gt;</code>（既定 <code>20,120</code>）。</p>
+  <p>ブザーと同じく、<strong>パルスの高さを対数で振動時間に割り当てます</strong>。
+  SIGNAL_THRESHOLD 付近で <code>min_ms</code>、ADC の最大値で <code>max_ms</code> です。</p>
   <p>制約: <code>min ≥ 1</code>、<code>max &gt; min</code>、<code>max ≤ 500</code>。</p>
   <div class="callout ok" style="margin: .5rem 0;">
-    振動の停止は <code>loop()</code> 側で行うノンブロッキング方式なので、
-    ビープと同様に<strong>計測デッドタイムを増やしません</strong>。
+    振動の停止は <code>loop()</code> の中で時刻を見て行うので、<strong>デッドタイムを増やしません</strong>。
   </div>
 </div>
 
 <div class="cmd-card">
   <div class="syntax">VIB_TEST</div>
-  <p>min / 中間 / max の長さで順に振動させ、設定を確認します。
-  <code>BEEP_TEST</code> と違い待ち時間の間ブロックしますが、
-  その分は<strong>デッドタイムに計上される</strong>ので計数率は狂いません。</p>
+  <p>min / 中間 / max の長さで順に振動させ、設定を確かめます。待っている間も DMA とトリガは動いているので、計数は止まりません。</p>
 </div>
 
-<h3>8.6 機能 ON/OFF</h3>
+<h3>8.10 機能 ON/OFF</h3>
 
 <div class="cmd-card">
   <div class="syntax">SET_SD:ON|OFF / SET_EXT:ON|OFF / SET_OLED:ON|OFF / SET_BUZZER:ON|OFF / SET_VIB:ON|OFF</div>
-  <p>各機能をランタイムで ON/OFF し、Preferences に保存します (次回起動時も維持)。
-  <code>SET_BUZZER:OFF</code> で<strong>検出時のビープ音</strong>を、
-  <code>SET_VIB:OFF</code> で<strong>検出時の振動</strong>を消せます。デフォルトは全て ON。</p>
-  <p>状態取得は <code>GET_SD</code> / <code>GET_EXT</code> / <code>GET_OLED</code> / <code>GET_BUZZER</code> / <code>GET_VIB</code>。
-  応答は <code>SD:ON</code> / <code>BUZZER:OFF</code> / <code>VIB:ON</code> のような形式で返ります。</p>
+  <p>各機能を動いたまま ON/OFF し、Preferences に保存します（次の起動でも同じ）。既定はブザーだけ OFF で、ほかは ON です。
+  <code>SET_SD:OFF</code> は今のファイルを閉じ、次の起動では SD を初期化しません。<code>SET_SD:ON</code> で新しいファイルを作って再開します。
+  ON なのに記録できていないときは、<code>SD:ON</code> の次に <code>SD: not recording (...)</code> を返します。</p>
+  <p>状態の取得は <code>GET_SD</code> / <code>GET_EXT</code> / <code>GET_OLED</code> / <code>GET_BUZZER</code> / <code>GET_VIB</code>。
+  応答は <code>SD:ON</code> / <code>BUZZER:OFF</code> / <code>VIB:ON</code> のような形です。</p>
   <p>ダッシュボードの「機能スイッチ」パネルからも同じ操作ができます。</p>
 </div>
 
-<h3>8.7 システム</h3>
+<h3>8.11 システム</h3>
 
 <div class="cmd-card">
   <div class="syntax">GET_BLENAME / SET_BLENAME:&lt;name&gt;</div>
-  <p>BLE デバイス名を取得・変更します。応答は <code>BLENAME:&lt;name&gt;</code>。Preferences に保存され、<strong>再起動後に反映</strong>されます。</p>
+  <p>BLE のデバイス名を取得・変更します（1〜24 文字の ASCII）。応答は <code>BLENAME:&lt;name&gt;</code>。
+  変更すると保存し、<strong>1 秒後に再起動</strong>して反映します。</p>
+</div>
+
+<div class="cmd-card">
+  <div class="syntax">GET_BLE / SET_BLE:ON|OFF</div>
+  <p>BLE の広告（アドバタイズ）を出すかどうかです。応答は <code>BLE:ON</code> / <code>BLE:OFF</code>（既定 ON）。保存します。
+  OFF にすると、新しい BLE の接続はできません。つながっている接続は、切れるまで使えます。戻すときは USB から <code>SET_BLE:ON</code> を送ります。</p>
+  <p>広告を出すたびに A0 に小さな雑音が乗り、ANALOG モードではにせのイベントになります（DIGITAL では実測で影響なし）。
+  広告は、起動と切断の後 60 秒は速く、その後は約 1 秒ごとです。ANALOG で測るときは、起動から 1 分待つか、OFF にしてください。</p>
+</div>
+
+<div class="cmd-card">
+  <div class="syntax">GET_BTADDR</div>
+  <p>BLE のアドレスを <code>BTADDR:&lt;アドレス&gt;</code> で返します。</p>
 </div>
 
 <div class="cmd-card">
   <div class="syntax">RESET</div>
-  <p>カウンタとデッドタイムをゼロに戻します。応答は <code>RESET:OK</code>。</p>
+  <p>カウンタ、経過時間、デッドタイムをゼロに戻します。応答は <code>RESET:OK</code>。</p>
 </div>
 
 <h2 id="ble">9. BLE 接続方法</h2>
@@ -549,7 +1000,7 @@ Temp:24.3C
   <thead><tr><th>UUID</th><th>用途</th></tr></thead>
   <tbody>
     <tr><td><code>6E400001-B5A3-F393-E0A9-E50E24DCCA9E</code></td><td>Service</td></tr>
-    <tr><td><code>6E400002-...</code></td><td>RX (スマホ→デバイス、Write)</td></tr>
+    <tr><td><code>6E400002-...</code></td><td>RX (スマホ→デバイス、Write / Write No Response)</td></tr>
     <tr><td><code>6E400003-...</code></td><td>TX (デバイス→スマホ、Notify)</td></tr>
   </tbody>
 </table>
@@ -561,22 +1012,30 @@ Temp:24.3C
       <li>iOS: <em>Bluefruit Connect</em> (Adafruit)</li>
       <li>Android: <em>Serial Bluetooth Terminal</em> または <em>nRF Connect</em></li>
     </ul>
+    PC では Chrome でダッシュボード（<code>arduino/index.html</code>）を開いてもつなげます。
+    ダッシュボードはサービス UUID（Nordic UART）で探すので、名前を変えたあとでも一覧に出ます。
   </li>
-  <li>アプリで <strong>"CosmicRay"</strong> を検索して接続</li>
+  <li>アプリで <strong>"CosmicRay"</strong>（<code>SET_BLENAME</code> で変えた場合はその名前）を検索して接続</li>
   <li>UART / Nordic UART モードを選択</li>
-  <li>イベントログが自動で流れてくる。入力欄からコマンド送信可能</li>
+  <li>イベントログが自動で流れてくる。入力欄からコマンドを送れる</li>
 </ol>
 
 <div class="callout info">
   <strong>送信の仕組み</strong>
-  BLE Notify は 20 バイトごとにチャンク分割して送ります (BLE スタックの制約)。受信側では自動的に
-  結合されるので気にする必要はありません。
+  出力は送信用のバッファに 1 行ずつ積み、<code>loop()</code> で少しずつ送ります。1 回の Notify は MTU − 3 バイト（最大 244 バイト）です。
+  MTU を交渉しない端末では 20 バイトずつになります。1 行が何回かに分かれて届くことがあるので、受信側は改行まで溜めてから 1 行として扱います（汎用アプリは自動で結合します）。
+  BLE の送信バッファが一杯のときは、20 ms 待って送り直します。
+</div>
+<div class="callout info">
+  <strong>コマンドの実行</strong>
+  BLE で受けたコマンドはキューに積み、<code>loop()</code> で実行します。SD の書き込みや DMA の処理とぶつかりません。
+  切断すると 0.5 秒後に広告（アドバタイズ）をやり直します。その間も計数は続きます。広告は 60 秒後から約 1 秒ごとになります（<code>SET_BLE</code>、8.11 節）。
 </div>
 
 <h2 id="serverupload">10. サーバーへのデータ送信</h2>
 
 <p>
-ダッシュボード (<code>v2/index.html</code>) のサイドバー「サーバーへ送信」から、測定イベントを
+ダッシュボード（v2.1 基板は <code>arduino/index.html</code>、v2 基板は <code>cosmic-ray-detector-v2/arduino/v2/index.html</code>）のサイドバー「サーバーへ送信」から、測定イベントを
 測定サーバー (<code>cosmicray-server</code>) へリアルタイム送信できます。
 </p>
 
@@ -586,6 +1045,9 @@ Temp:24.3C
   通信が切れている間もデータを失わないよう、<strong>「保存フォルダを選択」による自動保存を必ず併用してください</strong>。
   送信キューが上限 (50,000 件) を超えた場合、古いものから破棄されます (破棄件数は画面に表示されます)。
   破棄されたイベントもメモリとローカルファイルには残っており、「未送信データを再送」で送り直せます。
+  v2.1 のダッシュボードは、まだ送っていないイベントだけを、送信レート（間引き）の設定に合わせて送り直します。
+  送信済み・サーバーに拒否されたもの・間引いたもの・デモのデータは送りません（サーバーは重複を除かないため）。
+  1 回に積むのは待ちの上限までなので、残りがあればもう一度押してください。
 </div>
 
 <h3>10.1 ページの開き方 (重要)</h3>
@@ -620,7 +1082,7 @@ Temp:24.3C
 </div>
 
 <p>
-最も確実なのは <code>http://localhost</code> で開く方法です。<code>arduino/v2/</code> フォルダで
+最も確実なのは <code>http://localhost</code> で開く方法です。<code>arduino/</code> フォルダ（v2 基板なら <code>cosmic-ray-detector-v2/arduino/v2/</code>）で
 簡易サーバーを起動し、<code>http://localhost:8000/index.html</code> にアクセスしてください。
 </p>
 <pre><code># Python が入っていれば追加インストール不要
@@ -628,9 +1090,12 @@ python -m http.server 8000</code></pre>
 
 <h3>10.2 送信の開始手順</h3>
 <ol>
-  <li><strong>サーバー URL</strong> を入力 (例: <code>http://accel-kitchen.com:3000</code>)</li>
+  <li><strong>サーバー URL</strong> を入力 (例: <code>http://accel-kitchen.com:3000</code>)。
+      v2.1 のダッシュボードは、<code>http://</code> のサーバー（この PC の <code>localhost</code> を除く）にログインするとき確認を出します。
+      パスワードとログインのトークンが暗号化されずに流れ、途中の回線で読めるためです。サーバーが <code>https://</code> に対応したら、そちらを使ってください</li>
   <li><strong>観測局 ID</strong> と <strong>パスワード</strong> を入力。この ID がサーバー上の保存先ディレクトリ名になります</li>
-  <li>必要に応じて<strong>装置ラベル</strong> (1 サイトに複数台ある場合の識別用) と<strong>緯度・経度</strong>を入力</li>
+  <li>必要に応じて<strong>装置ラベル</strong> (1 サイトに複数台ある場合の識別用) と<strong>緯度・経度</strong>を入力。
+      サーバーは位置をログインなしで公開するので、v2.1 のダッシュボードは 0.01°（約 1 km）に丸めて送ります</li>
   <li><strong>送信レート</strong>を選択。回線が細い場合や計数率が高い場合は「10 件に 1 件」などに間引けます
       (間引いてもローカル保存は全件のままです)</li>
   <li><strong>「ログイン」</strong> を押す。成功すると観測局ディレクトリがサーバー側に用意されます</li>
@@ -660,6 +1125,7 @@ python -m http.server 8000</code></pre>
 <div class="callout warn">
   <strong>現行 API では一部の測定値が送信されません</strong>
   サーバー側の取り込み形式が CosmicWatch 用のため、<strong>湿度・気圧・Dig1〜3・Ana1〜3 は送信されません</strong>。
+  v2.1 で増えた 14〜20 列（Base〜Dt3）も同じです。
   これらが必要な場合はローカル保存ファイル (<code>.dat</code> / <code>.csv</code>) を使用してください。
   画面にも送信中は同じ注意が表示されます。
 </div>
@@ -668,8 +1134,8 @@ python -m http.server 8000</code></pre>
   <tbody>
     <tr><td><code>event</code></td><td>Event (通し番号)</td><td>&mdash;</td></tr>
     <tr><td><code>timestamp</code></td><td>PC の壁時計 + デバイスの µs 時計</td><td>ローカル時刻。デバイスの時計で間隔精度を保持</td></tr>
-    <tr><td><code>time</code></td><td>Time[us]</td><td>起動からの経過</td></tr>
-    <tr><td><code>adc</code></td><td>ADC (0&ndash;4095)</td><td>&mdash;</td></tr>
+    <tr><td><code>time</code></td><td>Time[us]</td><td>計測開始からの経過</td></tr>
+    <tr><td><code>adc</code></td><td>ADC (0&ndash;4095)</td><td>v2.1 では整形パルスの高さ（ピーク − ベースライン）</td></tr>
     <tr><td><code>vol</code></td><td>ADC から換算した電圧 [mV]</td><td><strong>計算値であり実測値ではありません</strong></td></tr>
     <tr><td><code>deadtime</code></td><td>Deadtime[us] &divide; 1000</td><td>ms に換算して送信</td></tr>
     <tr><td><code>temp</code></td><td>Temp[C]</td><td>&mdash;</td></tr>
@@ -686,6 +1152,8 @@ python -m http.server 8000</code></pre>
 <p>
 既定ではパスワードは保存されず、タブを開いている間だけメモリ上に保持されます
 (夜間の連続測定中に認証が切れても自動で再ログインできるようにするためです)。
+ログインのトークンも同じで、v2.1 のダッシュボードはチェックを入れたときだけブラウザに残し、入れていなければタブを閉じると消えます
+（v2 のダッシュボードは、チェックに関係なくトークンを残しています）。
 測定終了後は<strong>「ログアウト」</strong>で認証情報を消去してください。
 </p>
 
@@ -716,12 +1184,71 @@ python -m http.server 8000</code></pre>
 <h2 id="troubleshoot">11. トラブルシューティング</h2>
 
 <details>
+  <summary>コンパイルが <code>#error "Tools -&gt; Pin Numbering ..."</code> で止まる</summary>
+  <ul>
+    <li><code>ツール</code> → <code>Pin Numbering</code> → <strong>By GPIO number (legacy)</strong> を選んでください（4.3 節）</li>
+    <li><code>ESP32 Arduino Core 3.x が必要です</code> と出る場合は、ボードマネージャで esp32 を 3.x に上げてください</li>
+  </ul>
+</details>
+
+<details>
   <summary>シリアルに何も出ない / "Booting" が表示されない</summary>
   <ul>
-    <li>ボード種別が <strong>Arduino Nano ESP32</strong> になっているか確認</li>
-    <li><code>USB CDC On Boot</code> が <strong>Enabled</strong> か確認</li>
-    <li>ボーレートを <strong>9600</strong> に合わせる</li>
-    <li>BOOT + RESET で強制ブートローダに入れて再書込</li>
+    <li>ボード種別が <strong>Arduino Nano ESP32</strong>（または USB CDC On Boot = Enabled の ESP32S3 Dev Module）になっているか確認</li>
+    <li>起動直後の行はシリアルモニタを開く前に流れてしまうことがあります。<code>GET_CFG</code> を送って応答があるか確かめてください</li>
+    <li>RESET のダブルタップでブートローダに入れて、書き込み直す（5 章）</li>
+  </ul>
+</details>
+
+<details>
+  <summary><code>### ERROR: MCP4728 (0x60) not found</code> と出る</summary>
+  <ul>
+    <li>MCP4728（U6）のはんだ付けと I²C（A4・A5）を確認してください</li>
+    <li>見つからない間は VTH と ch C を設定できないので、ANALOG モードで動きます。OLED の最下行に <code>DAC?</code> が出ます</li>
+  </ul>
+</details>
+
+<details>
+  <summary>イベントが 1 回も記録されない</summary>
+  <ul>
+    <li><code>GET_VTH</code> が 2000 mV なら、較正が済んでいません。<code>CALIBRATE</code> を送ってください（6.2 節）</li>
+    <li><code>GET_STAT</code> の <code>edges</code> が増えているか見ます。増えていなければ、センサのケーブル（J1・J2）、HV の警告、VTH の高さを確認します</li>
+    <li>DUAL では高さが SIGNAL_THRESHOLD 未満のトリガを捨てます。<code>rejected</code> が増えていれば <code>SET_MODE:DIGITAL</code> で比べてください</li>
+  </ul>
+</details>
+
+<details>
+  <summary>レート (Rate) が異常に高い</summary>
+  <ul>
+    <li>VTH が低すぎてノイズでトリガしている可能性があります。<code>AUTO_VTH</code> を送り直すか、target を下げて（例 <code>AUTO_VTH:20</code>）試してください</li>
+    <li>光漏れがないか確認してください。蓋を開けたまま較正すると VTH が狂います</li>
+    <li>小さいパルスにも Flags の 1（重なり）が多いときは、ノイズかダークパルスが多すぎます。CsI の大きなパルスだけに多いのは、結晶の長い光のためです。<code>SET_PILEUP_MIN:50</code> にしてください（8.6 節）</li>
+    <li>ANALOG モードなら、BLE の広告の雑音かもしれません。<code>SET_BLE:OFF</code> で比べてください（8.11 節）</li>
+  </ul>
+</details>
+
+<details>
+  <summary>OLED に <code>LOW</code> が出る / Flags に 16 が付く</summary>
+  <ul>
+    <li>A0 の静止値が 55 mV 未満です。ゲインを変えた後なら <code>CALIBRATE</code> を送ってください</li>
+    <li><code>ch C is at its maximum</code> の警告が出て A0 が 55 mV に届かないなら、ゲインが低すぎます。R10 で ×30 くらい以上にしてください（3.4 節）</li>
+  </ul>
+</details>
+
+<details>
+  <summary><code>### WARN: HV ... is outside 27-31 V</code> と出る</summary>
+  <ul>
+    <li>テスタで C18 の電圧を測ります。29 V 前後なら分圧の誤差なので、<code>SET_HV_CAL:&lt;測った値&gt;</code> を送ってください</li>
+    <li>大きく違う場合は HV の回路（LT3461 まわり）を確認してください。HV はファームからは止められません</li>
+  </ul>
+</details>
+
+<details>
+  <summary>microSD に書かれない</summary>
+  <ul>
+    <li><code>SD: init failed ...</code> なら、カードが FAT32 か、奥まで入っているかを確認してください</li>
+    <li><code>GET_SD</code> が <code>SD:OFF</code> なら <code>SET_SD:ON</code> を送ります</li>
+    <li>起動後にカードを入れた場合は、カード検出が変わったときにマウントし直します（<code>SD: card detect changed, trying to mount...</code>）</li>
   </ul>
 </details>
 
@@ -729,74 +1256,66 @@ python -m http.server 8000</code></pre>
   <summary>OLED が真っ黒のまま</summary>
   <ul>
     <li>I²C 配線 (SDA=A4, SCL=A5) と電源 (3.3V / GND) を確認</li>
-    <li>OLED アドレスが 0x3C か (一部は 0x3D)</li>
-    <li>コード中の <code>display.begin(SSD1306_SWITCHCAPVCC, 0x3C)</code> を書き換え</li>
+    <li><code>OLED: not found</code> と出ていないか。ファームは 0x3C だけを試します。0x3D の品を使うときは、コード中の <code>display.begin(SSD1306_SWITCHCAPVCC, 0x3C)</code> を書き換えてください</li>
+    <li><code>GET_OLED</code> が <code>OLED:OFF</code> なら <code>SET_OLED:ON</code> を送ります</li>
   </ul>
 </details>
 
 <details>
   <summary>BME280: not found とシリアルに出る</summary>
   <ul>
-    <li>BME280 の I²C アドレスは <strong>0x76 または 0x77</strong>。モジュールの SDO 端子次第</li>
-    <li>プルアップ抵抗が I²C バスに入っているか (通常 OLED 側に実装済み)</li>
+    <li>BME280 の I²C アドレスは <strong>0x76 または 0x77</strong>。ファームは両方を試します</li>
     <li>BME280 ではなく <strong>BMP280</strong> (温度+気圧のみ) の場合は別ライブラリが必要</li>
+    <li>見つからない間、ログの温度・湿度・気圧は <code>nan</code> になります</li>
   </ul>
 </details>
 
 <details>
-  <summary>イベントが 1 回も記録されない</summary>
+  <summary>Dig1〜3 が常に 0</summary>
   <ul>
-    <li>閾値が高すぎる: <code>AUTO_THRESH</code> で再校正</li>
-    <li>コンパレータ出力 (D0) が来ているか、オシロで確認</li>
-    <li>D0 (ESP32-S3 GPIO44) の割込が動作しているか:
-      テストで <code>attachInterrupt</code> 直後に <code>triggerFlag = true</code> を
-      強制セットして単発イベントが出るか確認</li>
+    <li><code>GET_EXT</code> が <code>EXT:ON</code> か確認</li>
+    <li>相手が v1・v2 の基板なら、COIN_OUT が数 ms 遅れます。<code>SET_COIN_WIN:5000</code> などで窓を広げてください</li>
+    <li>入力は 74LVC1G17 で受けていて、3.3 V・5 V のどちらの信号も受けられます。相手の OUT（J3）と自分の IN（J5〜J7）をつないでいるか確認してください</li>
   </ul>
 </details>
 
 <details>
-  <summary>Dig1-3 が常に 0 (または 1)</summary>
+  <summary>Ana1〜3 が常に 0</summary>
   <ul>
-    <li>外部検出器側の出力レベル (3.3V / 5V) とスレッショルド互換性を確認</li>
-    <li>プルアップ/プルダウンの要否を基板回路図で確認。必要ならコード中
-      <code>pinMode(DIG_IN_PINS[i], INPUT_PULLUP);</code> または
-      <code>INPUT_PULLDOWN</code> に変更</li>
-  </ul>
-</details>
-
-<details>
-  <summary>レート (Rate) が異常に高い</summary>
-  <ul>
-    <li>閾値 Duty が低すぎて常時トリガーしている可能性</li>
-    <li>ピークホールドリセットパルス (D8) が効いていない: 配線確認</li>
-    <li>D0 にノイズが乗っている: グラウンド配線を見直し、PWM D2 の周波数を上げる</li>
+    <li>既定（<code>EXT_ANA:0</code>）では ANA_IN を取りません。<code>SET_EXT_ANA:1</code>〜<code>3</code> を送ってください（6.6 節）</li>
   </ul>
 </details>
 
 <h2 id="glossary">12. 用語集</h2>
 <dl>
   <dt><strong>SiPM</strong></dt>
-  <dd>Silicon Photomultiplier。半導体光電子増倍管。微弱な光 (宇宙線のチェレンコフ/シンチレーション光) を検出する素子。</dd>
+  <dd>Silicon Photomultiplier。半導体光電子増倍管。シンチレータの微弱な光を検出する素子。</dd>
 
-  <dt><strong>ピークホールド</strong></dt>
-  <dd>パルス信号のピーク電圧を一時的に保持するアナログ回路。マイコンが落ち着いて ADC で読むための前段。</dd>
+  <dt><strong>整形段</strong></dt>
+  <dd>アンプの速いパルスを、なだらかな山形（ピークまで約 46 µs）に直す回路（U2B）。ADC で取りやすくするための前段。v2 まではピークホールドを使っていた。</dd>
 
-  <dt><strong>コインシデンス</strong></dt>
-  <dd>複数の検出器で同時 (∼μs オーダー) にトリガーが出る現象。宇宙線のような貫通粒子の確度を上げるのに使う。</dd>
+  <dt><strong>VTH</strong></dt>
+  <dd>コンパレータのしきい値。MCP4728 の ch A で作る。アンプの出力がこれを超えるとトリガが掛かる。</dd>
 
-  <dt><strong>Duty</strong></dt>
-  <dd>PWM 信号で HIGH になっている時間の比率。0-255 (8 bit) で表現。Duty × (電源電圧 / 255) ≈ 平均電圧で、コンパレータの閾値生成に使う。</dd>
+  <dt><strong>ベースライン（静止値）</strong></dt>
+  <dd>パルスが無いときの電圧。v2.1 では ch C で +90 mV 持ち上げ、55 mV 以上を保つ。</dd>
+
+  <dt><strong>コインシデンス（同時計数）</strong></dt>
+  <dd>複数の検出器で同時（µs オーダー）にトリガーが出ること。宇宙線のような貫通粒子の確度を上げるのに使う。</dd>
 
   <dt><strong>デッドタイム</strong></dt>
-  <dd>1 イベントの処理中は次のトリガーを取りこぼす時間帯。レート計算の際に<strong>観測時間から差し引く</strong>必要がある。</dd>
+  <dd>次のトリガーを数えられない時間。レート計算の際に<strong>観測時間から差し引く</strong>必要がある。v2.1 では 1 イベント 300 µs と、較正や HV の読み取りで止めた時間の和。</dd>
+
+  <dt><strong>Pin Numbering</strong></dt>
+  <dd>Arduino Nano ESP32 のボード設定。ピンを Arduino の番号で書くか GPIO 番号で書くかを選ぶ。このファームは GPIO 番号（By GPIO number）が必須。</dd>
 
   <dt><strong>BLE / NUS</strong></dt>
   <dd>Bluetooth Low Energy / Nordic UART Service。スマホから無線でシリアル通信するためのプロファイル。</dd>
 </dl>
 
 <footer>
-  <p>Accel Kitchen — Cosmic Ray Detector v2 Firmware Manual</p>
-  <p>このマニュアルは <code>COSMICRAY_DETECTOR_ESP32-S3-Nano-v2.ino</code> に対応しています。</p>
+  <p>Accel Kitchen — Cosmic Ray Detector v2.1 Firmware Manual</p>
+  <p>このマニュアルは <code>COSMICRAY_DETECTOR_ESP32-S3-Nano-v2.1.ino</code>（FW 2.1.0、FMT:3）に対応しています。v2 基板は v2 のフォルダ（<code>cosmic-ray-detector-v2/arduino/v2/</code>）のファームを使ってください。</p>
 </footer>
 
 </div>
