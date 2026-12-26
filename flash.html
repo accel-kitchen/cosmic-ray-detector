@@ -94,6 +94,7 @@
       <b>v2 の基板には使えません。</b>
       <p>v2 と v2.1 は、トリガーやしきい値に使うピンが違います。v2 のファームを v2.1 の基板に、v2.1 のファームを v2 の基板に書き込まないでください。</p>
     </div></div>
+    <p style="margin-bottom:16px">2.1.3 でよくなった点：USB の送信が止まっても、すぐに自分で復帰します。CsI のように光が長く続くシンチレーターで、1 つの信号を「重なり」と数えにくくする設定（<code>SET_PILEUP_MIN:50</code>）と、Bluetooth を切る設定（<code>SET_BLE:OFF</code>）が増えました。増幅の倍率は起動のたびに測り直します。</p>
     <esp-web-install-button manifest="firmware/manifest-v21.json">
       <button slot="activate" class="btn btn-primary" type="button">
         <svg class="i"><use href="#i-chip"/></svg>v2.1 の書き込みを始める
