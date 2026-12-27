@@ -75,7 +75,7 @@
 // コンソールはこの 2 つを比べて、基板のファームが古ければ知らせる。
 static constexpr const char* FW_VERSION = "2.0.0";
 static constexpr const char* FW_BOARD   = "v2";
-static constexpr const char* FW_BUILD   = "2026-12-26";
+static constexpr const char* FW_BUILD   = "2026-12-27";
 
 // ==========================================
 //   設定
@@ -126,8 +126,11 @@ static constexpr int      GPS_RMC_SEC_OFFSET = 0;
 // "### PPS" を出す間隔 [s]。UTC の秒がこの倍数のときだけ出す (1 行 約 35 バイト)。
 static constexpr uint32_t GPS_MARK_INTERVAL_S = 10;
 static constexpr uint32_t GPS_INFO_INTERVAL_S = 60;     // "### GPS" (位置) を出す間隔 [s]
-// PPS から RMC 受信までがこの時間を超えたら対応づけない (次の PPS と取り違えて 1 秒ずれるのを防ぐ)。
-static constexpr uint64_t GPS_ASSOC_MAX_US = 800000;
+// 秒と PPS の対応づけは GGA で行う。GT-502MGG-N の 1 秒ぶんの出力は GGA (PPS の 0.3〜0.5 秒後) で始まり、
+// RMC はいちばん後ろ (1.2〜1.4 秒後 = 次の PPS より後) に届く (2026-12-27 実測)。RMC は日付にだけ使う。
+// 時刻の文は自分の秒の PPS より前には届かないので、遅れた文は秒を小さく見せるだけになる。
+// そこで PPS が 1 秒間隔で続いている間は、対応づけが古い秒へ戻る文を捨てる。
+static constexpr uint64_t GPS_ASSOC_MAX_US = 1500000;   // PPS からこれより後は、PPS が止まったとみなす
 
 // OLED設定
 #define SCREEN_WIDTH 128
@@ -420,6 +423,7 @@ static portMUX_TYPE ppsMux = portMUX_INITIALIZER_UNLOCKED;
 static volatile uint64_t ppsTimeUs = 0;   // 直近の PPS エッジ (esp_timer の µs)
 static volatile uint64_t ppsPrevTimeUs = 0; // その 1 つ前のエッジ (イベントより後に PPS が来た場合と、PPS 間隔の算出に使う)
 static volatile uint32_t ppsCount  = 0;   // PPS エッジの総数
+static volatile uint32_t ppsBreaks = 0;   // 間隔が 1 秒でなかった回数 (抜け・ノイズ・停止のあと)
 
 static bool     gpsSeen = false;          // チェックサムの合う NMEA を 1 行でも受けた
 static bool     gpsValid = false;         // 直近の RMC のステータスが A (有効)
@@ -430,6 +434,7 @@ static float    gpsAlt = NAN;
 static bool     gpsAnchored = false;      // PPS の通し番号と UTC 秒を結びつけられた
 static uint32_t gpsAnchorCount = 0;       // 結びつけに使った PPS の通し番号
 static uint32_t gpsAnchorEpoch = 0;       // その PPS の UTC (unix 秒)
+static uint32_t gpsAnchorBreaks = 0;      // 結びつけたときの ppsBreaks
 static uint32_t gpsEpoch = 0;             // 直近の有効な RMC の UTC (unix 秒)
 static uint32_t gpsLinesOk = 0, gpsLinesBad = 0;
 static uint32_t gpsSyncCount = 0;         // PPS と RMC を対応づけられた回数
@@ -2369,6 +2374,7 @@ uint64_t micros64() {
 void IRAM_ATTR onPpsISR() {
   const uint64_t t = (uint64_t)esp_timer_get_time();
   portENTER_CRITICAL_ISR(&ppsMux);
+  if (ppsCount && (t - ppsTimeUs < 900000ULL || t - ppsTimeUs > 1100000ULL)) ppsBreaks = ppsBreaks + 1;
   ppsPrevTimeUs = ppsTimeUs;
   ppsTimeUs = t;
   ppsCount = ppsCount + 1;
@@ -2397,7 +2403,7 @@ static void gpsResetState() {
   gpsForceMark = true; gpsInfoLogged = false; gpsBacklog = false;
   portENTER_CRITICAL(&ppsMux);
   ppsTimeUs = 0; ppsPrevTimeUs = 0; ppsCount = 0;
-  gpsAnchored = false; gpsAnchorCount = 0; gpsAnchorEpoch = 0;
+  gpsAnchored = false; gpsAnchorCount = 0; gpsAnchorEpoch = 0; gpsAnchorBreaks = 0; ppsBreaks = 0;
   portEXIT_CRITICAL(&ppsMux);
 }
 
@@ -2530,26 +2536,29 @@ static double gpsDegrees(const char* v, const char* hemi) {
   return r;
 }
 
-// RMC の UTC 秒を、直近の PPS エッジに対応づけて印を出す。
+// 文の UTC 秒を、直近の PPS エッジに対応づけて印を出す。
 static void gpsSync(uint32_t sentenceEpoch, bool fresh) {
   const uint64_t nowUs = (uint64_t)esp_timer_get_time();
   uint64_t pt;
-  uint32_t pc;
+  uint32_t pc, br;
   portENTER_CRITICAL(&ppsMux);
   pt = ppsTimeUs;
   pc = ppsCount;
+  br = ppsBreaks;
   portEXIT_CRITICAL(&ppsMux);
 
   const uint32_t utc = sentenceEpoch + (uint32_t)GPS_RMC_SEC_OFFSET;
-  gpsEpoch = utc;
-  // 古いバイトを読んでいる最中 (fresh=false) や、PPS が無い / 使用済み / 遠すぎるときは
-  // 対応づけない。誤って 1 秒ずらすより、印を 1 本飛ばすほうが安全。
+  // 古いバイトを読んでいる最中 (fresh=false) や、PPS が無い / 使用済み / 止まっているときは対応づけない。
   if (!fresh || pc == 0 || pc == gpsMarkedPpsCount) return;
   if (nowUs < pt || nowUs - pt > GPS_ASSOC_MAX_US) return;
+  // PPS が続いている間に、この PPS の秒が今の対応づけより前になる文は、次の PPS より後に届いた遅い文。
+  if (gpsAnchored && br == gpsAnchorBreaks &&
+      (int32_t)(utc - (gpsAnchorEpoch + (pc - gpsAnchorCount))) < 0) return;
   gpsMarkedPpsCount = pc;
   gpsSyncCount++;
   gpsAnchorCount = pc;
   gpsAnchorEpoch = utc;
+  gpsAnchorBreaks = br;
   gpsAnchored = true;
 
   char buf[120];
@@ -2600,11 +2609,20 @@ static void gpsHandleLine(char* line, bool fresh) {
     const int hh = gpsTwoDigits(t), mi = gpsTwoDigits(t + 2), ss = gpsTwoDigits(t + 4);
     const int dd = gpsTwoDigits(d), mo = gpsTwoDigits(d + 2), yy = gpsTwoDigits(d + 4);
     if (hh < 0 || mi < 0 || ss < 0 || dd < 1 || mo < 1 || mo > 12 || yy < 0) return;
-    gpsSync(gpsToEpoch(2000 + yy, mo, dd, hh, mi, ss), fresh);
+    gpsEpoch = gpsToEpoch(2000 + yy, mo, dd, hh, mi, ss);
   } else if (strcmp(type, "GGA") == 0 && nf >= 10) {
     gpsFixQuality = atoi(f[6]);
     gpsSats = atoi(f[7]);
     gpsAlt = f[9][0] ? (float)atof(f[9]) : NAN;
+    // GGA には日付が無いので、直前の RMC にいちばん近い日を選ぶ (0 時をまたいでもよい)。
+    const char* t = f[1];
+    if (!gpsValid || gpsFixQuality == 0 || gpsEpoch == 0 || strlen(t) < 6) return;
+    const int hh = gpsTwoDigits(t), mi = gpsTwoDigits(t + 2), ss = gpsTwoDigits(t + 4);
+    if (hh < 0 || mi < 0 || ss < 0) return;
+    uint32_t utc = gpsEpoch - (gpsEpoch % 86400UL) + (uint32_t)(hh * 3600 + mi * 60 + ss);
+    if ((int32_t)(utc - gpsEpoch) > 43200) utc -= 86400UL;
+    if ((int32_t)(gpsEpoch - utc) > 43200) utc += 86400UL;
+    gpsSync(utc, fresh);
   }
 }
 
