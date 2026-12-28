@@ -109,6 +109,8 @@ const TEXT = {
     unloadUnsaved: 'まだ保存していないイベントがあります。',
     resetConfirm2: '基板の計数・時刻・デッドタイムを 0 に戻し、このページの集計（波高分布・計数率の移り変わり・最近のイベント）も消します。受け取ったログの行は消さず、新しい見出しの行が続きます（SD のファイルも同じ）。よいですか？',
     chCount: '数', chRate: '計数率', chMean: '平均の波高', chOff: 'トリガーに使っていない',
+    fmLay: 'SiPM の置き方', fmLaySide: '4 面（向かい合わせ）', fmLayC1: '下の四隅：CH1 が左上', fmLayC2: '下の四隅：CH2 が左上', fmRL: '右 − 左', fmTB: '上 − 下',
+    fmNoteCorner: '下の四隅から読む検出器用。上から見て、「CH1 が左上」は 左上 CH1・右上 CH2・左下 CH3・右下 CH4、「CH2 が左上」は 左上 CH2・右上 CH1・左下 CH3・右下 CH4。横は (右の 2 つ − 左の 2 つ) / 4 つの合計、縦は (上の 2 つ − 下の 2 つ) / 合計で、下限は 4 つの合計にかかる。飽和・重なりのあるイベントは入れない。向き（回転・裏返し）は、位置の分かる線源で確かめる。',
     fmTitle: '位置の分布図', fmShown: '図に入れた件数', fmMode: '座標', fmModeSum: '4 つの合計で割る', fmModePair: '向かい合う組ごとに割る', fmMin: '波高の下限', fmWin: '範囲', fmWinAll: '始めから全部', fmWin1: '直近 1 分', fmWin5: '直近 5 分', fmBins: '細かさ', fmLogC: '色を対数に', fmClear: '分布図だけ消す',
     fmNote: '4 面から読む検出器用（CH1 の向かいが CH3、CH2 の向かいが CH4）。1 イベントが 1 点で、明るい側のチャンネルへ寄る。「4 つの合計で割る」は (CH1 − CH3) / 合計 と (CH2 − CH4) / 合計 で、下限は 4 つの合計にかかる。「組ごとに割る」は (CH1 − CH3) / (CH1 + CH3) と (CH2 − CH4) / (CH2 + CH4) で、下限は両方の組の和にかかる（光が 4 面に届くようになってから使う）。飽和・重なりのあるイベントは入れない。上下左右はチャンネルの並びで、実物とは裏返しのことがある。',
     fmInfo: '{n} 件を表示（除外: 飽和・重なり {b}、下限以下 {l}）', fmAt: ' · 横 {x}、縦 {y}: {c} 件', fmWait: 'イベントを待っています', fmCap: ' · 新しい {k} 件だけを保持',
@@ -273,6 +275,8 @@ const TEXT = {
     unloadUnsaved: 'Some events have not been saved yet.',
     resetConfirm2: 'Set the board\'s event count, time and dead time to 0 and clear this page\'s statistics (histograms, rate history, latest events)? The received log lines are kept; new header lines follow (as on the SD card).',
     chCount: 'Count', chRate: 'Rate', chMean: 'Mean height', chOff: 'not used for triggering',
+    fmLay: 'SiPM layout', fmLaySide: 'four sides (opposite)', fmLayC1: 'corners, CH1 top left', fmLayC2: 'corners, CH2 top left', fmRL: 'right - left', fmTB: 'top - bottom',
+    fmNoteCorner: 'For a detector read by four heads at the corners below. Seen from above, "CH1 top left" is CH1 top left, CH2 top right, CH3 bottom left, CH4 bottom right; "CH2 top left" is CH2 top left, CH1 top right, CH3 bottom left, CH4 bottom right. Across: (right two - left two) / sum of four; up: (top two - bottom two) / sum; the lower limit applies to the sum of four. Saturated and overlapping events are left out. Check the orientation (rotation, mirror) with a source at a known place.',
     fmTitle: 'Position map', fmShown: 'Events in the map', fmMode: 'Coordinates', fmModeSum: 'divide by the sum of four', fmModePair: 'divide by each opposite pair', fmMin: 'Lower limit', fmWin: 'Range', fmWinAll: 'whole run', fmWin1: 'last 1 min', fmWin5: 'last 5 min', fmBins: 'Bins', fmLogC: 'Log colour', fmClear: 'Clear map',
     fmNote: 'For a detector read from four sides (CH1 opposite CH3, CH2 opposite CH4). One event = one point, pulled towards the brighter channel. "Sum of four": (CH1 - CH3) / sum and (CH2 - CH4) / sum, the limit applies to the sum of four. "Each opposite pair": (CH1 - CH3) / (CH1 + CH3) and (CH2 - CH4) / (CH2 + CH4), the limit applies to both pair sums (for use once light reaches all four sides). Saturated and overlapping events are left out. The orientation follows the channel order and can be a mirror image of the real block.',
     fmInfo: '{n} events shown (left out: saturated / overlapping {b}, below the limit {l})', fmAt: ' · x {x}, y {y}: {c} events', fmWait: 'Waiting for events', fmCap: ' · only the latest {k} events are kept',
@@ -1621,8 +1625,10 @@ const newHist = () => [0, 1, 2, 3].map(() => [0, 1, 2, 3].map(() => new Uint32Ar
 // (or a time window is on) and only extended by the new events otherwise.
 const FM_CAP = 300000, FM_R = 1.15;
 const newFlood = () => ({ h: new Int16Array(FM_CAP * 4), f: new Uint8Array(FM_CAP), t: new Float64Array(FM_CAP), n: 0, grid: null, key: '', done: 0, used: 0, bad: 0, low: 0 });
-function floodXY(a, b, c, d, mode, lim) {  // heights of CH1..CH4 -> [x, y], or null below the limit (same definition as firmware/fourch flood.py)
+const FM_CORNERS = { c1234: [1, 2, 3, 4], c2134: [2, 1, 3, 4] };   // heads under the block: the CH at top left, top right, bottom left, bottom right (seen from above)
+function floodXY(a, b, c, d, mode, lim, lay) {  // heights of CH1..CH4 -> [x, y], or null below the limit ('side': same definition as firmware/fourch flood.py)
   const s13 = a + c, s24 = b + d, s = s13 + s24;
+  if (lay === 'c1234' || lay === 'c2134') return s > lim && s > 0 ? [(lay === 'c1234' ? s24 - s13 : a + d - b - c) / s, (a + b - c - d) / s] : null;
   if (mode === 'pair') return s13 > lim && s24 > lim ? [(a - c) / s13, (b - d) / s24] : null;
   return s > lim && s > 0 ? [(a - c) / s, (b - d) / s] : null;
 }
@@ -2259,20 +2265,20 @@ const VIR = [[68, 1, 84], [72, 40, 120], [62, 74, 137], [49, 104, 142], [38, 130
 function virCol(u) { const x = clamp(u, 0, 1) * (VIR.length - 1), i = Math.min(VIR.length - 2, Math.floor(x)), f = x - i; return `rgb(${VIR[i].map((v, k) => Math.round(v + (VIR[i + 1][k] - v) * f)).join(',')})`; }
 let fmGeo = null, fmHover = null;
 function floodGrid(R) {
-  const M = R.fm, mode = $('fmMode').value, lim = FM_LIM[mode], nb = +$('fmBins').value, win = +$('fmWin').value * 1e6, noTest = $('mNoTest').checked;
-  const key = [mode, lim, nb, win, noTest].join();
+  const M = R.fm, lay = $('fmLayout')?.value || 'side', mode = lay === 'side' ? $('fmMode').value : 'sum', lim = FM_LIM[mode], nb = +$('fmBins').value, win = +$('fmWin').value * 1e6, noTest = $('mNoTest').checked;
+  const key = [mode, lim, nb, win, noTest, lay].join();
   if (key !== M.key || win || M.n > FM_CAP) { M.key = key; M.grid = new Uint32Array(nb * nb); M.done = Math.max(0, M.n - FM_CAP); M.used = M.bad = M.low = 0; }
   const from = win ? (R.lastEvAbs || 0) - win : -Infinity;
   for (; M.done < M.n; M.done++) {
     const k = M.done % FM_CAP, f = M.f[k];
     if (M.t[k] < from || (noTest && f & 2)) continue;
     if (f & 1) { M.bad++; continue; }
-    const q = floodXY(M.h[k * 4], M.h[k * 4 + 1], M.h[k * 4 + 2], M.h[k * 4 + 3], mode, lim);
+    const q = floodXY(M.h[k * 4], M.h[k * 4 + 1], M.h[k * 4 + 2], M.h[k * 4 + 3], mode, lim, lay);
     if (!q) { M.low++; continue; }
     M.used++;
     const i = floodBin(q[0], nb), l = floodBin(q[1], nb); if (i >= 0 && l >= 0) M.grid[l * nb + i]++;
   }
-  return { M, nb, mode };
+  return { M, nb, mode, lay };
 }
 function renderMap() {                     // the 位置 tab: the map and four numbers of the same run
   const R = S.run, T = classesT(), tm = runTimes(R), N = sumT(R.nEv, T), live = tm && !R.brk.length ? tm.live : 0;   // no rate when the live time does not fit the lines (see renderMeas)
@@ -2284,7 +2290,7 @@ function renderMap() {                     // the 位置 tab: the map and four n
 }
 function drawFlood() {
   const { g, W, H } = canvasCtx($('flood')); if (!W || !S.run) return;
-  const { M, nb, mode } = floodGrid(S.run), pl = 54, pt = 12, pb = 40, side = Math.min(W - pl - 74, H - pt - pb), cw = side / nb, ink = '#6E6776', log = $('fmLog').checked;
+  const { M, nb, mode, lay } = floodGrid(S.run), corner = FM_CORNERS[lay], pl = 54, pt = 12, pb = 40, side = Math.min(W - pl - 74, H - pt - pb), cw = side / nb, ink = '#6E6776', log = $('fmLog').checked;
   fmGeo = { pl, pt, side, nb };
   let max = 0; for (const v of M.grid) if (v > max) max = v;
   g.fillStyle = '#fff'; g.fillRect(pl, pt, side, side);
@@ -2300,9 +2306,14 @@ function drawFlood() {
     g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText(v.toFixed(1), pl - 6, pt + side - P(v));
   }
   g.font = '12px "Noto Sans JP", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top';
-  g.fillText(`← CH3    (CH1 − CH3) / ${mode === 'pair' ? '(CH1 + CH3)' : 'Σ'}    CH1 →`, pl + side / 2, pt + side + 21);
+  const cn = i => 'CH' + corner[i];            // corner: 0 top left, 1 top right, 2 bottom left, 3 bottom right
+  g.fillText(corner ? `← ${cn(0)}・${cn(2)}    (${t('fmRL')}) / Σ    ${cn(1)}・${cn(3)} →` : `← CH3    (CH1 − CH3) / ${mode === 'pair' ? '(CH1 + CH3)' : 'Σ'}    CH1 →`, pl + side / 2, pt + side + 21);
   g.save(); g.translate(12, pt + side / 2); g.rotate(-Math.PI / 2); g.textBaseline = 'middle';
-  g.fillText(`← CH4    (CH2 − CH4) / ${mode === 'pair' ? '(CH2 + CH4)' : 'Σ'}    CH2 →`, 0, 0); g.restore();
+  g.fillText(corner ? `← ${cn(2)}・${cn(3)}    (${t('fmTB')}) / Σ    ${cn(0)}・${cn(1)} →` : `← CH4    (CH2 − CH4) / ${mode === 'pair' ? '(CH2 + CH4)' : 'Σ'}    CH2 →`, 0, 0); g.restore();
+  if (corner) for (let i = 0; i < 4; i++) {   // name the corners inside the frame
+    g.fillStyle = ink; g.textAlign = i % 2 ? 'right' : 'left'; g.textBaseline = i < 2 ? 'top' : 'bottom';
+    g.fillText(cn(i), i % 2 ? pl + side - 6 : pl + 6, i < 2 ? pt + 5 : pt + side - 5);
+  }
   if (max) {                               // colour scale: events per bin
     const bx = pl + side + 14; for (let i = 0; i < side; i++) { g.fillStyle = virCol(1 - i / side); g.fillRect(bx, pt + i, 12, 1.5); }
     g.fillStyle = ink; g.font = '11px "IBM Plex Mono", Consolas, monospace'; g.textAlign = 'left';
@@ -2321,7 +2332,8 @@ function saveFloodPng() {
   const k = c.width / c.clientWidth, o = document.createElement('canvas'), d = new Date(); o.width = c.width; o.height = c.height + 26 * k;
   const g = o.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, o.width, o.height); g.drawImage(c, 0, 26 * k);
   g.fillStyle = '#2A2730'; g.font = `${Math.round(12 * k)}px "Noto Sans JP", sans-serif`; g.textBaseline = 'middle';
-  g.fillText(`${isDemo() ? 'DEMO · ' : ''}${t('fmTitle')} · N ${S.run.fm.used} · ${t('fmMin')} ${FM_LIM[$('fmMode').value]} · ${fmtWhen(d.toISOString())}`, 10 * k, 14 * k);
+  const lay = $('fmLayout').value === 'side' ? '' : ` · ${t($('fmLayout').value === 'c1234' ? 'fmLayC1' : 'fmLayC2')}`;
+  g.fillText(`${isDemo() ? 'DEMO · ' : ''}${t('fmTitle')}${lay} · N ${S.run.fm.used} · ${t('fmMin')} ${FM_LIM[$('fmMode').value]} · ${fmtWhen(d.toISOString())}`, 10 * k, 14 * k);
   o.toBlob(b => { if (b) download(`CosmicRay4ch_map_${isDemo() ? 'DEMO_' : ''}${fileStamp(d)}.png`, b); }, 'image/png');
 }
 const LC_COL = [...CH_COLORS, '#2A2730', '#B8860B'];
@@ -3264,6 +3276,15 @@ function init() {
   for (const id of ['fmWin', 'fmBins', 'fmLog']) $(id).onchange = renderMap;
   $('fmMode').onchange = () => { $('fmMin').value = FM_LIM[$('fmMode').value]; renderMap(); };
   $('fmMin').onchange = () => { const v = clamp(Math.round(+$('fmMin').value || 0), 0, 16000); $('fmMin').value = v; FM_LIM[$('fmMode').value] = v; renderMap(); };
+  const fmLayoutApply = () => {            // the four-corner layouts have one definition only (sum of four); the note below follows the layout
+    const corner = $('fmLayout').value !== 'side', n = $('fmNote');
+    if (corner) $('fmMode').value = 'sum';
+    $('fmMode').disabled = corner; $('fmMin').value = FM_LIM[$('fmMode').value];
+    n.dataset.t = corner ? 'fmNoteCorner' : 'fmNote'; n.textContent = t(n.dataset.t);
+  };
+  try { const v = localStorage.getItem('f4fmLayout'); if (v === 'side' || FM_CORNERS[v]) $('fmLayout').value = v; } catch (_) {}
+  fmLayoutApply();
+  $('fmLayout').onchange = () => { try { localStorage.setItem('f4fmLayout', $('fmLayout').value); } catch (_) {} fmLayoutApply(); renderMap(); };
   $('fmClear').onclick = () => { S.run.fm = newFlood(); renderMap(); };
   $('fmPng').onclick = saveFloodPng;
   $('flood').addEventListener('pointermove', e => { const r = $('flood').getBoundingClientRect(); fmHover = [e.clientX - r.left, e.clientY - r.top]; drawFlood(); });

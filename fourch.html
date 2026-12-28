@@ -153,6 +153,7 @@
           <div><span data-t="stRate">全体の計数率</span><b class="num" id="fmRate">--</b></div>
           <div><span data-t="stElapsed">経過</span><b class="num" id="fmEl">--</b></div>
         </div>
+        <label><span data-t="fmLay">SiPM の置き方</span><select id="fmLayout"><option value="side" data-t="fmLaySide">4 面（向かい合わせ）</option><option value="c1234" data-t="fmLayC1">下の四隅：CH1 が左上</option><option value="c2134" data-t="fmLayC2">下の四隅：CH2 が左上</option></select></label>
         <label><span data-t="fmMode">座標</span><select id="fmMode"><option value="sum" data-t="fmModeSum">4 つの合計で割る</option><option value="pair" data-t="fmModePair">向かい合う組ごとに割る</option></select></label>
         <label><span data-t="fmMin">波高の下限</span><input type="number" id="fmMin" min="0" max="16000" step="100" value="1500"></label>
         <label><span data-t="fmWin">範囲</span><select id="fmWin"><option value="0" data-t="fmWinAll">始めから全部</option><option value="60" data-t="fmWin1">直近 1 分</option><option value="300" data-t="fmWin5">直近 5 分</option></select></label>
@@ -164,7 +165,7 @@
           <button type="button" class="btn btn-line btn-sm" id="fmPng" data-t="hPng">PNG を保存</button>
         </div>
         <p class="f4-hint" id="fmInfo" aria-live="off"></p>
-        <p class="f4-hint" data-t="fmNote"></p>
+        <p class="f4-hint" id="fmNote" data-t="fmNote"></p>
       </div>
     </div>
   </div>
@@ -376,6 +377,6 @@
   <div class="f4-recbtn"><button type="button" class="btn btn-line" id="recCancel" data-t="recCancel"></button><button type="button" class="btn btn-primary" id="recGo" data-t="recGo"></button></div>
 </dialog>
 
-<script src="assets/js/fourch.js?v=20261226c"></script>
+<script src="assets/js/fourch.js?v=20261228a"></script>
 </body>
 </html>
