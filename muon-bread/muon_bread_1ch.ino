@@ -42,7 +42,7 @@
 #error "ツール → USB CDC On Boot を Enabled にしてください（Disabled だと USB に何も出ません）。"
 #endif
 
-static const char *FW_VERSION = "1.2.0";
+static const char *FW_VERSION = "1.2.1";
 static const char *FW_BUILD = "2026-12-29";
 
 // 「ESP32S3 Dev Module」では GPIO の番号、「Arduino Nano ESP32」では Arduino 式の番号（D2 = 2）になる
@@ -373,7 +373,7 @@ void wiringCheck() {
 const int SC_PRE = 32, SC_POST = 128, SC_N = SC_PRE + 1 + SC_POST;
 const uint32_t SC_FS_HZ = 83333;           // 全部の入力の合計。1 入力なら 12 us ごと、2 入力なら 24 us ごと
 const size_t SC_RING = 2048;
-const int SC_SETTLE = 512;                 // 開き始めに基線を測る点数。この間は PEAK を空にしたままにする
+const int SC_SETTLE = 512, SC_SKIP = 128;  // 開き始めに基線を測る点数。初めの SC_SKIP 点は、空にした直後なので使わない
 const uint32_t SC_PEAK_RESET_US = 10000;   // 何も取り込んでいないとき、この間隔で PEAK を空にする
 
 adc_continuous_handle_t scAdc = nullptr;
@@ -441,7 +441,7 @@ bool scopeAdcStart() {
   scSync = false;
   scPendSlot = -1;
   scArmedMs = scDataMs = millis();
-  digitalWrite(PIN_RST, LOW);              // 基線を測り終えたら離す
+  resetPeak();                             // 基線は、空にして離したあとの落ち着いた値（空にしている最中の値ではない）
   return true;
 }
 
@@ -518,24 +518,19 @@ void scopeSample(int slot, uint16_t raw) {
   scRing[slot][g % SC_RING] = raw;
   const float v = scopeMv(ch, raw);
   if (g < SC_SETTLE) {
-    scBaseSum[ch] += v;
-    if (g == SC_SETTLE - 1) {
-      scBase[ch] = scBaseSum[ch] / SC_SETTLE;
-      if (slot == scSlots - 1) {
-        digitalWrite(PIN_RST, HIGH);
-        lastResetUs = esp_timer_get_time();
-      }
-    }
+    if (g >= SC_SKIP) scBaseSum[ch] += v;
+    if (g == SC_SETTLE - 1) scBase[ch] = scBaseSum[ch] / (SC_SETTLE - SC_SKIP);
     return;
   }
-  if (ch == 0) scBase[0] += v > scBase[0] ? 0.02f : -0.02f;   // SIG の基線はゆっくり追いかける
+  // 基線はゆっくり追いかける。同じ幅で上下させるので中央値に寄り、短い落ち込みやパルスには引かれない
+  scBase[ch] += v > scBase[ch] ? 0.02f : -0.02f;
   if (scFree || scPendSlot >= 0) return;
   const float dev = v - scBase[ch], level = ch ? thrMv : scSigLevel;
   if (!scArmed[ch]) {
     if (dev <= level - scRearm) {
       scArmed[ch] = true;
       scArmedMs = millis();
-    } else if (ch == 1 && millis() - scArmedMs > 500) scBase[1] = v;   // 戻らない = 基線が動いた
+    }
     return;
   }
   if (dev <= level) return;
