@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@600;700&display=swap">
-  <link rel="stylesheet" href="assets/css/console.css?v=20270101">
+  <link rel="stylesheet" href="assets/css/console.css?v=20270109">
 </head>
 <body data-view="model">
 
@@ -613,6 +613,16 @@
         <div><dt data-i18n="scope.fps">波形/秒</dt><dd class="num" id="scopeFps">0.0</dd></div>
         <div><dt data-i18n="scope.bad">壊れた行</dt><dd class="num" id="scopeBad">0</dd></div>
       </dl>
+      <div class="gain-live">
+        <h3 data-i18n="gain.title">ゲイン調整の見張り</h3>
+        <dl class="gain-vals">
+          <div><dt data-i18n="gain.base">基準線 [ADC]</dt><dd class="num" id="gainBase">--</dd><dd class="gain-was" id="gainBaseWas"></dd></div>
+          <div><dt data-i18n="gain.noise">雑音 [ADC]</dt><dd class="num" id="gainSd">--</dd><dd class="gain-was" id="gainSdWas"></dd></div>
+          <div><dt data-i18n="gain.rate">件/秒（直近 10 秒）</dt><dd class="num" id="gainRate">--</dd><dd class="gain-was" id="gainRateWas"></dd></div>
+        </dl>
+        <div class="gain-actions"><button type="button" class="btn btn-line btn-sm" id="gainKeep" data-i18n="gain.keep">今の値を覚える</button><button type="button" class="btn btn-line btn-sm" id="gainDrop" data-i18n="gain.drop">覚えた値を消す</button><span id="gainWhen"></span></div>
+        <p data-i18n="gain.note">直近 3 秒の波形から計算した値です。</p>
+      </div>
       <details class="scope-about">
         <summary><span data-i18n="scope.about">このモードについて</span><svg class="i"><use href="#i-chevron"/></svg></summary>
         <p data-i18n="scope.desc"></p>
@@ -1223,11 +1233,12 @@
   <p class="pop-body" id="popBody"></p>
 </div>
 
-<script src="assets/js/i18n.js?v=20270108"></script>
+<script src="assets/js/i18n.js?v=20270109"></script>
 <script src="assets/js/core.js?v=20270108"></script>
 <script src="assets/js/charts.js?v=20261223"></script>
 <script src="assets/js/ui.js?v=20270108"></script>
 <script src="assets/js/meter.js?v=20270101"></script>
+<script src="assets/js/gain.js?v=20270109"></script>
 <script src="assets/js/compare.js?v=20270101"></script>
 <script src="assets/js/desktop.js?v=20261231"></script>
 </body>
