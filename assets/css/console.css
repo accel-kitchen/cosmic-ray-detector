@@ -443,6 +443,8 @@ body[data-model="otama"] [data-hide-otama] { display: none !important; }
 }
 .pre-folder-done { display: flex; gap: 5px; align-items: flex-start; margin-top: 6px; color: var(--signal-ink); font-weight: 500; }
 .pre-folder-done .i { width: 16px; height: 16px; margin-top: 2px; }
+.model-other { margin-top: 24px; }
+.model-other .btn { text-decoration: none; white-space: normal; }
 .connect-note { margin-top: 28px; font-size: 12.5px; color: var(--ink-3); }
 
 /* ===== 2. Measure view ===== */
