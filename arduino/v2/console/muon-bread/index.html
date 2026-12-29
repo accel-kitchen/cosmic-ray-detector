@@ -144,6 +144,24 @@ dialog h2 { font: 700 21px var(--f-disp); margin-bottom: 6px; }
 #tip { position: fixed; z-index: 20; pointer-events: none; background: var(--ink); color: var(--paper); border-radius: 4px; padding: 6px 10px; font-size: 12px; line-height: 1.5; white-space: pre; }
 #tip b { font: 500 14px var(--f-num); }
 
+/* 波形（オシロスコープ） */
+.page.scope { grid-template-columns: minmax(0, 1fr); }
+.page.scope .rail { display: none; }
+.sc-state { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.sc-state i { width: 10px; height: 10px; background: var(--ink-4); }
+.sc-state.on { color: var(--coral-2); }
+.sc-state.on i { background: var(--coral); }
+.seg { display: inline-flex; border: 1px solid var(--rule-strong); border-radius: 4px; overflow: hidden; }
+.seg button { border: 0; background: var(--field); min-height: 34px; padding: 0 12px; cursor: pointer; color: var(--ink-3); white-space: nowrap; }
+.seg button + button { border-left: 1px solid var(--rule-strong); }
+.seg button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+.sc-tools { font-size: 13px; color: var(--ink-2); gap: 10px 18px; }
+.sc-tools input[type=number] { width: 72px; height: 34px; margin: 0 4px; }
+#cvScope { height: 440px; touch-action: pan-x; }
+.about { margin-top: 14px; font-size: 13px; color: var(--ink-2); max-width: 60em; }
+.about summary { cursor: pointer; }
+.about p { margin-top: 8px; }
+
 @media (max-width: 1080px) { .charts { grid-template-columns: 1fr; } }
 @media (max-width: 860px) {
   .page { grid-template-columns: 1fr; } .rail { border-left: 0; border-top: 1px solid var(--rule); }
@@ -193,6 +211,7 @@ dialog h2 { font: 700 21px var(--f-disp); margin-bottom: 6px; }
       <button role="tab" data-tab="wall" aria-selected="false">しきい値</button>
       <button role="tab" data-tab="check" aria-selected="false">点検</button>
       <button role="tab" data-tab="wire" aria-selected="false">配線</button>
+      <button role="tab" data-tab="scope" aria-selected="false">波形</button>
     </div>
 
     <section class="pane" id="tab-count" role="tabpanel">
@@ -275,6 +294,36 @@ dialog h2 { font: 700 21px var(--f-disp); margin-bottom: 6px; }
       <div class="tw"><table><thead><tr><th>測る所</th><th>穴</th><th>正常</th></tr></thead><tbody id="wTbl"></tbody></table></div>
       <p class="cap">SiPM へ行く電圧を測るときは、約 27 V です。プローブの先で隣の穴とつながないようにしてください。</p>
     </section>
+    <section class="pane" id="tab-scope" role="tabpanel" hidden>
+      <p class="sc-state" id="scState"><i></i><span id="scStateText"></span></p>
+      <p class="cap">この欄は、本物の信号をトリガーで撮る確認がまだです。</p>
+      <p class="hint" id="scOld" hidden>Nano のスケッチが古いため、波形は出せません。新しい muon_bread_1ch.ino（1.2.0 以降）を書き込んでください。</p>
+      <div class="ctrl sc-tools">
+        <span>入力 <span class="seg" id="scCh" role="group" aria-label="見る入力"><button data-ch="1" aria-pressed="true">PEAK（A1）</button><button data-ch="0" aria-pressed="true">SIG（A0）</button></span></span>
+        <span class="seg" id="scTrig" role="group" aria-label="撮り方"><button data-trig="NORMAL" aria-pressed="true">トリガー</button><button data-trig="FREE" aria-pressed="false">連続</button></span>
+        <label>レート上限 [/s]<input type="number" id="scRate" value="3" min="1" max="20" step="1"></label>
+        <label>再アーム（しきい値 −）<input type="number" id="scRearm" value="10" min="0" max="1000" step="1">mV</label>
+        <label>残光<input type="number" id="scPersist" value="20" min="0" max="200" step="1"></label>
+        <label class="check"><input type="checkbox" id="scAutoY" checked>縦軸を自動で合わせる</label>
+        <label class="check"><input type="checkbox" id="scPulse">試験パルスを毎秒入れる</label>
+        <button class="btn btn-line" id="scFreeze">一時停止</button>
+        <button class="btn btn-line" id="scClear">クリア</button>
+        <button class="btn btn-line" id="scSave">.wfm で保存</button>
+      </div>
+      <div class="cv"><canvas id="cvScope" tabindex="0" aria-label="波形。上下の矢印キーでしきい値の線を動かせます"></canvas></div>
+      <div class="strip">
+        <div><span>ピーク（基線から）</span><b id="scPeak">–</b></div><div><span>t_peak</span><b id="scTPeak">–</b></div>
+        <div><span>基線</span><b id="scBaseV">–</b></div><div><span>雑音（標準偏差）</span><b id="scNoise">–</b></div>
+        <div><span>波形の数</span><b id="scCount">0</b></div><div><span>波形/秒</span><b id="scFps">0.0</b></div><div><span>壊れた行</span><b id="scBad">0</b></div>
+      </div>
+      <details class="about"><summary>このモードについて</summary>
+        <p>開いている間、検出器は宇宙線を数えるのを止めて、波形を送ってきます。止まっていた時間は数えられない時間に足すので、計数率は正しいままです。ほかのタブに移ると計数に戻ります。</p>
+        <p>「トリガー」は、基線からの高さがしきい値の線を超えたときに 1 本撮ります。1 本撮ったあとは、「再アーム」の水準（点線）以下に戻るまで次を撮りません。「連続」は、トリガーを待たずに最新の波形を撮り続けます。</p>
+        <p>線はグラフの上でつかんで動かせます。<b>PEAK の線は検出器のしきい値そのもの</b>で、動かすと計数のしきい値も変わります（「しきい値」タブの「自動に戻す」で元に戻せます）。SIG の線は波形を撮るときだけの水準で、保存されません。</p>
+        <p>点の間隔は、入力が 1 つなら 12 µs、2 つなら 24 µs です。SIG のパルスは約 5 µs で頂点になる短いものなので、点の間に頂点が落ちて低く見えたり、写らなかったりします。高さは PEAK で読みます。</p>
+        <p>「試験パルス」は D3 から決まった大きさの電気を入れます。線源がなくても、増幅から PEAK までの動きを確かめられます（「トリガー」のときだけ使えます）。</p>
+      </details>
+    </section>
   </main>
 
   <aside class="rail">
@@ -341,7 +390,7 @@ function ask(title, text, yes) {
 
 // ---------------------------------------------------------------- 通信の記録
 const logs = [];
-const isPoll = s => /^(→ GET_(STAT|NOISE|VOLT)|STAT:|NOISE:LIVE|VOLT:)/.test(s);
+const isPoll = s => /^(→ GET_(STAT|NOISE|VOLT)|→ TEST:1$|STAT:|NOISE:LIVE|VOLT:|SCOPE_BASE:)/.test(s);
 function log(s) {
   logs.push(s.length > 400 ? s.slice(0, 400) + ' …' : s); if (logs.length > 1500) logs.splice(0, 500);
   if ($('dlgLog').open && ($('logAll').checked || !isPoll(s))) appendLog(logs[logs.length - 1]);
@@ -354,6 +403,7 @@ function kv(s) { const o = {}; for (const p of s.split(/\s+/)) { const i = p.ind
 function nums(s) { const o = kv(s); for (const k in o) o[k] = +o[k]; return o; }
 function onLine(line) {
   line = line.trim(); if (!line) return;
+  if (line.startsWith('WF,')) { S.heard = true; return scLine(line); }   // 波形の行は長くて多いので、記録に残さない
   S.heard = true; log(line);
   if (/^\d/.test(line)) return onEvent(line);
   const i = line.indexOf(':'), head = line.slice(0, i), body = line.slice(i + 1);
@@ -366,8 +416,11 @@ function onLine(line) {
     if (!S.board && !$('dlgBoard').open) openBoard();
     if (S.board && (S.board === 3) !== (v.A3 === 'CAP')) notify('a3', `バージョン ${S.board} になっていますが、A3 の様子は${v.A3 === 'CAP' ? 'バージョン 3' : 'バージョン 1 か 2'} に見えます。「版を変える」で確かめてください。`);
     else unnotify('a3');
-    showBoard();
-  } else if (head === 'THRESH') { S.thr = parseFloat(body); S.thrMode = kv(body).MODE; if (document.activeElement !== $('thrIn')) { $('thrIn').value = S.thr; pick = null; } }
+    showBoard(); scOnVer();
+  } else if (head === 'SCOPE') { SC.on = body === 'ON'; if (SC.on) { SC.since = performance.now(); if (!SC.want) send('SET_SCOPE:OFF'); } }
+  else if (head === 'SCOPE_CH') { SC.ack = body.split(',').map(Number); }
+  else if (head === 'SCOPE_BASE') { SC.base = body.split(',').map(Number); }
+  else if (head === 'THRESH') { S.thr = parseFloat(body); S.thrMode = kv(body).MODE; if (document.activeElement !== $('thrIn')) { $('thrIn').value = S.thr; pick = null; } }
   else if (head === 'BAT') { const v = kv(body); S.bat = body === 'NONE' ? null : parseFloat(body); S.batState = v.STATE || 'NONE'; S.cal = +v.CAL || 1; batNote(); }
   else if (head === 'STAT') onStat(kv(body));
   else if (head === 'VOLT') S.volt = nums(body);
@@ -417,6 +470,7 @@ function attached(link, kind) {
   S.tester = false;
   Object.assign(S, { link, kind, stat: null, ver: null, noise: null, test: null, tp: [], testing: false, board: 0, hold: '', heard: false, lastN: null, volt: null, check: null, wiring: false });
   D.demo = S.demo;
+  scReset();
   unnotify('conn'); unnotify('fw');
   ['GET_VER', 'GET_THRESH', 'GET_BAT', 'GET_STAT', 'GET_NOISE'].forEach(send);
   const noans = () => notify('noans', 'つながりましたが、返事がありません。Nano に muon_bread_1ch.ino を書き込んであるか、選んだポートが Nano か、「USB CDC On Boot」が Enabled かを確かめてください。');
@@ -429,7 +483,7 @@ function attached(link, kind) {
 }
 function detached(why) {
   if (!S.link) return;
-  S.link = null; S.testing = false; S.wiring = false; clearTimeout(S.verTimer); unnotify('bat');
+  S.link = null; S.testing = false; S.wiring = false; SC.on = SC.want = false; clearTimeout(S.verTimer); unnotify('bat');
   if (why) notify('conn', why);
   flushAuto(); showView();
 }
@@ -465,12 +519,17 @@ async function connectUsb() {
   try { reader.releaseLock(); writer.releaseLock(); await port.close(); } catch (_) {}
   if (S.link === link) detached(closing ? '' : 'USB が切れました。ここまでのデータは残っています。ケーブルを確かめて、もう一度つないでください。');
 }
-async function disconnect() { const l = S.link; if (!l) return; detached(''); await l.close(); }
+async function disconnect() {
+  const l = S.link; if (!l) return;
+  if (SC.on || SC.want) { send('SET_SCOPE:OFF'); await new Promise(f => setTimeout(f, 150)); }   // オシロのままだと数え始めないので、閉じてから切る
+  detached(''); await l.close();
+}
 
 // ---------------------------------------------------------------- デモ（スケッチと同じ形の行を出す）
 function demoLink(ver) {
   const V3 = ver === 3, MIP = V3 ? 66 : 59, SC = V3 ? 1.5 : 1.8, A0 = 22;
   let T = 0, dead = 0, n = 0, board = ver, base = 301.2, thrSet = -1, v = 27.92, cal = 1, live = 0, stop = false;
+  const sc = { on: false, chs: [0, 1], free: false, rate: 3, sig: 36, n: 0, t0: 0, timer: 0 };
   const N = new Array(160).fill(0), out = s => setTimeout(() => !stop && onLine(s), 0);
   const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(6.283 * Math.random());
   const pois = m => { if (m > 40) return Math.max(0, Math.round(m + Math.sqrt(m) * gauss())); let k = 0, p = Math.exp(-m), q = Math.random(); while (q > p && k < 200) { k++; q -= p; p *= m / k; } return k; };
@@ -479,7 +538,21 @@ function demoLink(ver) {
   const mu = () => { let h = MIP * (1 + .16 * gauss()); const r = Math.random(); if (r < .25) h *= 1 - Math.log(1 - Math.random()) * .35; if (r > .94) h *= .2 + .7 * Math.random(); return Math.max(2, h); };
   const vb = () => board === 3 ? (v * cal).toFixed(2) : 'nan';
   const ev = (h, t) => { n++; out(`${n} ${Math.round(t)} ${Math.round(h)} ${Math.round(dead)} ${h.toFixed(1)} ${base.toFixed(1)} ${thr().toFixed(1)} ${vb()}`); };
+  const wave = pulse => {                  // にせの波形 1 本。pulse = 波高 [mV]、0 なら雑音だけ
+    const dt = 12 * sc.chs.length, a = sc.chs.map(ch => Array.from({ length: 161 }, (_, i) => {
+      const u = (i - 32) * dt + dt / 2;
+      if (ch === 1) return Math.round(306 + (u > 0 ? pulse * Math.min(1, u / 6) * (1 - u / 30000) : 0) + 2 * gauss());
+      return Math.round(301 + (u > 0 && pulse ? pulse * (u / 5) * Math.exp(1 - u / 5) - .09 * pulse * Math.min(1, u / 60) * Math.exp(-u / 400) : 0) + 3.5 * gauss());
+    }));
+    out(`WF,${sc.n++},${Math.round(performance.now() - sc.t0)},${sc.chs.length > 1 ? 'M' : 'U'},32,161,${dt * 1000}${sc.chs.length > 1 ? ',3,' + (sc.free ? 9 : 1) : ''},${a.flat().join(',')}`);
+  };
+  const scRun = () => { clearInterval(sc.timer); if (!sc.on) return; sc.timer = setInterval(() => {
+    if (stop) return;
+    const h = mu();
+    if (sc.free) wave(0); else if (h >= (sc.chs.includes(1) ? thr() : sc.sig)) wave(h);
+  }, 1000 / sc.rate); };
   const tick = setInterval(() => {
+    if (sc.on) { T += 1e6; dead += 1e6; return; }
     const dt = 1; let list = [];
     for (let i = 0; i < 159; i++) { const k = pois((lam(i) - lam(i + 1)) * dt); N[i] += k; if (i >= thr()) for (let j = 0; j < Math.min(k, 60); j++) list.push(i + Math.random()); }
     for (let k = pois(MU_RATE * 1.02 * dt); k > 0; k--) { const h = mu(); N[Math.min(159, Math.floor(h))]++; if (h >= thr()) list.push(h); }
@@ -500,13 +573,21 @@ function demoLink(ver) {
     else if (c === 'GET_NOISE') { let e = 159; while (e > 0 && !N[e]) e--; out(`NOISE:LIVE=${Math.round(live)} N=${N.slice(0, e + 1).join(',')}`); }
     else if (c === 'CLEAR_NOISE') { N.fill(0); live = 0; out('NOISE:CLEARED'); }
     else if (c === 'RESET') { T = dead = n = live = 0; N.fill(0); out('RESET:OK'); }
+    else if (m = /^SET_SCOPE_CH:([01](,1)?)$/.exec(c)) { sc.chs = m[1].split(',').map(Number); out('SCOPE_CH:' + m[1]); }
+    else if (m = /^SET_SCOPE_TRIG:(NORMAL|FREE)$/.exec(c)) { sc.free = m[1] === 'FREE'; out('SCOPE_TRIG:' + m[1]); }
+    else if (m = /^SET_SCOPE_RATE:(\d+)$/.exec(c)) { sc.rate = Math.min(20, Math.max(1, +m[1])); scRun(); out('SCOPE_RATE:' + sc.rate); }
+    else if (/^SET_SCOPE_REARM:/.test(c)) out('SCOPE_REARM:' + c.split(':')[1]);
+    else if (m = /^SET_SCOPE_THR:0,(\d+)$/.exec(c)) { sc.sig = +m[1]; out('SCOPE_THR:' + m[1]); }
+    else if (c === 'SET_SCOPE:ON') { if (!sc.on) { sc.on = true; sc.n = 0; sc.t0 = performance.now(); scRun(); } out('SCOPE:ON'); out('SCOPE_BASE:301,306'); }
+    else if (c === 'SET_SCOPE:OFF' || c === 'GET_SCOPE') { if (c !== 'GET_SCOPE') { sc.on = false; clearInterval(sc.timer); } out('SCOPE:' + (sc.on ? 'ON' : 'OFF')); }
+    else if (sc.on && /^TEST/.test(c)) wave(TEST_MV[board] + 1.5 * gauss());
     else if (m = /^TEST(?::(\d+))?$/.exec(c)) {
       const k = +(m[1] || 20), a = Array.from({ length: k }, () => TEST_MV[board] + .8 + 1.9 * gauss());
       a.forEach((h, i) => out(`TP:${i + 1} ${h.toFixed(1)}`)); const u = a.reduce((x, y) => x + y) / k, sd = Math.sqrt(a.reduce((x, y) => x + (y - u) ** 2, 0) / k);
       out(`TEST:N=${k} MEAN=${u.toFixed(1)} SD=${sd.toFixed(1)} MIN=${Math.min(...a).toFixed(1)} MAX=${Math.max(...a).toFixed(1)} OFF=2.1`);
     } else out(`### ERROR: unknown command: ${c} (デモ)`);
   };
-  return { send: cmd, close: async () => { stop = true; clearInterval(tick); } };
+  return { send: cmd, close: async () => { stop = true; clearInterval(tick); clearInterval(sc.timer); } };
 }
 
 // ---------------------------------------------------------------- 保存
@@ -704,6 +785,7 @@ function render() {
   if (S.tab === 'wall') { drawWall(); wallText(); }
   if (S.tab === 'check') checkText();
   if (S.tab === 'wire') wireText();
+  if (S.tab === 'scope') scRender();
   for (const d of document.querySelectorAll('details.tbl[open]')) if (d.dataset.for === 'wall' ? S.tab === 'wall' : S.tab === 'count') table(d.dataset.for, d.lastElementChild);
 }
 function wallText() {
@@ -821,9 +903,158 @@ function testerText() {
 }
 
 function showTab(t) {
-  S.tab = t; for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === t); for (const k of ['count', 'wall', 'check', 'wire']) $('tab-' + k).hidden = k !== t;
+  if (S.tab === 'scope' && t !== 'scope') scStop();
+  const opened = t === 'scope' && S.tab !== 'scope';
+  S.tab = t; for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === t); for (const k of ['count', 'wall', 'check', 'wire', 'scope']) $('tab-' + k).hidden = k !== t;
+  $('viewMain').classList.toggle('scope', t === 'scope'); if (opened && canScope()) scStart();
   $('tip').hidden = true; if (t === 'wall') send('GET_NOISE'); if (t === 'check') send('GET_BAT'); if (t === 'wire' && canWire()) send('GET_VOLT'); dirty = true;
 }
+
+// ---------------------------------------------------------------- 波形（オシロスコープ）
+// 命令と WF 行の形は CosmicRay Recorder v2 のコンソールと同じ。値は mV。入力 0 = SIG（A0）、1 = PEAK（A1）
+const SC = { on: false, want: false, since: 0, chs: [0, 1], ack: [0, 1], trig: 'NORMAL', sigThr: 36, base: null, traces: [], raw: [], count: 0, bad: 0, stamps: [], frozen: false, drag: null, plot: null, keyTimer: 0 };
+const SC_NAME = ['SIG', 'PEAK'], SC_COL = ['#B87A12', '#1B88A3'];
+const canScope = () => !!S.link && !!S.ver && (S.ver.FW === 'demo' || parseFloat(S.ver.FW) >= 1.2);
+const scNum = (id, lo, hi, d) => { const v = Math.round(+$(id).value); return $(id).value !== '' && v >= lo && v <= hi ? v : d; };
+function scClearData() { Object.assign(SC, { traces: [], raw: [], count: 0, bad: 0, stamps: [] }); }
+function scReset() { Object.assign(SC, { on: false, want: false, base: null, frozen: false, drag: null }); scClearData(); }
+function scStart() {
+  SC.want = true;
+  ['SET_SCOPE_CH:' + SC.chs.join(','), 'SET_SCOPE_TRIG:' + SC.trig, 'SET_SCOPE_RATE:' + scNum('scRate', 1, 20, 3),
+    'SET_SCOPE_REARM:' + scNum('scRearm', 0, 1000, 10), 'SET_SCOPE_THR:0,' + SC.sigThr, 'SET_SCOPE:ON'].forEach(send);
+}
+function scStop() { const was = SC.want || SC.on; SC.want = false; $('scPulse').checked = false; if (was) send('SET_SCOPE:OFF'); }
+// つないだ直後と版を変えた直後: 波形タブなら開き直し、ほかのタブならオシロが残っていないかを聞く
+function scOnVer() { if (!canScope()) return; if (S.tab === 'scope') { if (!SC.on) scStart(); } else send('GET_SCOPE'); }
+const median = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
+function scLine(line) {
+  const p = line.split(','), bad = () => { SC.bad++; dirty = true; };
+  if (p.length < 8) return bad();
+  const kind = p[3], npre = +p[4], ntot = +p[5], dt = +p[6] / 1000;
+  if (!(ntot > 0 && npre > 0 && npre < ntot && dt > 0)) return bad();
+  let chs, trig, head;
+  if (kind === 'U' && SC.ack.length === 1) { chs = SC.ack; trig = chs[0]; head = 7; }
+  else if (kind === 'M' && p[7] === '3') { chs = [0, 1]; trig = +p[8]; head = 9; }
+  else return bad();
+  if (p.length !== head + chs.length * ntot) return bad();   // USB が詰まって途中で切れた行は捨てる
+  const chans = [];
+  for (let k = 0; k < chs.length; k++) {
+    const v = p.slice(head + k * ntot, head + (k + 1) * ntot).map(Number);
+    if (!v.every(Number.isFinite)) return bad();
+    const pre = v.slice(0, npre), base = median(pre), mean = pre.reduce((a, b) => a + b, 0) / npre;
+    const sd = Math.sqrt(pre.reduce((a, b) => a + (b - mean) ** 2, 0) / npre);
+    let peak = -Infinity, pi = 0; for (let i = 0; i < ntot; i++) if (v[i] - base > peak) { peak = v[i] - base; pi = i; }
+    if (chs[k] === 1) pi = v.findIndex(x => x - base >= .9 * peak);   // PEAK は平らに保たれるので、頂点は「9 割に届いた所」
+    chans.push({ ch: chs[k], v, base, sd, peak, tPeak: (pi - npre) * dt });
+  }
+  SC.count++; SC.stamps.push(performance.now()); if (SC.stamps.length > 100) SC.stamps.shift();
+  SC.raw.push(line); if (SC.raw.length > 2000) SC.raw.shift();
+  if (!SC.frozen) {
+    SC.traces.push({ chans, npre, ntot, dt, trig });
+    const keep = scNum('scPersist', 0, 200, 20) + 1; while (SC.traces.length > keep) SC.traces.shift();
+  }
+  dirty = true;
+}
+const scLevel = ch => SC.drag && SC.drag.ch === ch ? SC.drag.level : ch === 1 ? Math.round(S.thr ?? 36) : SC.sigThr;
+const scBaseOf = ch => SC.base ? SC.base[ch] : 300;
+function ticks(lo, hi, n) { const p = 10 ** Math.floor(Math.log10((hi - lo) / n)), s = [1, 2, 5, 10].map(k => k * p).find(k => (hi - lo) / k <= n), a = []; for (let v = Math.ceil(lo / s) * s; v <= hi; v += s) a.push(+v.toPrecision(12)); return a; }
+function drawScope() {
+  const cv = begin('cvScope'); if (!cv) return; const { g, w, h } = cv, m = { l: 54, r: 14, t: 12, b: 46 };
+  const tr = SC.traces[SC.traces.length - 1], dt0 = 12 * SC.chs.length;
+  const t0 = tr ? -tr.npre * tr.dt : -32 * dt0, t1 = tr ? (tr.ntot - 1 - tr.npre) * tr.dt : 128 * dt0;
+  const free = SC.trig === 'FREE', rearm = scNum('scRearm', 0, 1000, 10);
+  let lo = 0, hi = 3300;
+  if (SC.drag) { lo = SC.drag.lo; hi = SC.drag.hi; }
+  else if ($('scAutoY').checked) {
+    const vs = SC.chs.flatMap(ch => [scBaseOf(ch), scBaseOf(ch) + scLevel(ch)]);
+    for (const x of SC.traces) for (const c of x.chans) vs.push(...c.v);
+    lo = Math.min(...vs); hi = Math.max(...vs); const span = Math.max(80, hi - lo), mid = (hi + lo) / 2; lo = mid - span * .6; hi = mid + span * .6;
+  }
+  const X = us => m.l + (us - t0) / (t1 - t0) * (w - m.l - m.r), Y = v => h - m.b - (v - lo) / (hi - lo) * (h - m.t - m.b);
+  frame(cv, m, ticks(t0, t1, 8).map(v => [X(v), v]), ticks(lo, hi, 6).map(v => [Y(v), v]), free ? '窓の中の時間 [µs]' : 'トリガーからの時間 [µs]', '電圧 [mV]');
+  g.save(); g.beginPath(); g.rect(m.l, m.t, w - m.l - m.r, h - m.t - m.b); g.clip();
+  const dash = (x0, y0, x1, y1, col, d, lw) => { g.strokeStyle = col; g.lineWidth = lw || 1; g.setLineDash(d); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.setLineDash([]); };
+  if (!free) dash(X(0), m.t, X(0), h - m.b, C.axis, [4, 4]);
+  SC.traces.forEach((x, k) => {
+    const newest = k === SC.traces.length - 1;
+    for (const c of x.chans) {
+      g.strokeStyle = SC_COL[c.ch]; g.globalAlpha = newest ? 1 : .07 + .3 * k / SC.traces.length; g.lineWidth = newest ? 2 : 1;
+      g.beginPath(); c.v.forEach((v, i) => g[i ? 'lineTo' : 'moveTo'](X((i - x.npre) * x.dt), Y(v))); g.stroke(); g.globalAlpha = 1;
+    }
+  });
+  const lines = [];
+  SC.chs.forEach((ch, k) => {
+    const level = scLevel(ch), y = Y(scBaseOf(ch) + level);
+    if (!free && level > rearm) dash(m.l, Y(scBaseOf(ch) + level - rearm), w - m.r, Y(scBaseOf(ch) + level - rearm), SC_COL[ch], [2, 3]);
+    dash(m.l, y, w - m.r, y, SC_COL[ch], [6, 4], SC.drag && SC.drag.ch === ch ? 2 : 1.2);
+    lines.push({ ch, y });
+    // 2 本が近いときは、下にある線の文字を線の下に出して、もう 1 本の線と重ならないようにする
+    const other = SC.chs.find(x => x !== ch), oy = other == null ? null : Y(scBaseOf(other) + scLevel(other)), under = oy != null && Math.abs(oy - y) < 20 && (y > oy || (y === oy && ch === 0));
+    g.font = '500 12px "Noto Sans JP", "Yu Gothic UI", sans-serif'; g.textAlign = 'left'; g.textBaseline = under ? 'top' : 'bottom'; g.fillStyle = C.ink;
+    g.fillText(`${ch === 1 ? 'しきい値' : 'SIG の水準'} ${level} mV`, m.l + 8, under ? y + 4 : y - 3);
+    g.fillStyle = SC_COL[ch]; g.beginPath(); g.roundRect(w - m.r - 38 - k * 40, y - 8, 34, 16, 8); g.fill();
+  });
+  g.restore();
+  g.font = '500 12px "Noto Sans JP", "Yu Gothic UI", sans-serif'; g.textAlign = 'right'; g.textBaseline = 'middle';
+  let lx = w - m.r - 8;
+  for (const ch of [...SC.chs].reverse()) { const name = SC_NAME[ch] + (ch ? '（A1）' : '（A0）'), tw = g.measureText(name).width; g.fillStyle = C.ink; g.fillText(name, lx, m.t + 10); g.fillStyle = SC_COL[ch]; g.fillRect(lx - tw - 20, m.t + 9, 14, 3); lx -= tw + 36; }
+  if (!SC.traces.length) empty(cv, !SC.on ? 'オシロスコープは止まっています' : free ? '波形を撮っています…' : '信号が線を超えるのを待っています…');
+  SC.plot = { lines, lo, hi, Y, val: y => lo + (h - m.b - y) / (h - m.t - m.b) * (hi - lo) };
+}
+function scRender() {
+  const can = canScope(), tr = SC.traces[SC.traces.length - 1], sec = Math.floor((performance.now() - SC.since) / 1000);
+  $('scOld').hidden = !(S.link && S.ver && !can);
+  $('scState').classList.toggle('on', SC.on);
+  $('scStateText').textContent = SC.on ? `計数停止中 ${pad(Math.floor(sec / 60))}:${pad(sec % 60)}` : !S.link ? 'つないでいません' : can ? '準備しています…' : '波形は出せません';
+  for (const b of document.querySelectorAll('#scCh button')) b.setAttribute('aria-pressed', SC.chs.includes(+b.dataset.ch));
+  for (const b of document.querySelectorAll('#scTrig button')) b.setAttribute('aria-pressed', b.dataset.trig === SC.trig);
+  $('scPulse').disabled = !SC.on || SC.trig === 'FREE'; if (SC.trig === 'FREE') $('scPulse').checked = false;
+  $('scFreeze').textContent = SC.frozen ? '再開' : '一時停止';
+  $('scSave').disabled = !SC.raw.length;
+  const c = tr && (tr.chans.find(x => x.ch === 1) || tr.chans[0]);
+  $('scPeak').textContent = c ? `${c.peak.toFixed(0)} mV（${SC_NAME[c.ch]}）` : '–';
+  $('scTPeak').textContent = c ? `${c.tPeak.toFixed(0)} µs` : '–';
+  $('scBaseV').textContent = tr ? tr.chans.map(x => `${SC_NAME[x.ch]} ${x.base.toFixed(0)}`).join(' / ') + ' mV' : '–';
+  $('scNoise').textContent = tr ? tr.chans.map(x => `${SC_NAME[x.ch]} ${x.sd.toFixed(1)}`).join(' / ') + ' mV' : '–';
+  $('scCount').textContent = SC.count.toLocaleString(); $('scBad').textContent = SC.bad;
+  const now = performance.now(); $('scFps').textContent = (SC.stamps.filter(x => now - x < 5000).length / 5).toFixed(1);
+  drawScope();
+}
+function scSetLevel(ch, level) { level = Math.min(ch ? 1300 : 3000, Math.max(5, Math.round(level))); if (ch) { S.thr = level; S.thrMode = 'MANUAL'; send('SET_THRESH:' + level); } else { SC.sigThr = level; send('SET_SCOPE_THR:0,' + level); } dirty = true; }
+{
+  const c = $('cvScope');
+  const near = y => SC.plot && S.link ? SC.plot.lines.filter(l => Math.abs(l.y - y) < 12).sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y))[0] : null;
+  c.addEventListener('pointerdown', e => { const l = near(e.offsetY); if (!l) return; e.preventDefault(); c.setPointerCapture(e.pointerId); SC.drag = { ch: l.ch, level: scLevel(l.ch), lo: SC.plot.lo, hi: SC.plot.hi, moved: false }; });
+  c.addEventListener('pointermove', e => {
+    c.style.cursor = SC.drag ? 'grabbing' : near(e.offsetY) ? 'ns-resize' : '';
+    if (SC.drag) { SC.drag.level = Math.min(SC.drag.ch ? 1300 : 3000, Math.max(5, Math.round(SC.plot.val(e.offsetY) - scBaseOf(SC.drag.ch)))); SC.drag.moved = true; dirty = true; }
+  });
+  const drop = commit => { const d = SC.drag; SC.drag = null; if (d && d.moved && commit) scSetLevel(d.ch, d.level); dirty = true; };
+  c.addEventListener('pointerup', () => drop(true)); c.addEventListener('pointercancel', () => drop(false));
+  c.addEventListener('keydown', e => {
+    if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || !S.link) return; e.preventDefault();
+    const ch = SC.chs.includes(1) ? 1 : 0, level = scLevel(ch) + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1);
+    SC.drag = { ch, level, lo: SC.plot.lo, hi: SC.plot.hi }; clearTimeout(SC.keyTimer); SC.keyTimer = setTimeout(() => { const d = SC.drag; SC.drag = null; if (d) scSetLevel(d.ch, d.level); }, 400); dirty = true;
+  });
+}
+for (const b of document.querySelectorAll('#scCh button')) b.onclick = () => {
+  const ch = +b.dataset.ch, next = SC.chs.includes(ch) ? SC.chs.filter(x => x !== ch) : [...SC.chs, ch].sort();
+  if (!next.length) return;                  // 最後の 1 つは外せない
+  SC.chs = next; SC.traces = []; if (canScope()) send('SET_SCOPE_CH:' + next.join(',')); else SC.ack = next; dirty = true;
+};
+for (const b of document.querySelectorAll('#scTrig button')) b.onclick = () => { SC.trig = b.dataset.trig; SC.traces = []; if (canScope()) send('SET_SCOPE_TRIG:' + SC.trig); dirty = true; };
+$('scRate').onchange = () => { if (canScope()) send('SET_SCOPE_RATE:' + scNum('scRate', 1, 20, 3)); };
+$('scRearm').onchange = () => { if (canScope()) send('SET_SCOPE_REARM:' + scNum('scRearm', 0, 1000, 10)); dirty = true; };
+for (const id of ['scPersist', 'scAutoY']) $(id).onchange = () => { dirty = true; };
+$('scFreeze').onclick = () => { SC.frozen = !SC.frozen; dirty = true; };
+$('scClear').onclick = () => { scClearData(); dirty = true; };
+$('scSave').onclick = () => {
+  if (!SC.raw.length) return;
+  const head = `#WF ver=1 mode=DMA board_rev=muonbread source=muon-bread ch=${SC.ack.join(',')} thr=${Math.round(S.thr ?? 36)} thr_sig=${SC.sigThr} thr_rel=baseline unit=mV`;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([head + '\n' + SC.raw.join('\n') + '\n'], { type: 'text/plain' }));
+  a.download = `${S.demo ? 'DEMO_' : ''}scope_muonbread_${stamp()}.wfm`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+};
+setInterval(() => { if (S.tab !== 'scope') return; if (SC.on && $('scPulse').checked && SC.trig !== 'FREE') send('TEST:1'); dirty = true; }, 1000);
 
 // ---------------------------------------------------------------- 操作
 $('btnUsb').onclick = connectUsb;
@@ -831,7 +1062,11 @@ for (const b of document.querySelectorAll('[data-demo]')) b.onclick = async () =
   if (unsavedReal() && !await ask('デモを始めますか', `まだ保存していない測定 ${(D.ev.length - D.saved).toLocaleString()} 件が画面から消えます。`, '消して始める')) return;
   attached(demoLink(+b.dataset.demo), 'demo');
 };
-for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => showTab(b.dataset.tab);
+for (const b of document.querySelectorAll('[data-tab]')) b.onclick = async () => {
+  if (b.dataset.tab === 'scope' && S.tab !== 'scope' && canScope() && D.ev.length
+      && !await ask('オシロスコープを開きますか', '開いている間、検出器は宇宙線を数えるのを止めて、信号の波形を送ってきます。止まっていた時間は差し引くので、計数率は正しいままです。ほかのタブに移ると計数に戻ります。', '開く')) return;
+  showTab(b.dataset.tab);
+};
 const unsavedReal = () => !D.demo && D.ev.length > D.saved;
 $('btnClose').onclick = async () => { const demo = S.demo; await disconnect(); if (demo) { stopAuto(); S.demo = false; newData(); showView(); } };
 $('btnBack').onclick = () => { S.wantConnect = true; S.tester = false; showView(); };
@@ -872,7 +1107,7 @@ for (const d of document.querySelectorAll('details.tbl')) d.ontoggle = () => { d
 try { $('memo').value = localStorage.getItem('mb1_memo') || ''; } catch (_) {}
 $('memo').onchange = () => { try { localStorage.setItem('mb1_memo', $('memo').value); } catch (_) {} };
 if (!('serial' in navigator)) { $('btnUsb').disabled = true; $('usbNote').textContent = 'このブラウザは USB につなげません。PC の Chrome か Edge で、このファイルを開いてください。'; }
-addEventListener('pagehide', () => { S.link?.lower?.(); flushAuto(); });
+addEventListener('pagehide', () => { if (SC.on) send('SET_SCOPE:OFF'); S.link?.lower?.(); flushAuto(); });
 addEventListener('beforeunload', e => { if (unsavedReal()) e.preventDefault(); });
 addEventListener('resize', () => { dirty = true; });
 setInterval(() => {
