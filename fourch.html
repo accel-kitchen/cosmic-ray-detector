@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@600;700&display=swap">
   <link rel="stylesheet" href="assets/css/console.css?v=20261223">
-  <link rel="stylesheet" href="assets/css/fourch.css?v=20261226b">
+  <link rel="stylesheet" href="assets/css/fourch.css?v=20261229a">
 </head>
 <!-- 4ch 基板（cosmic-ray-detector-4ch）のコンソール。相手のファームは 4ch リポジトリの firmware/fourch（計測用）か
      firmware/fourch_console（調整だけの旧版）。プロトコルはそれぞれのスケッチの先頭のコメントが正。
@@ -79,6 +79,20 @@
     </div>
 
     <div class="f4-mch" id="mCh"></div>
+
+    <details class="f4-box f4-gain" id="gainBox">
+      <summary data-t="gnTitle">ゲイン調整の見張り（トリマを回すとき）</summary>
+      <table class="f4-gaintab">
+        <thead><tr><th></th><th>CH1</th><th>CH2</th><th>CH3</th><th>CH4</th></tr></thead>
+        <tbody>
+          <tr><th data-t="baseline">ベースライン</th><td id="gnB0"></td><td id="gnB1"></td><td id="gnB2"></td><td id="gnB3"></td></tr>
+          <tr><th data-t="gnNoise">雑音</th><td id="gnS0"></td><td id="gnS1"></td><td id="gnS2"></td><td id="gnS3"></td></tr>
+          <tr><th data-t="gnRate">件/秒（THR 超え）</th><td id="gnR0"></td><td id="gnR1"></td><td id="gnR2"></td><td id="gnR3"></td></tr>
+        </tbody>
+      </table>
+      <div class="actions"><button type="button" class="btn btn-line btn-sm" id="gnKeep" data-t="gnKeep">今の値を覚える</button><button type="button" class="btn btn-line btn-sm" id="gnDrop" data-t="gnDrop">覚えた値を消す</button><span class="f4-hint" id="gnWhen"></span></div>
+      <p class="f4-hint" data-t="gnNote"></p>
+    </details>
 
     <div class="f4-mgrid">
       <div class="f4-box f4-wide">
@@ -377,6 +391,6 @@
   <div class="f4-recbtn"><button type="button" class="btn btn-line" id="recCancel" data-t="recCancel"></button><button type="button" class="btn btn-primary" id="recGo" data-t="recGo"></button></div>
 </dialog>
 
-<script src="assets/js/fourch.js?v=20261228a"></script>
+<script src="assets/js/fourch.js?v=20261229a"></script>
 </body>
 </html>

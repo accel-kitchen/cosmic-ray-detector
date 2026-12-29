@@ -800,6 +800,14 @@ body[data-view="scope"] #btnCloseScope { display: inline-flex; }
 .scope-stats { display: flex; flex-wrap: wrap; gap: 8px 40px; }
 .scope-stats dt { display: flex; align-items: center; font-size: 12px; color: var(--ink-3); }
 .scope-stats dd { font-size: 20px; color: var(--ink); }
+.gain-live { display: grid; gap: 8px; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--field); padding: 10px 14px; }
+.gain-live h3 { font-size: 13px; }
+.gain-vals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.gain-vals dt { font-size: 12px; color: var(--ink-3); }
+.gain-vals dd { margin: 0; font-size: clamp(26px, 7vw, 52px); line-height: 1.1; color: var(--ink); }
+.gain-vals dd.gain-was { font-size: 12px; color: var(--ink-3); min-height: 1.3em; }
+.gain-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12px; color: var(--ink-3); }
+.gain-live p { font-size: 12px; color: var(--ink-3); }
 .scope-about summary {
   display: inline-flex; align-items: center; gap: 4px; cursor: pointer; list-style: none;
   font-size: 13px; color: var(--ink-3);

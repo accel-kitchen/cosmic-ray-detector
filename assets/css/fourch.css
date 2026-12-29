@@ -135,6 +135,13 @@ body.fourch { background: var(--paper); }
 .f4-stats span { font-size: 11.5px; color: var(--ink-3); }
 .f4-stats b { font-size: 19px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .f4-stats small { font-family: var(--f-num); font-size: 11.5px; color: var(--ink-3); min-height: 1em; }
+.f4-gain { margin-bottom: 14px; }
+.f4-gain summary { cursor: pointer; font-size: 14px; font-weight: 700; }
+.f4-gaintab { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.f4-gaintab th { font-size: 12px; font-weight: 500; color: var(--ink-3); text-align: left; padding: 4px 6px; }
+.f4-gaintab td { border-top: 1px solid var(--rule-strong); padding: 6px; vertical-align: top; }
+.f4-gaintab b { display: block; font-size: clamp(20px, 4vw, 40px); font-weight: 500; line-height: 1.1; }
+.f4-gaintab small { display: block; font-family: var(--f-num); font-size: 12px; color: var(--ink-3); min-height: 1.2em; }
 .f4-mch { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
 @media (max-width: 1000px) { .f4-mch { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .f4-mc { border: 1px solid var(--rule-strong); border-top: 5px solid var(--c); border-radius: var(--r); background: var(--field); padding: 10px 12px; display: grid; gap: 6px; align-content: start; }

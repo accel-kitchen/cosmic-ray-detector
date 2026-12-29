@@ -33,6 +33,8 @@ const TEXT = {
     srcName: { adc: 'CH{n} の ADC', cmp: 'CH{n} の比較器' }, srcJoinOr: ' / ', srcJoinAnd: ' と ',
     scopeNote: '縦軸は ESP32 の ADC の生の値（0〜4095、右は較正した mV）。波形は整形後（ANA_OUT）。破線はソフトトリガーの水準で、つまんで上下に動かせます。点線の VTH はアンプ出力（整形前）と比べる値なので、パルスの高さは波形と同じではありません（ベースラインとの位置関係だけ見てください）。比較器をトリガー元にしたときの位置は、1 点の間隔（12 µs × CH 数）と、比較器の時刻を最も近い標本に置く分だけ不確かです（TEST パルスの実測では ADC のしきい値超えが比較器より 20〜50 µs 遅れた。実パルスは要確認）。複数 CH を表示すると、点は CH ごとに 12 µs ずつずれた時刻にあり、横軸は単一の ADC ソースならそのトリガー CH の点を 0 に、それ以外（AND・比較器・フリーラン）は周回の先頭を 0 にしています。表示する CH を減らすと 1 点の間隔が縮みます（12 µs × CH 数。ADC 全体の限界が 12 µs / 点なので、1 CH のときが最速）。比較器と ADC を AND にするときは、ADC のほうが整形で遅れて超える（見積もり: 数十 µs）ので幅を広めに。',
     baseline: 'ベースライン', cmpRate: '比較器（TRIG）', swRate: 'ソフトトリガー', duty: 'TRIG が High の割合', cmpInWf: '波形で比較器が反応',
+    gnTitle: 'ゲイン調整の見張り（トリマを回すとき）', gnNoise: '雑音', gnRate: '件/秒（THR 超え）', gnKeep: '今の値を覚える', gnDrop: '覚えた値を消す', gnWas: '前 {v}', gnKept: '覚えた時刻 {t}',
+    gnNote: '単位は ADC の値です。ベースラインは下端に近いと低く出るので、ゲインには比例しません。何分の 1 になったかは、波高分布を「基準にする」で重ねて比べてください。',
     notSampled: '—（オシロに出していない）', perS: '/s', show: 'オシロに出す',
     vthHint: 'VTH はアンプ出力（整形前）と比べる。比較器が切り替わる点は ADC のベースライン（{b} mV）とずれるので、VTH スキャンで確かめてから決めてください。',
     vthBelow: 'VTH がベースライン（約 {b} mV）より下です。比較器は出しっぱなしになるはずです。',
@@ -199,6 +201,8 @@ const TEXT = {
     srcName: { adc: 'CH{n} ADC', cmp: 'CH{n} comparator' }, srcJoinOr: ' / ', srcJoinAnd: ' + ',
     scopeNote: 'Y = raw ESP32 ADC counts (0-4095; right axis: calibrated mV), after the shaper (ANA_OUT). Dashed lines: software trigger levels, drag them up or down. Dotted VTH lines compare with the amplifier output (before the shaper), so pulse heights differ from the trace; only their position relative to the baseline is meaningful. With a comparator as the source the position is uncertain by the sample interval (12 µs x channels) plus the nearest-sample mapping (measured on TEST pulses: the ADC crossing lags the comparator by 20-50 us; real pulses 要確認). With several channels shown, their samples are 12 µs apart in time: the x axis puts the sample of the trigger channel at 0 for a single ADC source, and the start of the round at 0 otherwise (AND, comparator, free run). Showing fewer channels shortens the sampling interval (12 µs x number of channels; the ADC allows 12 µs per sample in total, so one channel is the fastest). When ANDing a comparator with an ADC, the ADC crosses later because of the shaper (estimate: tens of µs), so use a wider window.',
     baseline: 'Baseline', cmpRate: 'Comparator (TRIG)', swRate: 'Software trigger', duty: 'TRIG high fraction', cmpInWf: 'Comparator fired in waveforms',
+    gnTitle: 'Gain adjustment readout (while turning the trimmers)', gnNoise: 'Noise', gnRate: 'Events/s (above THR)', gnKeep: 'Remember these values', gnDrop: 'Forget', gnWas: 'was {v}', gnKept: 'remembered at {t}',
+    gnNote: 'ADC counts. Near the bottom of the ADC the baseline reads low, so it is not proportional to the gain. To see the gain ratio, hold the pulse-height distribution as the reference and compare.',
     notSampled: '— (not shown in the scope)', perS: '/s', show: 'Show in scope',
     vthHint: 'VTH compares with the amplifier output (before the shaper). Where the comparator switches differs from the ADC baseline ({b} mV): check it with a VTH scan first.',
     vthBelow: 'VTH is below the baseline (about {b} mV): the comparator should stay high.',
@@ -614,6 +618,32 @@ function onSt(line) {
   renderStatus();
   for (let c = 0; c < 4; c++) renderCh(c);
   healthTick(ms, sw);
+}
+
+// ---------------------------------------------------------------- big readout for turning the gain trimmers (user, 2026-12-29)
+// Only what the status line carries. No gain figure from the baseline: near the bottom of the ADC it does not follow the gain (bench 2026-12-29).
+const GAIN_REF_KEY = 'crd4ch-gainref';
+function loadGainRef() { try { const r = JSON.parse(localStorage.getItem(GAIN_REF_KEY)); return r && Array.isArray(r.base) && Array.isArray(r.sd) && Array.isArray(r.rate) ? r : null; } catch (e) { return null; } }
+function saveGainRef(r) { S.gainRef = r; try { if (r) localStorage.setItem(GAIN_REF_KEY, JSON.stringify(r)); else localStorage.removeItem(GAIN_REF_KEY); } catch (e) { /* kept for this page only */ } renderGain(); }
+function keepGain() {
+  if (!S.mode || !S.st.base.some(v => v >= 0)) return;
+  saveGainRef({ base: S.st.base.slice(), sd: S.st.sd.slice(), rate: S.st.rateSw.slice(), at: new Date().toLocaleString(), demo: S.mode === 'demo' });
+}
+function renderGain() {
+  const box = $('gainBox'); if (!box || !box.open) return;
+  const ref = S.gainRef, on = !!S.mode;
+  const cell = (id, v, was, d) => {
+    const have = on && v != null && v >= 0, had = was != null && was >= 0;
+    const diff = have && had ? (v - was >= 0 ? '+' : '') + (v - was).toFixed(d) : '';
+    $(id).innerHTML = `<b class="num">${have ? v.toFixed(d) : '--'}</b><small>${had ? t('gnWas', { v: was.toFixed(d) }) + (diff ? ` (${diff})` : '') : ''}</small>`;
+  };
+  for (let c = 0; c < 4; c++) {
+    cell('gnB' + c, S.st.base[c], ref && ref.base[c], 0);
+    cell('gnS' + c, S.st.sd[c], ref && ref.sd[c], 1);
+    cell('gnR' + c, S.st.rateSw[c], ref && ref.rate[c], 1);
+  }
+  $('gnKeep').disabled = !on; $('gnDrop').disabled = !ref;
+  $('gnWhen').textContent = ref ? t('gnKept', { t: ref.at }) + (ref.demo ? ' (DEMO)' : '') : '';
 }
 
 // ---------------------------------------------------------------- is the measurement still normal?
@@ -1194,6 +1224,7 @@ function renderState() {
 
 // ---------------------------------------------------------------- status / channel cards
 function renderStatus() {
+  if (S.tab === 'meas') renderGain();      // also on connect / disconnect, and with every status line
   const dot = $('dot');
   dot.className = 'f4-dot' + (S.mode === 'usb' ? ' on' : S.mode === 'demo' ? ' demo' : '');
   $('statusText').textContent = S.mode === 'usb' ? t('connected') : S.mode === 'demo' ? t('demoOn') : t('notConnected');
@@ -3264,6 +3295,7 @@ function init() {
   $('mGoTune').onclick = () => setTab('tune');
   $('mScopeOff').onclick = () => send('SET_SCOPE:OFF');
   $('mReset').onclick = () => { if (confirm(t('resetConfirm2'))) send('RESET'); };
+  S.gainRef = loadGainRef(); $('gnKeep').onclick = keepGain; $('gnDrop').onclick = () => saveGainRef(null); $('gainBox').ontoggle = renderGain;
   $('mSaveLog').onclick = saveLog;
   $('mAuto').onclick = recButton;
   $('mBeep').onchange = () => {
