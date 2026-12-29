@@ -1,0 +1,891 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUON BREAD コンソール</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@600;700&display=swap">
+<style>
+/* 配色と文字は CosmicRay Recorder v2 のコンソールに合わせる: 紙とインク。シアンは「測っているもの」だけに使う */
+:root {
+  color-scheme: light;
+  --paper: #FAF6EB; --paper-2: #F2EBD9; --paper-3: #E8DFC8; --field: #FFFDF7; --rail: #F5F0E1;
+  --ink: #2A2730; --ink-2: #4F4956; --ink-3: #6E6776; --ink-4: #A39CA8;
+  --rule: rgba(42,39,48,.12); --rule-strong: rgba(42,39,48,.24);
+  --signal: #5CD6EA; --signal-2: #1B88A3; --signal-pale: #DDF3F7;
+  --coral: #C8654E; --coral-2: #A84A37; --coral-pale: #FBE4D8; --good: #3C7A4B; --good-pale: #E1EFDF;
+  --f-ui: "Noto Sans JP","Yu Gothic UI","Hiragino Sans","Meiryo",system-ui,sans-serif;
+  --f-num: "IBM Plex Mono","Consolas","Menlo","Noto Sans JP","Yu Gothic UI","Hiragino Sans",monospace;
+  --f-disp: "Shippori Mincho","Yu Mincho","Hiragino Mincho ProN",serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font: 14px/1.65 var(--f-ui); color: var(--ink); background: var(--paper); font-feature-settings: "palt"; }
+button, input, select, textarea { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+a { color: var(--ink); text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--signal-2); outline-offset: 2px; }
+.num { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 14px; border: 1px solid transparent;
+  border-radius: 4px; background: transparent; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.btn:disabled { color: var(--ink-4); cursor: not-allowed; }
+.btn-primary { background: var(--ink); color: var(--paper); }
+.btn-primary:hover:not(:disabled) { background: #403b48; }
+.btn-primary:disabled { background: var(--paper-3); }
+.btn-line { border-color: var(--rule-strong); }
+.btn-line:hover:not(:disabled), .btn-quiet:hover:not(:disabled) { background: var(--paper-2); }
+.wide { width: 100%; }
+input[type=text], input[type=number], select, textarea { height: 36px; padding: 0 10px; border: 1px solid var(--rule-strong); border-radius: 4px; background: var(--field); min-width: 0; }
+textarea { height: auto; padding: 8px 10px; width: 100%; resize: vertical; line-height: 1.5; }
+input[type=number] { width: 96px; font-family: var(--f-num); }
+.check { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; color: var(--ink-2); }
+
+/* 上の帯 */
+.top { position: sticky; top: 0; z-index: 5; background: var(--paper); border-bottom: 1px solid var(--rule); }
+.top-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 20px; min-height: 56px; }
+.brand { font: 700 20px/1.2 var(--f-disp); }
+.brand small { font: 400 12px var(--f-num); color: var(--ink-3); margin-left: 6px; }
+.status { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.dot { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--ink-4); }
+.dot.on { background: var(--signal); border-color: var(--signal-2); }
+.dot.hit { box-shadow: 0 0 0 5px var(--signal-pale); }
+.top-right { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+.demo { padding: 5px 20px; font-size: 13px; color: var(--ink-2); background: repeating-linear-gradient(135deg, var(--paper-2) 0 12px, var(--paper-3) 12px 24px); }
+.demo b { border: 1px solid var(--ink); border-radius: 2px; background: var(--paper); padding: 0 7px; margin-right: 8px; font: 500 12px var(--f-num); }
+
+.msgs { display: grid; gap: 8px; }
+.msgs:not(:empty) { padding: 12px 28px 0; }
+.msg { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding: 9px 14px; border-radius: 4px; background: var(--coral-pale); }
+.msg.info { background: var(--signal-pale); }
+.msg button { border: 0; background: none; cursor: pointer; text-decoration: underline; white-space: nowrap; }
+
+/* 接続の画面 */
+.connect { max-width: 860px; margin: 0 auto; padding: 48px 28px 64px; }
+.connect h1 { font: 700 34px/1.35 var(--f-disp); }
+.lead { margin: 10px 0 28px; color: var(--ink-2); max-width: 40em; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.choice { border: 1px solid var(--rule-strong); border-radius: 6px; padding: 18px 20px 20px; background: var(--field); display: flex; flex-direction: column; gap: 10px; }
+.choice h2 { font-size: 17px; }
+.choice p { color: var(--ink-2); font-size: 13px; }
+.choice .btn { margin-top: auto; }
+.choice .row { display: flex; gap: 8px; margin-top: auto; }
+.choice .row .btn { flex: 1; }
+.steps { margin: 36px 0 0; padding: 22px 0 0; border-top: 1px solid var(--rule); list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; counter-reset: s; }
+.steps li { counter-increment: s; font-size: 13px; color: var(--ink-2); }
+.steps b { display: block; font-size: 15px; color: var(--ink); }
+.steps b::before { content: counter(s) " "; font-family: var(--f-num); color: var(--ink-3); }
+code { font-family: var(--f-num); font-size: .93em; }
+
+/* 測定の画面 */
+.page { display: grid; grid-template-columns: minmax(0, 1fr) 300px; }
+.tabs { display: flex; gap: 4px; padding: 0 28px; border-bottom: 1px solid var(--rule); }
+.tabs button { border: 0; background: none; padding: 11px 16px 9px; border-bottom: 2px solid transparent; color: var(--ink-3); font-weight: 500; cursor: pointer; }
+.tabs button[aria-selected=true] { color: var(--ink); border-color: var(--ink); }
+.pane { padding: 20px 28px 40px; }
+.stats { display: flex; flex-wrap: wrap; gap: 14px 52px; margin-bottom: 22px; }
+.stat span { display: block; font-size: 13px; color: var(--ink-3); }
+.stat b { font: 500 38px/1.15 var(--f-num); font-variant-numeric: tabular-nums; }
+.stat em { font: 400 14px var(--f-num); color: var(--ink-2); margin-left: 6px; }
+.charts { display: grid; grid-template-columns: 1.35fr 1fr; gap: 32px; }
+.chart-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; min-height: 38px; }
+.chart-head h2 { font-size: 15px; }
+.tools { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--ink-2); }
+.tools select { height: 32px; margin-left: 6px; }
+.cap { font-size: 13px; color: var(--ink-3); }
+.cv { position: relative; border-top: 1px solid var(--rule); margin-top: 8px; padding-top: 6px; }
+canvas { display: block; width: 100%; height: 380px; }
+#cvWall { height: 420px; cursor: ew-resize; touch-action: pan-y; }
+#cvTest { height: 120px; }
+details.tbl { margin-top: 6px; font-size: 13px; color: var(--ink-2); }
+details.tbl summary { cursor: pointer; }
+details.tbl > div { max-height: 240px; overflow: auto; }
+table { border-collapse: collapse; font-size: 13px; }
+td, th { padding: 3px 14px 3px 0; text-align: right; border-bottom: 1px solid var(--rule); font-weight: 400; }
+td { font-family: var(--f-num); }
+.strip { display: flex; flex-wrap: wrap; gap: 10px 36px; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.strip div span { display: block; font-size: 13px; color: var(--ink-3); }
+.strip div b { font: 500 16px var(--f-num); }
+
+.ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 14px 0 10px; }
+.hint { padding: 10px 14px; border-radius: 4px; background: var(--paper-2); margin: 10px 0; max-width: 60em; }
+.say { max-width: 60em; color: var(--ink-2); }
+
+.checks { list-style: none; border-top: 1px solid var(--rule); max-width: 900px; }
+.checks > li { display: grid; grid-template-columns: 92px 1fr; gap: 4px 16px; padding: 16px 0; border-bottom: 1px solid var(--rule); }
+.checks h3 { font-size: 15px; }
+.checks p { color: var(--ink-2); }
+.tag { justify-self: start; align-self: start; padding: 1px 9px; border-radius: 10px; font-size: 12px; font-weight: 500; background: var(--paper-3); }
+.tag.ok { background: var(--good-pale); color: #24532f; }
+.tag.ng { background: var(--coral-pale); color: #7d2f1f; }
+.sub-h { font-size: 16px; margin: 34px 0 6px; }
+.tw { overflow-x: auto; margin-top: 12px; }
+.tw td, .tw th { text-align: left; }
+
+.rail { background: var(--rail); border-left: 1px solid var(--rule); padding: 18px 20px 40px; display: grid; gap: 22px; align-content: start; }
+.rail section { display: grid; gap: 9px; }
+.rail h2 { font-size: 15px; }
+.rail p { font-size: 13px; color: var(--ink-3); }
+.rail section + section { border-top: 1px solid var(--rule); padding-top: 18px; }
+
+dialog { margin: auto; border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--paper); color: var(--ink); padding: 24px; width: min(680px, 92vw); max-height: 88vh; }
+dialog::backdrop { background: rgba(42,39,48,.45); }
+dialog h2 { font: 700 21px var(--f-disp); margin-bottom: 6px; }
+.vers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0; }
+.vers button { text-align: left; padding: 14px; border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--field); cursor: pointer; display: grid; gap: 6px; align-content: start; }
+.vers button:hover { border-color: var(--ink); }
+.vers b { font-size: 15px; }
+.vers span { font-size: 13px; color: var(--ink-2); }
+.vers i { font-style: normal; font-size: 12px; color: #155f72; font-weight: 500; }
+.row-end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+#logBox { height: 46vh; overflow: auto; background: var(--field); border: 1px solid var(--rule); border-radius: 4px; padding: 8px 10px; font: 12px/1.6 var(--f-num); white-space: pre-wrap; word-break: break-all; }
+#logForm { display: flex; gap: 8px; margin-top: 10px; }
+#logForm input { flex: 1; font-family: var(--f-num); }
+#tip { position: fixed; z-index: 20; pointer-events: none; background: var(--ink); color: var(--paper); border-radius: 4px; padding: 6px 10px; font-size: 12px; line-height: 1.5; white-space: pre; }
+#tip b { font: 500 14px var(--f-num); }
+
+@media (max-width: 1080px) { .charts { grid-template-columns: 1fr; } }
+@media (max-width: 860px) {
+  .page { grid-template-columns: 1fr; } .rail { border-left: 0; border-top: 1px solid var(--rule); }
+  .choices, .steps, .vers { grid-template-columns: 1fr; }
+  .pane, .rail { padding-left: 16px; padding-right: 16px; } .tabs { padding: 0 8px; } .tabs button { padding: 11px 10px 9px; }
+  .top-row { padding: 10px 16px; } .msgs:not(:empty) { padding: 12px 16px 0; } .connect { padding: 28px 16px 48px; }
+  .stats { gap: 12px 28px; } .stat b { font-size: 30px; } canvas { height: 300px; } .checks > li { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-row">
+    <div class="brand">MUON BREAD<small id="verTag">1 チャンネル</small></div>
+    <div class="status"><span class="dot" id="dot"></span><span id="statusText">未接続</span></div>
+    <button class="btn btn-line" id="btnClose" hidden>切断</button>
+    <button class="btn btn-line" id="btnBack" hidden>つなぐ画面へ</button>
+    <div class="top-right"><button class="btn btn-quiet" id="btnBoard" hidden>版を変える</button><button class="btn btn-quiet" id="btnLog">通信の記録</button></div>
+  </div>
+  <div class="demo" id="demoBand" hidden><b>DEMO</b>画面の中で作ったにせのデータです。10 倍の速さで進みます。保存するファイル名の頭に DEMO_ が付きます。</div>
+</header>
+<div class="msgs" id="msgs" aria-live="polite"></div>
+
+<main class="connect" id="viewConnect">
+  <h1>ブレッドボードの検出器をつなぐ</h1>
+  <p class="lead">MUON BREAD のバージョン 1・2・3（検出部 1 台）で数えたミューオンを、USB で受け取って表示し、ファイルに残します。</p>
+  <div class="choices">
+    <div class="choice"><h2>USB でつなぐ</h2><p id="usbNote">Nano を USB ケーブルで PC につなぎ、出てくる一覧から選びます。Arduino IDE のシリアルモニタは閉じておきます。</p>
+      <button class="btn btn-primary" id="btnUsb">USB でつなぐ</button></div>
+    <div class="choice"><h2>デモで試す</h2><p>検出器がなくても、画面の動きを見られます。</p>
+      <div class="row"><button class="btn btn-line" data-demo="2">V1・V2 のデモ</button><button class="btn btn-line" data-demo="3">V3 のデモ</button></div></div>
+  </div>
+  <p class="cap" style="margin-top:14px"><button class="btn btn-line" id="btnTester">つながずに、テスターの値から調べる</button></p>
+  <ol class="steps">
+    <li><b>書き込む</b>Arduino IDE で <a href="muon_bread_1ch.ino" download><code>muon_bread_1ch.ino</code></a> を Nano に書き込む。ボードは ESP32S3 Dev Module、USB CDC On Boot は Enabled。</li>
+    <li><b>版を選ぶ</b>初めてつないだときに、バージョン 1・2・3 のどれかを選ぶ。Nano が覚える。</li>
+    <li><b>点検して、測る</b>「配線」と「点検」で確かめてから、「計数」で測る。</li>
+  </ol>
+</main>
+
+<div class="page" id="viewMain" hidden>
+  <main>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="count" aria-selected="true">計数</button>
+      <button role="tab" data-tab="wall" aria-selected="false">しきい値</button>
+      <button role="tab" data-tab="check" aria-selected="false">点検</button>
+      <button role="tab" data-tab="wire" aria-selected="false">配線</button>
+    </div>
+
+    <section class="pane" id="tab-count" role="tabpanel">
+      <div class="stats">
+        <div class="stat"><span>数えた数</span><b id="sN">0</b><em>回</em></div>
+        <div class="stat"><span>1 秒あたり</span><b id="sRate">–</b><em id="sErr">回/秒</em></div>
+        <div class="stat"><span>測った時間</span><b id="sTime">00:00:00</b></div>
+      </div>
+      <div class="charts">
+        <div>
+          <div class="chart-head"><h2>波高の分布</h2><div class="tools"><label>幅<select id="binW"><option value="2">2 mV</option><option value="5" selected>5 mV</option><option value="10">10 mV</option></select></label>
+            <label class="check"><input type="checkbox" id="logY">対数</label></div></div>
+          <p class="cap" id="capHist">横軸は信号の大きさ [mV]、縦軸は回数。</p>
+          <div class="cv"><canvas id="cvHist" role="img" aria-label="波高の分布"></canvas></div>
+          <details class="tbl" data-for="hist"><summary>数値の表</summary><div></div></details>
+        </div>
+        <div>
+          <div class="chart-head"><h2>計数率の移り変わり</h2><div class="tools"><label>まとめる時間<select id="rateW"><option value="10">10 秒</option><option value="60" selected>1 分</option><option value="600">10 分</option><option value="3600">1 時間</option></select></label></div></div>
+          <p class="cap">縦軸は 1 秒あたりの回数。縦の細い線は数の揺らぎの幅（±√n）、横の点線はミューオンの目安（0.3 回/秒）。</p>
+          <div class="cv"><canvas id="cvRate" role="img" aria-label="計数率の移り変わり"></canvas></div>
+          <details class="tbl" data-for="rate"><summary>数値の表</summary><div></div></details>
+        </div>
+      </div>
+      <div class="strip">
+        <div><span>最後のイベント</span><b id="mLast">–</b></div><div><span>しきい値</span><b id="mThr">–</b></div><div><span>ベース</span><b id="mBase">–</b></div>
+        <div><span>数えられない時間</span><b id="mDead">–</b></div><div id="mBatBox"><span>電池</span><b id="mBat">–</b></div>
+      </div>
+    </section>
+
+    <section class="pane" id="tab-wall" role="tabpanel" hidden>
+      <div class="chart-head"><h2>しきい値をどこに置くと、毎秒いくつ鳴るか</h2></div>
+      <p class="say">左の急な坂が SiPM の雑音の「壁」、右のなだらかな所がミューオンです。しきい値は、坂を下りきった所の少し右に置きます。グラフの上で動かして選べます。</p>
+      <div class="cv"><canvas id="cvWall" role="img" aria-label="しきい値と計数率の関係"></canvas></div>
+      <p class="hint" id="wallHint">データを待っています。</p>
+      <div class="ctrl">
+        <label>しきい値 <input type="number" id="thrIn" min="5" max="1300" step="1"> mV</label>
+        <button class="btn btn-primary" id="btnThr">この値にする</button>
+        <button class="btn btn-line" id="btnThrAuto">自動に戻す</button>
+        <button class="btn btn-quiet" id="btnNoise">グラフをためなおす</button>
+      </div>
+      <p class="say" id="thrNow"></p>
+      <details class="tbl" data-for="wall"><summary>数値の表</summary><div></div></details>
+    </section>
+
+    <section class="pane" id="tab-check" role="tabpanel" hidden>
+      <ul class="checks">
+        <li><span class="tag" id="cVerT">待ち</span><div><h3>バージョンとスケッチ</h3><p id="cVer">返事を待っています。</p></div></li>
+        <li><span class="tag" id="cBaseT">待ち</span><div><h3>ベース（信号がないときの電圧）</h3><p id="cBase">返事を待っています。</p><div class="ctrl"><button class="btn btn-line" id="btnBase">測り直す</button></div></div></li>
+        <li><span class="tag" id="cTestT">まだ</span><div><h3>試験パルス</h3><p id="cTest"></p><div class="ctrl"><button class="btn btn-line" id="btnTest">20 回出す</button></div>
+          <div id="testBox" hidden><canvas id="cvTest" role="img" aria-label="試験パルスの波高"></canvas></div></div></li>
+        <li id="liBat"><span class="tag" id="cBatT">待ち</span><div><h3>電池</h3><p id="cBat"></p>
+          <div class="ctrl"><label>テスターで測った 22j の電圧 <input type="number" id="vIn" step="0.01" min="15" max="35"> V</label><button class="btn btn-line" id="btnV">読みを合わせる</button></div></div></li>
+      </ul>
+    </section>
+
+    <section class="pane" id="tab-wire" role="tabpanel" hidden>
+      <div class="stats">
+        <div class="stat"><span>SIG（A0、増幅の出力）</span><b id="wSigV">–</b><em>V</em></div>
+        <div class="stat"><span>PEAK（A1、波高を保つ点）</span><b id="wPeakV">–</b><em>V</em></div>
+      </div>
+      <p class="say">Nano が読んでいる電圧を、0.5 秒ごとに出します。正常は、どちらも約 0.3 V です。部品や線を直すときは、USB を抜いてから直し、もう一度つないで値を見ます。</p>
+      <p class="cap">この欄は、実機での確認がまだです。判定が実際と合わないことがあります。</p>
+      <p class="hint" id="wOld" hidden>Nano のスケッチが古いため、この欄は使えません。新しい muon_bread_1ch.ino（1.1.0 以降）を書き込んでください。</p>
+      <div class="ctrl"><button class="btn btn-primary" id="btnWire">配線を調べる</button><span class="cap">5 秒ほどで終わります。その間は数えません。</span></div>
+      <ul class="checks">
+        <li><span class="tag" id="wSigT">まだ</span><div><h3>SIG と A0 の線</h3><p id="wSig"></p></div></li>
+        <li><span class="tag" id="wPeakT">まだ</span><div><h3>PEAK と A1 の線</h3><p id="wPeak"></p></div></li>
+        <li><span class="tag" id="wD2T">まだ</span><div><h3>D2 の道（PEAK を空にする線）</h3><p id="wD2"></p></div></li>
+        <li><span class="tag" id="wD3T">まだ</span><div><h3>D3 の試験パルス（増幅の動き）</h3><p id="wD3"></p></div></li>
+      </ul>
+
+      <h2 class="sub-h">テスターで測った値から、見る所を調べる</h2>
+      <p class="say">USB をつないだまま、電圧レンジで測ります。黒は<b>上の</b> GND レールに当てます。つながっていなくても使えます。</p>
+      <div class="ctrl">
+        <label>版 <select id="wVer"><option value="1">バージョン 1</option><option value="2">バージョン 2</option><option value="3">バージョン 3</option></select></label>
+        <label>A: <span id="wAh"></span> <input type="number" id="wA" step="0.01" min="0" max="35"> V</label>
+        <label>B: <span id="wBh"></span> <input type="number" id="wB" step="0.01" min="0" max="35"> V</label>
+      </div>
+      <p class="hint" id="wAns"></p>
+      <div class="tw"><table><thead><tr><th>測る所</th><th>穴</th><th>正常</th></tr></thead><tbody id="wTbl"></tbody></table></div>
+      <p class="cap">SiPM へ行く電圧を測るときは、約 27 V です。プローブの先で隣の穴とつながないようにしてください。</p>
+    </section>
+  </main>
+
+  <aside class="rail">
+    <section><h2>保存</h2>
+      <button class="btn btn-primary wide" id="btnCsv">ここまでを CSV で保存</button>
+      <button class="btn btn-line wide" id="btnDat">DAT で保存</button>
+      <p id="unsaved">まだ保存していないイベント: 0 件</p></section>
+    <section><h2>自動保存</h2>
+      <button class="btn btn-line wide" id="btnAuto">ファイルを選んで始める</button>
+      <p id="autoInfo">長く測るときに使います。選んだファイルに、10 秒ごとに書き足します。</p></section>
+    <section><h2>メモ</h2><textarea id="memo" rows="3" placeholder="場所、向き、変えた部品など"></textarea><p>ファイルの先頭に入ります。</p></section>
+    <section><h2>測定</h2>
+      <button class="btn btn-line wide" id="btnReset">0 から測り直す</button>
+      <label class="check"><input type="checkbox" id="snd">イベントのたびに音を出す（大きいほど高い音）</label></section>
+  </aside>
+</div>
+
+<dialog id="dlgBoard"><h2>どのバージョンですか</h2><p>Nano に覚えさせます。あとから「版を変える」で直せます。</p>
+  <div class="vers">
+    <button data-v="1"><b>バージョン 1</b><span>旧配置。昇圧の IC（MC34063A）が増幅の IC と Nano の間にある。</span><i></i></button>
+    <button data-v="2"><b>バージョン 2</b><span>配線改善版。昇圧の IC がボードの左端にある。回路は 1 と同じ。</span><i></i></button>
+    <button data-v="3"><b>バージョン 3</b><span>電池式。9 V 電池を 3 本つなぐ。昇圧の IC はない。</span><i></i></button>
+  </div><div class="row-end"><button class="btn btn-quiet" id="btnBoardClose">閉じる</button></div></dialog>
+
+<dialog id="dlgAsk"><h2 id="askT"></h2><p id="askP"></p><div class="row-end"><button class="btn btn-quiet" id="askNo">やめる</button><button class="btn btn-primary" id="askYes"></button></div></dialog>
+
+<dialog id="dlgLog"><h2>通信の記録</h2><label class="check"><input type="checkbox" id="logAll">1 秒ごとの問い合わせも出す</label>
+  <div id="logBox"></div><form id="logForm"><input type="text" id="logIn" placeholder="命令を送る（HELP で一覧）" autocomplete="off" spellcheck="false"><button class="btn btn-line">送る</button></form>
+  <div class="row-end"><button class="btn btn-quiet" id="btnLogClose">閉じる</button></div></dialog>
+<div id="tip" hidden></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const HMAX = 1500;                         // 1 mV 刻みで覚えておく波高の上限
+const MU_RATE = 0.3;                       // ミューオンの目安 [回/秒]（計画書の計算）
+const TEST_MV = { 1: 48, 2: 48, 3: 41 };   // 試験パルスの波高の見込み [mV]（計算）
+
+// ---------------------------------------------------------------- 状態
+const S = { link: null, kind: null, demo: false, board: 0, a3: null, ver: null, stat: null, thr: null, thrMode: 'AUTO', bat: null, batState: 'NONE', cal: 1,
+  noise: null, noiseLive: 0, test: null, tp: [], testing: false, broken: 0, tab: 'count', verTimer: 0,
+  volt: null, check: null, wiring: false,
+  hold: '' };                              // 0 に戻す命令の返事（VER か RESET）を待つ間。届くまでの行は前の測定のものなので捨てる
+let D;                                     // 測定のデータ
+function newData() { D = { ev: [], hist: new Uint32Array(HMAX + 1), el: 0, dead: 0, bins: [], lost: 0, saved: 0, last: null, demo: S.demo }; }
+newData();
+const auto = { handle: null, name: '', next: 0, at: null, busy: false, csv: true, headed: false };
+
+// ---------------------------------------------------------------- お知らせ
+function notify(key, text, info) {
+  let m = document.querySelector(`.msg[data-k="${key}"]`);
+  if (!m) {
+    m = document.createElement('div'); m.dataset.k = key; m.append(document.createElement('span'));
+    const b = document.createElement('button'); b.textContent = '閉じる'; b.onclick = () => m.remove(); m.append(b); $('msgs').append(m);
+  }
+  m.className = 'msg' + (info ? ' info' : ''); m.firstChild.textContent = text;
+}
+const unnotify = key => document.querySelector(`.msg[data-k="${key}"]`)?.remove();
+function ask(title, text, yes) {
+  $('askT').textContent = title; $('askP').textContent = text; $('askYes').textContent = yes;
+  return new Promise(res => { let r = false; $('askYes').onclick = () => { r = true; $('dlgAsk').close(); }; $('askNo').onclick = () => $('dlgAsk').close();
+    $('dlgAsk').onclose = () => res(r); $('dlgAsk').showModal(); });
+}
+
+// ---------------------------------------------------------------- 通信の記録
+const logs = [];
+const isPoll = s => /^(→ GET_(STAT|NOISE|VOLT)|STAT:|NOISE:LIVE|VOLT:)/.test(s);
+function log(s) {
+  logs.push(s.length > 400 ? s.slice(0, 400) + ' …' : s); if (logs.length > 1500) logs.splice(0, 500);
+  if ($('dlgLog').open && ($('logAll').checked || !isPoll(s))) appendLog(logs[logs.length - 1]);
+}
+function appendLog(s) { const b = $('logBox'), end = b.scrollTop + b.clientHeight > b.scrollHeight - 30; b.append(s + '\n'); if (end) b.scrollTop = b.scrollHeight; }
+function redrawLog() { $('logBox').textContent = ''; logs.filter(s => $('logAll').checked || !isPoll(s)).slice(-500).forEach(appendLog); $('logBox').scrollTop = 1e9; }
+
+// ---------------------------------------------------------------- 1 行を読む
+function kv(s) { const o = {}; for (const p of s.split(/\s+/)) { const i = p.indexOf('='); if (i > 0) o[p.slice(0, i)] = p.slice(i + 1); } return o; }
+function nums(s) { const o = kv(s); for (const k in o) o[k] = +o[k]; return o; }
+function onLine(line) {
+  line = line.trim(); if (!line) return;
+  S.heard = true; log(line);
+  if (/^\d/.test(line)) return onEvent(line);
+  const i = line.indexOf(':'), head = line.slice(0, i), body = line.slice(i + 1);
+  if (head === S.hold) { S.hold = ''; S.stat = { T: 0, DEAD: 0 }; S.lastN = 0; unnotify('lost'); }
+  if (line.startsWith('###')) {
+    const w = /^### (WARN|ERROR): (.*)/.exec(line);
+    if (w) notify('fw', w[2].startsWith('baseline moved') ? 'ベースが急に動いたので、Nano が測り直しました。続くときは、配線の抜けかけと光漏れを見てください。' : 'Nano から: ' + w[2]);
+  } else if (head === 'VER') {
+    const v = kv(body); S.ver = v; S.a3 = v.A3; S.board = v.BOARD === 'NONE' ? 0 : +v.BOARD.slice(1); clearTimeout(S.verTimer); unnotify('noans'); if (S.board) unnotify('board');
+    if (!S.board && !$('dlgBoard').open) openBoard();
+    if (S.board && (S.board === 3) !== (v.A3 === 'CAP')) notify('a3', `バージョン ${S.board} になっていますが、A3 の様子は${v.A3 === 'CAP' ? 'バージョン 3' : 'バージョン 1 か 2'} に見えます。「版を変える」で確かめてください。`);
+    else unnotify('a3');
+    showBoard();
+  } else if (head === 'THRESH') { S.thr = parseFloat(body); S.thrMode = kv(body).MODE; if (document.activeElement !== $('thrIn')) { $('thrIn').value = S.thr; pick = null; } }
+  else if (head === 'BAT') { const v = kv(body); S.bat = body === 'NONE' ? null : parseFloat(body); S.batState = v.STATE || 'NONE'; S.cal = +v.CAL || 1; batNote(); }
+  else if (head === 'STAT') onStat(kv(body));
+  else if (head === 'VOLT') S.volt = nums(body);
+  else if (head === 'CHECK') { S.check = nums(body); S.wiring = false; }
+  else if (head === 'NOISE') { if (body.startsWith('LIVE')) { const v = kv(body); S.noiseLive = v.LIVE / 1e6; S.noise = v.N.split(',').map(Number); } }
+  else if (head === 'TP') { const v = body.split(' '); if (+v[0] === 1) S.tp = []; S.tp.push(+v[1]); }
+  else if (head === 'TEST') { const v = kv(body); S.test = { n: +v.N, mean: +v.MEAN, sd: +v.SD, off: +v.OFF }; S.testing = false; }
+  dirty = true;
+}
+const BAT = { OK: ['ok', 'OK', '使える電圧です。'], LOW: ['ng', '交換', '27.0 V より低いので、3 本とも替えます。'], HIGH: ['ng', '要確認', '高すぎます。電池を外して種類を確かめます。'], OFF: ['ng', '切', '電池スイッチが「切」か、電池がつながっていません。'] };
+function batNote() {
+  if (S.board !== 3 || !BAT[S.batState] || S.batState === 'OK') return unnotify('bat');
+  notify('bat', `電池 ${S.bat.toFixed(2)} V。${BAT[S.batState][2]}` + (S.batState === 'LOW' ? 'このままだと数が正しくありません。' : S.batState === 'OFF' ? 'このままでは数えられません。' : ''));
+}
+function onEvent(line) {
+  const p = line.split(' ');
+  if (p.length !== 8 || !p.slice(0, 7).every(x => /^-?\d+(\.\d+)?$/.test(x)) || !/^(-?\d+\.\d+|nan)$/.test(p[7])) { S.broken++; return; }
+  if (!S.stat || !S.board || S.hold) return;         // つないだ直後で時計の基準がまだない、または版が決まっていない
+  const h = +p[4], n = +p[0];
+  if (S.lastN != null && n > S.lastN + 1) { D.lost += n - S.lastN - 1; notify('lost', `イベントを ${D.lost} 件、受け取れませんでした（番号が飛んでいます）。計数率は実際より低めに出ます。USB ハブを外すか、PC のほかの作業を減らしてください。`); }
+  S.lastN = n;
+  D.ev.push({ n: +p[0], pc: Date.now(), t: +p[1], adc: +p[2], dead: +p[3], h, base: +p[5], thr: +p[6], v: p[7] === 'nan' ? null : +p[7] });
+  D.hist[Math.min(HMAX, Math.max(0, Math.floor(h)))]++;
+  bin().n++; D.last = { h, at: performance.now() };
+  $('dot').classList.add('hit'); setTimeout(() => $('dot').classList.remove('hit'), 160);
+  if ($('snd').checked) beep(h);
+  dirty = true;
+}
+function bin() { const i = Math.floor(D.el / 10e6); while (D.bins.length <= i) D.bins.push({ n: 0, live: 0 }); return D.bins[i]; }
+function onStat(v) {
+  if (S.hold) return;
+  const s = { T: +v.T, DEAD: +v.DEAD, BASE: +v.BASE, THR: +v.THR, READ: +v.READ, VBAT: v.VBAT === 'nan' ? null : +v.VBAT };
+  if (!Number.isFinite(s.T) || !Number.isFinite(s.DEAD)) { S.broken++; return; }
+  if (S.stat && S.board) {
+    const re = s.T < S.stat.T || s.DEAD < S.stat.DEAD;       // Nano が再起動して 0 からになった
+    const dT = re ? s.T : s.T - S.stat.T, dD = re ? s.DEAD : s.DEAD - S.stat.DEAD;
+    bin().live += (dT - dD) / 1e6; D.el += dT; D.dead += dD;
+  }
+  S.stat = s; S.thr = s.THR; if (S.board === 3) S.bat = s.VBAT;
+}
+
+// ---------------------------------------------------------------- 接続
+function send(cmd) { if (!S.link) return; log('→ ' + cmd); S.link.send(cmd); }
+function attached(link, kind) {
+  if (D.demo !== (kind === 'demo')) { S.demo = kind === 'demo'; stopAuto(); newData(); }
+  S.demo = kind === 'demo';
+  S.tester = false;
+  Object.assign(S, { link, kind, stat: null, ver: null, noise: null, test: null, tp: [], testing: false, board: 0, hold: '', heard: false, lastN: null, volt: null, check: null, wiring: false });
+  D.demo = S.demo;
+  unnotify('conn'); unnotify('fw');
+  ['GET_VER', 'GET_THRESH', 'GET_BAT', 'GET_STAT', 'GET_NOISE'].forEach(send);
+  const noans = () => notify('noans', 'つながりましたが、返事がありません。Nano に muon_bread_1ch.ino を書き込んであるか、選んだポートが Nano か、「USB CDC On Boot」が Enabled かを確かめてください。');
+  S.verTimer = setTimeout(() => {
+    if (S.heard || !link.wake) return noans();
+    // 1 行も届かないときは、書き込みモードで止まっていることが多い。1 回だけ、ふつうに起動させてみる（TinyUSB で動いているスケッチには効かない。害もない）
+    notify('noans', '返事がないので、Nano の起動しなおしを試しています。', true); link.wake().then(() => ['GET_VER', 'GET_THRESH', 'GET_BAT', 'GET_STAT'].forEach(send)); S.verTimer = setTimeout(noans, 7000);
+  }, 4000);
+  showView();
+}
+function detached(why) {
+  if (!S.link) return;
+  S.link = null; S.testing = false; S.wiring = false; clearTimeout(S.verTimer); unnotify('bat');
+  if (why) notify('conn', why);
+  flushAuto(); showView();
+}
+async function connectUsb() {
+  let port;
+  try { port = await navigator.serial.requestPort(); } catch (e) { if (e.name !== 'NotFoundError') notify('conn', 'USB を使えませんでした: ' + e.message); return; }
+  try { await port.open({ baudRate: 115200 }); }
+  catch (e) { notify('conn', 'ポートを開けませんでした。Arduino IDE のシリアルモニタなど、ほかのソフトが使っていないか確かめてください。'); return; }
+  // ESP32-S3 は、DTR と RTS の動かし方しだいで書き込みモードに入る。合図は USB の方式で違う
+  //   ハードウェア CDC（ESP32S3 Dev Module）: 両方上げたまま閉じると入る → 切る前に RTS → DTR の順に下げる
+  //   TinyUSB（Arduino Nano ESP32 の既定）  : RTS↑ DTR↑ RTS↓ DTR↓ の並びで入る → 開いた直後に RTS を一度上げ下げして、並びを切っておく
+  const sig = async (dtr, rts) => { try { await port.setSignals({ ...(dtr != null && { dataTerminalReady: dtr }), ...(rts != null && { requestToSend: rts }) }); } catch (_) {} };
+  const lower = async () => { await sig(null, false); await sig(false, null); }, wait = ms => new Promise(f => setTimeout(f, ms));
+  const raise = async () => { await sig(true, true); await sig(null, false); await sig(null, true); };
+  await raise();
+  const writer = port.writable.getWriter(), enc = new TextEncoder(), reader = port.readable.getReader();
+  let closing = false, chain = Promise.resolve();
+  const link = {
+    send: s => { chain = chain.then(() => writer.write(enc.encode(s + '\n'))).catch(() => {}); },
+    lower,
+    wake: async () => { await lower(); await wait(100); await sig(false, true); await wait(100); await sig(false, false); await wait(100); await raise(); await wait(2500); },
+    close: async () => { closing = true; await lower(); try { await reader.cancel(); } catch (_) {} }
+  };
+  attached(link, 'usb');
+  const dec = new TextDecoder(); let buf = '';
+  try {
+    for (;;) {
+      const { value, done } = await reader.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const a = buf.split('\n'); buf = a.pop(); a.forEach(onLine);
+    }
+  } catch (_) {}
+  try { reader.releaseLock(); writer.releaseLock(); await port.close(); } catch (_) {}
+  if (S.link === link) detached(closing ? '' : 'USB が切れました。ここまでのデータは残っています。ケーブルを確かめて、もう一度つないでください。');
+}
+async function disconnect() { const l = S.link; if (!l) return; detached(''); await l.close(); }
+
+// ---------------------------------------------------------------- デモ（スケッチと同じ形の行を出す）
+function demoLink(ver) {
+  const V3 = ver === 3, MIP = V3 ? 66 : 59, SC = V3 ? 1.5 : 1.8, A0 = 22;
+  let T = 0, dead = 0, n = 0, board = ver, base = 301.2, thrSet = -1, v = 27.92, cal = 1, live = 0, stop = false;
+  const N = new Array(160).fill(0), out = s => setTimeout(() => !stop && onLine(s), 0);
+  const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(6.283 * Math.random());
+  const pois = m => { if (m > 40) return Math.max(0, Math.round(m + Math.sqrt(m) * gauss())); let k = 0, p = Math.exp(-m), q = Math.random(); while (q > p && k < 200) { k++; q -= p; p *= m / k; } return k; };
+  const thr = () => thrSet >= 0 ? thrSet : board === 3 ? 25 + 16 * (Math.min(29.2, Math.max(27, v * cal)) - 27) : 36;
+  const lam = a => 1e3 * (1 - Math.exp(-14.3 / 1e3 * Math.exp((A0 - a) / SC)));                    // 1 ms の最大が a を超える割合 [回/秒]
+  const mu = () => { let h = MIP * (1 + .16 * gauss()); const r = Math.random(); if (r < .25) h *= 1 - Math.log(1 - Math.random()) * .35; if (r > .94) h *= .2 + .7 * Math.random(); return Math.max(2, h); };
+  const vb = () => board === 3 ? (v * cal).toFixed(2) : 'nan';
+  const ev = (h, t) => { n++; out(`${n} ${Math.round(t)} ${Math.round(h)} ${Math.round(dead)} ${h.toFixed(1)} ${base.toFixed(1)} ${thr().toFixed(1)} ${vb()}`); };
+  const tick = setInterval(() => {
+    const dt = 1; let list = [];
+    for (let i = 0; i < 159; i++) { const k = pois((lam(i) - lam(i + 1)) * dt); N[i] += k; if (i >= thr()) for (let j = 0; j < Math.min(k, 60); j++) list.push(i + Math.random()); }
+    for (let k = pois(MU_RATE * 1.02 * dt); k > 0; k--) { const h = mu(); N[Math.min(159, Math.floor(h))]++; if (h >= thr()) list.push(h); }
+    list.forEach((h, i) => ev(h, T + (i + Math.random()) / list.length * 1e6)); T += dt * 1e6; dead += dt * 43000; live += dt * .957e6; base += .04 * gauss(); if (board === 3) v -= 2e-6;
+  }, 100);
+  const cmd = c => {
+    let m;
+    if (c === 'GET_VER') out(`VER:FW=demo BOARD=V${board} A3=${V3 ? 'CAP' : 'OPEN'} ADCCAL=1 BUILD=demo`);
+    else if (m = /^SET_BOARD:V([123])$/.exec(c)) { board = +m[1]; cmd('RESET'); ['GET_VER', 'GET_THRESH', 'GET_BAT'].forEach(cmd); }
+    else if (c === 'GET_STAT' || c === 'REBASE') out(`STAT:T=${T} N=${n} DEAD=${dead} BASE=${base.toFixed(1)} THR=${thr().toFixed(1)} VBAT=${vb()} READ=52`);
+    else if (c === 'GET_VOLT') out('VOLT:SIG=301 PEAK=306');
+    else if (c === 'CHECK') out('CHECK:SIG=301 PP=24 SIGPD=300 PEAK=306 PEAKPD=303 D2HI=1794 D2LO=305 D2PIN=299');
+    else if (c === 'GET_THRESH') out(`THRESH:${thr().toFixed(1)} MODE=${thrSet >= 0 ? 'MANUAL' : 'AUTO'}`);
+    else if (c === 'SET_THRESH:AUTO') { thrSet = -1; cmd('GET_THRESH'); }
+    else if (m = /^SET_THRESH:([\d.]+)$/.exec(c)) { if (+m[1] >= 5 && +m[1] <= 1300) thrSet = +m[1]; else out('### ERROR: しきい値は 5〜1300 mV'); cmd('GET_THRESH'); }
+    else if (c === 'GET_BAT') out(board === 3 ? `BAT:${vb()} CAL=${cal.toFixed(4)} STATE=OK` : 'BAT:NONE');
+    else if (m = /^SET_VBAT:([\d.]+)$/.exec(c)) { const r = m[1] / v; if (board === 3 && r > .8 && r < 1.25) cal = r; else out('### ERROR: 合わせられない（V3 でスイッチが「入」か、値は 22j の電圧かを見る）'); cmd('GET_BAT'); cmd('GET_THRESH'); }
+    else if (c === 'GET_NOISE') { let e = 159; while (e > 0 && !N[e]) e--; out(`NOISE:LIVE=${Math.round(live)} N=${N.slice(0, e + 1).join(',')}`); }
+    else if (c === 'CLEAR_NOISE') { N.fill(0); live = 0; out('NOISE:CLEARED'); }
+    else if (c === 'RESET') { T = dead = n = live = 0; N.fill(0); out('RESET:OK'); }
+    else if (m = /^TEST(?::(\d+))?$/.exec(c)) {
+      const k = +(m[1] || 20), a = Array.from({ length: k }, () => TEST_MV[board] + .8 + 1.9 * gauss());
+      a.forEach((h, i) => out(`TP:${i + 1} ${h.toFixed(1)}`)); const u = a.reduce((x, y) => x + y) / k, sd = Math.sqrt(a.reduce((x, y) => x + (y - u) ** 2, 0) / k);
+      out(`TEST:N=${k} MEAN=${u.toFixed(1)} SD=${sd.toFixed(1)} MIN=${Math.min(...a).toFixed(1)} MAX=${Math.max(...a).toFixed(1)} OFF=2.1`);
+    } else out(`### ERROR: unknown command: ${c} (デモ)`);
+  };
+  return { send: cmd, close: async () => { stop = true; clearInterval(tick); } };
+}
+
+// ---------------------------------------------------------------- 保存
+const pad = (x, n = 2) => String(x).padStart(n, '0');
+function stamp() { const d = new Date(); return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`; }
+function baseName() { return `${D.demo ? 'DEMO_' : ''}muonbread${S.board ? '_v' + S.board : ''}_${stamp()}`; }
+// v2 の解析ページ（plotter.html）は、列の名前から時刻・ADC・不感時間を探す
+function fileHead(csv) {
+  const l = ['MUON BREAD 1ch console'];
+  if (D.demo) l.push('DEMO: synthetic data, not a measurement');
+  $('memo').value.split(/\r?\n/).filter(Boolean).forEach(x => l.push('Memo: ' + x));
+  l.push(`Detector: MUON BREAD version ${S.board || '?'}`);
+  if (S.ver) l.push(`Firmware: FW=${S.ver.FW} BUILD=${S.ver.BUILD}`);
+  if (S.thr != null) l.push(`Signal threshold: ${S.thr.toFixed(1)} mV above the baseline (${S.thrMode})`);
+  l.push('ADC[mV] = pulse height above the baseline, rounded to 1 mV (Height[mV] = the same value with one decimal)', 'PC_Timestamp: UTC, when this page received the line. Time / Deadtime: board counters since boot or RESET');
+  return l.map(x => '# ' + x + '\n').join('') + (csv ? 'Event,PC_Timestamp,Time_us,ADC_mV,Deadtime_us,Height_mV,Base_mV,Thr_mV,Vbat_V\n'
+    : '# Event\tPC_Timestamp\tTime[us]\tADC[mV]\tDeadtime[us]\tHeight[mV]\tBase[mV]\tThr[mV]\tVbat[V]\n');
+}
+function fileRow(e, csv) {
+  const iso = new Date(e.pc).toISOString(), ts = csv ? iso : iso.replace('T', '-').replace(/:/g, '-');
+  return [e.n, ts, e.t, e.adc, e.dead, e.h.toFixed(1), e.base.toFixed(1), e.thr.toFixed(1), e.v == null ? '' : e.v.toFixed(2)].join(csv ? ',' : '\t') + '\n';
+}
+function saveFile(csv) {
+  const parts = [fileHead(csv)]; for (const e of D.ev) parts.push(fileRow(e, csv));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(parts, { type: 'text/plain' })); a.download = baseName() + (csv ? '.csv' : '.dat'); a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000); D.saved = D.ev.length; dirty = true;
+}
+async function startAuto() {
+  if (auto.handle) { await flushAuto(); stopAuto(); return; }
+  if (!window.showSaveFilePicker) { notify('auto', 'このブラウザでは自動保存を使えません。Chrome か Edge で開いてください。'); return; }
+  let h; try { h = await showSaveFilePicker({ suggestedName: baseName() + '.csv', types: [{ description: 'CSV', accept: { 'text/csv': ['.csv'] } }, { description: 'DAT', accept: { 'text/plain': ['.dat'] } }] }); }
+  catch (e) { if (e.name !== 'AbortError') notify('auto', 'ファイルを用意できませんでした: ' + e.message); return; }
+  Object.assign(auto, { handle: h, name: h.name, next: 0, at: null, csv: !/\.dat$/i.test(h.name), headed: false }); flushAuto();
+}
+function stopAuto() { auto.handle = null; dirty = true; }
+async function flushAuto() {
+  if (!auto.handle || auto.busy) return;
+  auto.busy = true; const h = auto.handle, d = D, from = auto.next, to = d.ev.length;
+  try {
+    if (!auto.headed || to > from) {
+      const w = await h.createWritable({ keepExistingData: auto.headed });
+      try {
+        if (auto.headed) await w.seek((await h.getFile()).size);
+        let s = auto.headed ? '' : fileHead(auto.csv); for (let i = from; i < to; i++) s += fileRow(d.ev[i], auto.csv);
+        await w.write(s); await w.close();
+      } catch (e) { try { await w.abort(); } catch (_) {} throw e; }
+      auto.headed = true; if (d === D) { auto.next = to; d.saved = Math.max(d.saved, to); }
+    }
+    auto.at = new Date(); unnotify('auto');
+  } catch (e) { notify('auto', '自動保存に失敗しました。次の 10 秒でもう一度書きます: ' + e.message); }
+  auto.busy = false; dirty = true;
+}
+let ac;
+function beep(h) {
+  ac = ac || new AudioContext(); const o = ac.createOscillator(), g = ac.createGain(), x = Math.min(1, Math.max(0, Math.log(h / 20) / Math.log(20)));
+  o.frequency.value = 500 * 8 ** x; g.gain.setValueAtTime(.12, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + .05); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + .05);
+}
+
+// ---------------------------------------------------------------- グラフ
+const C = { ink: '#2A2730', ink2: '#4F4956', ink3: '#6E6776', grid: 'rgba(42,39,48,.11)', axis: 'rgba(42,39,48,.45)', data: '#1B88A3', hi: '#0F5E72', paper: '#FAF6EB' };
+const hover = {}, geo = {}; let pick = null;       // pick = 選びかけのしきい値
+function begin(id) {
+  const c = $(id), w = c.clientWidth, h = c.clientHeight; if (!w) return null;
+  const r = devicePixelRatio || 1; if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
+  const g = c.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); g.font = '12px "IBM Plex Mono", Consolas, monospace'; return { g, w, h };
+}
+function nice(max, n) { const p = 10 ** Math.floor(Math.log10(max / n)), s = [1, 2, 5, 10].map(k => k * p).find(k => max / k <= n); const a = []; for (let v = 0; v <= max * 1.0001; v += s) a.push(+v.toPrecision(12)); return a; }
+function frame(cv, m, xt, yt, xl, yl) {   // m = {l,r,t,b}, xt/yt = [[px, 文字]]
+  const { g, w, h } = cv; g.lineWidth = 1; g.textBaseline = 'middle'; g.textAlign = 'right';
+  for (const [y, s] of yt) { g.strokeStyle = C.grid; g.beginPath(); g.moveTo(m.l, Math.round(y) + .5); g.lineTo(w - m.r, Math.round(y) + .5); g.stroke(); g.fillStyle = C.ink3; g.fillText(s, m.l - 8, y); }
+  g.strokeStyle = C.axis; g.beginPath(); g.moveTo(m.l, h - m.b + .5); g.lineTo(w - m.r, h - m.b + .5); g.stroke();
+  g.textBaseline = 'top'; g.textAlign = 'center'; for (const [x, s] of xt) { g.fillStyle = C.ink3; g.fillText(s, x, h - m.b + 7); }
+  g.font = '500 12px "Noto Sans JP", "Yu Gothic UI", sans-serif'; g.fillStyle = C.ink2; g.fillText(xl, m.l + (w - m.l - m.r) / 2, h - 17);
+  g.save(); g.translate(8, m.t + (h - m.t - m.b) / 2); g.rotate(-Math.PI / 2); g.textBaseline = 'middle'; g.fillText(yl, 0, 0); g.restore();
+}
+function refLine(cv, x0, y0, x1, y1, text, tx, ty, al) {
+  const { g } = cv; g.strokeStyle = C.ink2; g.lineWidth = 1.5; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.setLineDash([]);
+  g.font = '500 12px "Noto Sans JP", "Yu Gothic UI", sans-serif'; g.textAlign = al || 'left'; g.textBaseline = 'middle'; const w = g.measureText(text).width;
+  g.fillStyle = C.paper; g.globalAlpha = .85; g.fillRect(al === 'right' ? tx - w - 2 : tx - 2, ty - 9, w + 4, 18); g.globalAlpha = 1; g.fillStyle = C.ink; g.fillText(text, tx, ty);
+}
+function empty(cv, s) { cv.g.font = '13px "Noto Sans JP", "Yu Gothic UI", sans-serif'; cv.g.fillStyle = C.ink3; cv.g.textAlign = 'center'; cv.g.textBaseline = 'middle'; cv.g.fillText(s, cv.w / 2, cv.h / 2 - 20); }
+const f1 = x => x >= 100 ? x.toFixed(0) : x >= 1 ? x.toFixed(1) : x >= .01 ? x.toFixed(3) : x.toExponential(1);
+
+function histBins() {
+  const w = +$('binW').value, n = D.ev.length; let q = 0, top = 0; for (let i = 0; i <= HMAX && q < n * .985; i++) { q += D.hist[i]; top = i; }
+  const xm = Math.min(HMAX, Math.max(150, Math.ceil(top * 1.15 / 50) * 50)), b = new Array(Math.ceil(xm / w)).fill(0); let over = 0;
+  for (let i = 0; i <= HMAX; i++) if (D.hist[i]) { const k = Math.floor(i / w); if (k < b.length) b[k] += D.hist[i]; else over += D.hist[i]; }
+  return { w, xm, b, over };
+}
+function drawHist() {
+  const cv = begin('cvHist'); if (!cv) return; const { g, w, h } = cv, m = { l: 52, r: 10, t: 14, b: 46 }, H = histBins(), lg = $('logY').checked;
+  const ym = Math.max(5, ...H.b) * (lg ? 1.6 : 1.08), X = v => m.l + v / H.xm * (w - m.l - m.r), P = h - m.t - m.b, Y = v => h - m.b - (lg ? (v > 0 ? Math.max(0, Math.log10(v / .5) / Math.log10(ym / .5)) : 0) : v / ym) * P;
+  const yt = lg ? [1, 10, 100, 1e3, 1e4, 1e5, 1e6].filter(v => v <= ym).map(v => [Y(v), v.toLocaleString()]) : nice(ym, 6).filter(Number.isInteger).map(v => [Y(v), v.toLocaleString()]);
+  frame(cv, m, nice(H.xm, 8).map(v => [X(v), v]), yt, '波高 [mV]', '回数');
+  const lastB = D.last && performance.now() - D.last.at < 700 ? Math.floor(D.last.h / H.w) : -1, bw = X(H.w) - X(0), gap = bw > 6 ? 2 : bw > 3 ? 1 : 0;
+  H.b.forEach((n, i) => { if (!n) return; const y = Y(n), x = X(i * H.w); g.fillStyle = i === hover.cvHist || i === lastB ? C.hi : C.data; g.beginPath(); g.roundRect(x + gap / 2, y, bw - gap, h - m.b - y, [Math.min(4, bw / 3), Math.min(4, bw / 3), 0, 0]); g.fill(); });
+  if (S.thr != null) refLine(cv, X(S.thr), m.t, X(S.thr), h - m.b, `しきい値 ${S.thr.toFixed(0)} mV`, X(S.thr) + 6, m.t + 8);
+  if (!D.ev.length) empty(cv, 'イベントを待っています');
+  $('capHist').textContent = '横軸は信号の大きさ [mV]、縦軸は回数。' + (H.over ? `${H.xm} mV より大きい ${H.over} 回は、枠の外です。` : '');
+  geo.cvHist = { at: x => { const i = Math.floor((x - m.l) / bw); return i >= 0 && i < H.b.length ? i : null; }, tip: i => [`${H.b[i]} 回`, `${i * H.w}〜${(i + 1) * H.w} mV`] };
+}
+function rateBins() {
+  const k = +$('rateW').value / 10, r = []; for (let i = 0; i + k <= D.bins.length - 1; i += k) { let n = 0, l = 0; for (let j = i; j < i + k; j++) { n += D.bins[j].n; l += D.bins[j].live; } if (l > 0) r.push({ t: (i + k / 2) * 10, n, y: n / l, e: Math.sqrt(n) / l }); }
+  return r;
+}
+const hm = s => s < 3600 ? `${Math.round(s / 6) / 10} 分` : `${Math.round(s / 360) / 10} 時間`;
+function drawRate() {
+  const cv = begin('cvRate'); if (!cv) return; const { g, w, h } = cv, m = { l: 54, r: 12, t: 14, b: 46 }, R = rateBins(), W = +$('rateW').value, xm = Math.max(W * 5, D.bins.length * 10);
+  const ym = Math.max(.6, ...R.map(p => p.y + p.e)) * 1.1, X = v => m.l + v / xm * (w - m.l - m.r), Y = v => h - m.b - v / ym * (h - m.t - m.b);
+  const u = xm < 5400 ? 60 : 3600; frame(cv, m, nice(xm / u, 5).map(v => [X(v * u), v]), nice(ym, 6).map(v => [Y(v), +v.toFixed(3)]), u === 60 ? '測り始めからの時間 [分]' : '測り始めからの時間 [時間]', '回/秒');
+  refLine(cv, m.l, Y(MU_RATE), w - m.r, Y(MU_RATE), '', 0, -99);
+  g.strokeStyle = C.data; g.lineWidth = 1; g.globalAlpha = .55; for (const p of R) { g.beginPath(); g.moveTo(X(p.t), Y(p.y - p.e)); g.lineTo(X(p.t), Y(p.y + p.e)); g.stroke(); } g.globalAlpha = 1;
+  g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath(); R.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](X(p.t), Y(p.y))); g.stroke();
+  R.forEach((p, i) => { if (R.length > 60 && i !== hover.cvRate) return; g.beginPath(); g.arc(X(p.t), Y(p.y), 6, 0, 7); g.fillStyle = C.paper; g.fill(); g.beginPath(); g.arc(X(p.t), Y(p.y), 4, 0, 7); g.fillStyle = i === hover.cvRate ? C.hi : C.data; g.fill(); });
+  if (!R.length) empty(cv, '最初の区切りがたまると、点が出ます');
+  geo.cvRate = { at: x => { let b = null, d = 1e9; R.forEach((p, i) => { const e = Math.abs(X(p.t) - x); if (e < d) { d = e; b = i; } }); return b; }, tip: i => R[i] && [`${R[i].y.toFixed(3)} ± ${R[i].e.toFixed(3)} 回/秒`, `${hm(R[i].t - W / 2)} から ${hm(W)}、${R[i].n} 回`] };
+}
+function wall() {                          // 「しきい値を x に置いたときの計数率」と、壁の終わり
+  if (!S.noise || !(S.noiseLive > 1)) return null;
+  const N = S.noise, c = new Array(160).fill(0); let s = 0; for (let i = 159; i >= 0; i--) { s += N[i] || 0; c[i] = s; }
+  let end = null, from = 0; while (from < 119 && c[from] > c[0] * .5) from++;      // 左端の頭打ち（1 ms ごとに必ず鳴る所）は飛ばす
+  if (S.noiseLive >= 60) for (let i = Math.max(5, from); i < 120; i++) if (c[i] < 3 || c[i] <= c[i + 6] * 1.2 + 2) { end = i; break; }
+  return { c, r: c.map(x => x / S.noiseLive), end, best: end == null ? null : end + 4 };
+}
+function drawWall() {
+  const cv = begin('cvWall'); if (!cv) return; const { g, w, h } = cv, m = { l: 62, r: 16, t: 18, b: 46 }, Q = wall(), xm = Math.max(100, Math.min(160, (pick ?? S.thr ?? 0) + 20));
+  const lo = -3, hi = 3.3, X = v => m.l + v / xm * (w - m.l - m.r), Y = v => h - m.b - (Math.log10(Math.max(v, 1e-3)) - lo) / (hi - lo) * (h - m.t - m.b);
+  frame(cv, m, nice(xm, 10).map(v => [X(v), v]), [.001, .01, .1, 1, 10, 100, 1000].map(v => [Y(v), v]), 'しきい値 [mV]', '回/秒');
+  refLine(cv, m.l, Y(MU_RATE), w - m.r, Y(MU_RATE), `ミューオンの目安 ${MU_RATE} 回/秒`, w - m.r - 4, Y(MU_RATE) - 12, 'right');
+  if (Q) {
+    g.strokeStyle = C.data; g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath(); let on = false;
+    for (let i = 0; i < 160 && i <= xm; i++) { if (!Q.c[i]) break; g[on ? 'lineTo' : 'moveTo'](X(i), Y(Q.r[i])); on = true; } g.stroke();
+    if (hover.cvWall != null && Q.c[hover.cvWall]) { g.beginPath(); g.arc(X(hover.cvWall), Y(Q.r[hover.cvWall]), 6, 0, 7); g.fillStyle = C.paper; g.fill(); g.beginPath(); g.arc(X(hover.cvWall), Y(Q.r[hover.cvWall]), 4, 0, 7); g.fillStyle = C.hi; g.fill(); }
+  } else empty(cv, 'データを待っています');
+  if (S.thr != null) refLine(cv, X(S.thr), m.t, X(S.thr), h - m.b, `いま ${S.thr.toFixed(1)} mV`, X(S.thr) + 6, m.t + 8);
+  if (pick != null && Math.abs(pick - (S.thr ?? 0)) >= .5) { g.strokeStyle = C.hi; g.lineWidth = 2; g.beginPath(); g.moveTo(X(pick), m.t); g.lineTo(X(pick), h - m.b); g.stroke(); refLine(cv, 0, -9, 0, -9, `ここにする ${pick} mV`, X(pick) + 6, m.t + 30); }
+  geo.cvWall = { at: x => { const i = Math.round((x - m.l) / (w - m.l - m.r) * xm); return i >= 0 && i <= xm ? Math.min(159, i) : null; }, tip: i => Q && [`${f1(Q.r[i])} 回/秒`, `しきい値 ${i} mV のとき`] };
+}
+function drawTest() {
+  const cv = begin('cvTest'); if (!cv || !S.tp.length) return; const { g, w, h } = cv, m = { l: 14, r: 14, t: 8, b: 40 }, e = TEST_MV[S.board || 1], xm = Math.max(e * 2, ...S.tp) * 1.05, X = v => m.l + Math.max(0, v) / xm * (w - m.l - m.r);
+  frame(cv, m, nice(xm, 8).map(v => [X(v), v]), [], '波高 [mV]', ''); refLine(cv, X(e), m.t, X(e), h - m.b, `見込み ${e} mV`, X(e) + 8, m.t + 6);
+  S.tp.forEach((v, i) => { const y = h - m.b - 12 - (i % 4) * 10; g.beginPath(); g.arc(X(v), y, 5, 0, 7); g.fillStyle = C.paper; g.fill(); g.beginPath(); g.arc(X(v), y, 4, 0, 7); g.fillStyle = C.data; g.fill(); });
+}
+function tipOn(id) {
+  const c = $(id), T = $('tip');
+  c.addEventListener('pointermove', e => { const i = geo[id]?.at(e.offsetX), t = i == null ? null : geo[id].tip(i); if (hover[id] !== i) { hover[id] = i; dirty = true; }
+    if (!t) { T.hidden = true; return; } T.textContent = ''; const b = document.createElement('b'); b.textContent = t[0]; T.append(b, '\n' + t[1]); T.hidden = false;
+    T.style.left = Math.min(innerWidth - T.offsetWidth - 8, e.clientX + 14) + 'px'; T.style.top = Math.max(8, e.clientY - T.offsetHeight - 10) + 'px'; });
+  c.addEventListener('pointerleave', () => { hover[id] = null; T.hidden = true; dirty = true; });
+}
+['cvHist', 'cvRate', 'cvWall'].forEach(tipOn);
+{ const c = $('cvWall'), set = e => { const i = geo.cvWall?.at(e.offsetX); if (i >= 5) { pick = i; $('thrIn').value = i; dirty = true; } };
+  c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); set(e); }); c.addEventListener('pointermove', e => { if (e.buttons & 1) set(e); }); }
+
+function table(kind, box) {
+  let head, rows;
+  if (kind === 'hist') { const H = histBins(); head = ['波高 [mV]', '回数']; rows = H.b.map((n, i) => [`${i * H.w}〜${(i + 1) * H.w}`, n]).filter(r => r[1]); if (H.over) rows.push([`${H.xm} より上`, H.over]); }
+  if (kind === 'rate') { head = ['始まり', '回数', '回/秒', '±']; rows = rateBins().map(p => [hm(p.t - $('rateW').value / 2), p.n, p.y.toFixed(3), p.e.toFixed(3)]); }
+  if (kind === 'wall') { const Q = wall(); head = ['しきい値 [mV]', '回/秒']; rows = Q ? Q.r.map((r, i) => [i, r ? f1(r) : 0]).filter((r, i) => i % 2 === 0 && i <= 120) : []; }
+  const t = document.createElement('table'), tr = (a, tag) => { const r = document.createElement('tr'); a.forEach(x => { const c = document.createElement(tag); c.textContent = x; r.append(c); }); t.append(r); };
+  tr(head, 'th'); rows.forEach(r => tr(r, 'td')); box.replaceChildren(t);
+}
+
+// ---------------------------------------------------------------- 画面
+let dirty = true;
+const tag = (id, k, s) => { $(id).className = 'tag' + (k ? ' ' + k : ''); $(id).textContent = s; };
+function showView() {
+  const on = !!S.link, any = on || D.ev.length > 0 || !!S.tester;
+  $('viewConnect').hidden = any && !S.wantConnect; $('viewMain').hidden = !any || !!S.wantConnect;
+  if (on) S.wantConnect = false, $('viewConnect').hidden = true, $('viewMain').hidden = false;
+  $('btnClose').hidden = !on; $('btnClose').textContent = S.demo ? 'デモを終える' : '切断'; $('btnBack').hidden = on || $('viewMain').hidden; $('btnBoard').hidden = !on;
+  $('demoBand').hidden = !(D.demo && !$('viewMain').hidden); $('dot').classList.toggle('on', on);
+  $('statusText').textContent = on ? (S.demo ? 'デモ' : '接続中（USB）') : D.ev.length ? '切断した。データは残っている' : '未接続';
+  for (const b of document.querySelectorAll('#btnThr,#btnThrAuto,#btnNoise,#btnBase,#btnTest,#btnV,#btnReset')) b.disabled = !on;
+  showBoard(); dirty = true;
+}
+function showBoard() {
+  $('verTag').textContent = S.board ? `バージョン ${S.board} ${['旧配置', '配線改善版', '電池式'][S.board - 1]}` : '1 チャンネル';
+  $('liBat').hidden = $('mBatBox').hidden = S.board !== 3;
+}
+function openBoard() {
+  for (const b of document.querySelectorAll('.vers button')) b.lastElementChild.textContent = +b.dataset.v === S.board ? 'いまの設定' : !S.board && S.a3 && (+b.dataset.v === 3) === (S.a3 === 'CAP') ? 'A3 の様子ではこちら' : '';
+  $('dlgBoard').showModal();
+}
+function render() {
+  const n = D.ev.length, live = (D.el - D.dead) / 1e6, s = Math.floor(D.el / 1e6), st = S.stat || {};
+  $('sN').textContent = n.toLocaleString(); $('sTime').textContent = `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+  $('sRate').textContent = live > 0 && n ? (n / live).toFixed(3) : '–'; $('sErr').textContent = live > 0 && n ? `± ${(Math.sqrt(n) / live).toFixed(3)} 回/秒` : '回/秒';
+  $('mLast').textContent = D.last ? `${D.last.h.toFixed(1)} mV` : '–'; $('mThr').textContent = S.thr != null ? `${S.thr.toFixed(1)} mV${S.thrMode === 'MANUAL' ? '（手動）' : ''}` : '–';
+  $('mBase').textContent = st.BASE ? `${st.BASE.toFixed(1)} mV` : '–'; $('mDead').textContent = D.el ? `${(100 * D.dead / D.el).toFixed(1)} %` : '–'; $('mBat').textContent = S.bat != null ? `${S.bat.toFixed(2)} V` : '–';
+  $('unsaved').textContent = `まだ保存していないイベント: ${(n - D.saved).toLocaleString()} 件`; $('btnCsv').disabled = $('btnDat').disabled = !n;
+  $('btnAuto').textContent = auto.handle ? '自動保存を止める' : 'ファイルを選んで始める';
+  $('autoInfo').textContent = auto.handle ? `${auto.name} に保存中。${auto.next.toLocaleString()} 件まで書いた${auto.at ? '（' + auto.at.toLocaleTimeString('ja-JP') + '）' : ''}。` : '長く測るときに使います。選んだファイルに、10 秒ごとに書き足します。';
+  if (S.tab === 'count') { drawHist(); drawRate(); }
+  if (S.tab === 'wall') { drawWall(); wallText(); }
+  if (S.tab === 'check') checkText();
+  if (S.tab === 'wire') wireText();
+  for (const d of document.querySelectorAll('details.tbl[open]')) if (d.dataset.for === 'wall' ? S.tab === 'wall' : S.tab === 'count') table(d.dataset.for, d.lastElementChild);
+}
+function wallText() {
+  const Q = wall(), t = S.thr, el = $('wallHint'); let s;
+  if (!Q) s = 'データを待っています。';
+  else if (Q.end == null) s = `ためています（${Math.floor(S.noiseLive)} 秒）。60 秒たつと、壁の位置の目安を出します。10 分ほどためると、線が落ち着きます。`;
+  else {
+    const mu = Q.r[Math.min(119, Q.end + 6)]; s = `雑音の壁は ${Q.end} mV あたりまで。しきい値の目安は ${Q.best} mV 以上です。`;
+    if (mu < .02) s += ' ただし、壁より大きいパルスがほとんど来ていません。検出部の接続と、SiPM の電圧（27 V）を確かめてください。';
+    else if (t < Q.end) s += ` いまの ${t.toFixed(1)} mV は壁の中なので、雑音も数えています。`;
+    else if (t < Q.best) s += ` いまの ${t.toFixed(1)} mV は壁に近めです。`;
+    else s += ` いまの ${t.toFixed(1)} mV は壁の外です。`;
+    if (S.noiseLive < 600) s += `（${Math.floor(S.noiseLive)} 秒ぶん。10 分ほどためると確かになります）`;
+  }
+  el.textContent = s;
+  $('thrNow').textContent = t == null ? '' : S.thrMode === 'MANUAL' ? `いまは手で決めた ${t.toFixed(1)} mV です。電源を切っても覚えています。` : S.board === 3 ? `いまは自動で ${t.toFixed(1)} mV です。電池の電圧（${S.bat == null ? '–' : S.bat.toFixed(2)} V）に合わせて 25〜60 mV の間で動きます。` : `いまは自動で ${t.toFixed(1)} mV（バージョン 1・2 の決まった値）です。`;
+}
+function checkText() {
+  const v = S.ver, st = S.stat;
+  if (v) { const bad = !S.board || (S.board === 3) !== (v.A3 === 'CAP'); tag('cVerT', bad ? 'ng' : 'ok', bad ? '要確認' : 'OK');
+    $('cVer').textContent = `${S.board ? 'バージョン ' + S.board : '版が未設定'}。A3 の様子は${v.A3 === 'CAP' ? 'バージョン 3' : 'バージョン 1 か 2'}。スケッチ ${v.FW}（${v.BUILD}）。` + (st?.READ ? `ADC の 1 回の読みは ${st.READ} µs。` : '') + (v.ADCCAL === '0' ? 'ADC の換算の値がこのボードにないので、mV は目安です。' : ''); }
+  if (st?.BASE) { const ok = st.BASE > 260 && st.BASE < 340; tag('cBaseT', ok ? 'ok' : 'ng', ok ? 'OK' : '要確認');
+    $('cBase').textContent = `${st.BASE.toFixed(1)} mV。見込みは 300 mV 前後（260〜340 mV）。` + (ok ? '' : st.BASE < 100 ? ' 0 に近いときは、オペアンプの電源、PEAK の線（A1）を見てください。' : (st.BASE > 1700 ? ' 読める上限に張り付いていて、このままでは数えられません。' : '') + ' 検出部に光が入っていないか、分圧の抵抗 R11・R12、検出部の線の順番（HV・SIG・GND）、オペアンプの向き、RST の線（D2）を見てください。'); }
+  const e = TEST_MV[S.board || 1], T = S.test; $('btnTest').disabled = !S.link || S.testing; $('testBox').hidden = !S.tp.length;
+  let s = `Nano から決まった大きさの電気を入れて、増幅が動いているかを見ます。見込みは約 ${e} mV（計算）。検出部か、代わりの 3.3 nF をつないでおきます。計数には入りません。`;
+  if (S.testing) tag('cTestT', '', '測定中');
+  else if (T) { const r = T.mean / e, ok = r > .7 && r < 1.3; tag('cTestT', ok ? 'ok' : 'ng', ok ? 'OK' : '要確認'); s = `${T.n} 回の平均 ${T.mean.toFixed(1)} mV、ばらつき ${T.sd.toFixed(1)} mV。見込みは約 ${e} mV（計算）。パルスを入れないときは ${T.off.toFixed(1)} mV。`;
+    if (!ok) s += T.mean < T.off + 5 ? ' パルスが見えません。D3 の線、C3（4.7 pF）、オペアンプの向きを見てください。' : r >= 1.3 ? ' 見込みより大きいときは、検出部（または 3.3 nF）がつながっていないことが多いです。' : ' 見込みより小さいときは、検出部と 3.3 nF を両方つないでいないか、増幅の抵抗の値、子基板の R12（49.9 Ω）を外したかを見てください。'; }
+  else tag('cTestT', '', 'まだ');
+  $('cTest').textContent = s; drawTest();
+  const b = S.batState, m = BAT[b] || ['', '待ち', ''];
+  tag('cBatT', m[0], m[1]); $('cBat').textContent = (S.bat != null ? `${S.bat.toFixed(2)} V。` : '') + m[2] + ` 使える範囲は 27.0〜29.5 V。いまの補正は ${S.cal.toFixed(3)} 倍。`;
+}
+// ---------------------------------------------------------------- 配線
+// 穴の番号は tools/breadboard.py の各版の配置から。a, b はテスターで測る所（入力の基準と SIG）
+const HOLES = {
+  1: { a0: '18c ↔ 60b', peak: '19b ↔ 24b、24e ↔ 59c', d1: '20c → 24c', rst: '28c ↔ 53j', r13: '24d ↔ 28d', test: '6j ↔ 54j', r7: '15g ↔ 14g', a: '8j', b: '14j', hv: '42d',
+       hiA: 'R12 10 kΩ（8i ↔ 7i）、GND の線（7j → 下の GND レール）、上下の GND レールをつなぐ線（48 列）', loA: 'R11 100 kΩ（9f ↔ 8f）と 3V3 の線（9j）' },
+  2: { a0: '37a ↔ 60a', peak: '38b ↔ 43b、43e ↔ 59b', d1: '39c → 43c', rst: '47e ↔ 53j', r13: '43d ↔ 47d', test: '40j ↔ 54j', r7: '34g ↔ 33g', a: '29g', b: '37b', hv: '23f',
+       hiA: 'R12 10 kΩ（29j → 下の GND レール）と、上下の GND レールをつなぐ線', loA: 'R11 100 kΩ（26h ↔ 29h）と、その先の 3V3 の線' },
+  3: { a0: '40a ↔ 60a', peak: '43c ↔ 59b', d1: '38c → 39c', rst: '47e ↔ 53j', r13: '43d ↔ 47d', test: '44j ↔ 54j', r7: '38g ↔ 37g', a: '39g', b: '37j', hv: '25h',
+       hiA: 'R12（39i ↔ 40i）と、その先の GND の線', loA: 'R11（39j と下の外側レール）と、電源レールをつなぐ線（30 列）' } };
+const canWire = () => !!S.link && !!S.ver && (S.ver.FW === 'demo' || parseFloat(S.ver.FW) >= 1.1);
+const volts = mv => mv >= 1700 ? (mv / 1000).toFixed(1) : (mv / 1000).toFixed(2);
+
+// 判定は [印, 文]。印は 'ok'、'ng'、''（まだ決められない）
+function judge(C, H) {
+  const sigOk = C.SIG >= 260 && C.SIG <= 340, sigHigh = C.SIG > 1000, v = x => (x / 1000).toFixed(2) + ' V';
+  let sig;
+  if (C.SIGPD < 100 && C.SIG - C.SIGPD > 100) sig = ['ng', `A0 がどこにもつながっていないようです。A0 の線（${H.a0}）を見てください。`];
+  else if (sigOk) sig = ['ok', `${v(C.SIG)}。正常です（約 0.3 V）。`];
+  else if (sigHigh) sig = ['ng', `${v(C.SIG)}。高すぎます。下の欄で、テスターの A（${H.a}）の値から順に調べてください。`];
+  else if (C.SIG < 100) sig = ['ng', `${v(C.SIG)}。0 V に近いです。A0 の線（${H.a0}）、オペアンプの電源と向き、入力の基準（${H.a}）を見てください。`];
+  else sig = ['ng', `${v(C.SIG)}。見込みの約 0.3 V から外れています。入力の基準（${H.a}）と R7（${H.r7}）を見てください。`];
+  if (C.PP > 500) sig = ['ng', sig[1] + ` 大きく揺れています（幅 ${v(C.PP)}）。光漏れか、発振の可能性があります。`];
+
+  let peak;
+  if (sigHigh) peak = ['', `${C.PEAK >= 1700 ? '1.7 V 以上' : volts(C.PEAK) + ' V'}。SIG が高いと PEAK も高くなるので、先に SIG を直してください。`];
+  else if (C.PEAKPD < 100 && C.PEAK - C.PEAKPD > 100) peak = ['ng', `A1 に電圧が来ていないようです。PEAK の線（${H.peak}）と D1 の向き（${H.d1}）を見てください。`];
+  else if (C.PEAK > 150 && C.PEAK >= C.SIG - 80 && C.PEAK <= C.SIG + 150) peak = ['ok', `${v(C.PEAK)}。SIG とほぼ同じで、正常です。`];
+  else if (C.PEAK > C.SIG + 150) peak = ['ng', `${C.PEAK >= 1700 ? '1.7 V 以上' : volts(C.PEAK) + ' V'}。空にしても下がりきりません。D2 の道を見てください。`];
+  else peak = ['ng', `${v(C.PEAK)}。低すぎます。PEAK の線（${H.peak}）と D1 の向き（${H.d1}）を見てください。`];
+
+  const cut = `D2 の道が切れているようです。Nano の D2 ピン（53h）、線（${H.rst}）、R13 1 kΩ（${H.r13}）を見てください。`;
+  let d2;
+  if (C.PEAK < 1500) {
+    const up = C.D2HI - C.PEAK > 500, down = C.D2LO < C.PEAK + 200;
+    if (up && down) d2 = ['ok', 'D2 を動かすと PEAK が上下します。PEAK までつながっています。'];
+    else if (up) d2 = ['ng', `PEAK が上がったまま下がりません。R13（${H.r13}）と PEAK のまわりを見てください。`];
+    else if (C.D2PIN > 150) d2 = ['ng', `D2 は PEAK につながっているようですが、A1 では変化が読めません。PEAK の線（${H.peak}）を見てください。`];
+    else d2 = ['ng', cut];
+  } else d2 = C.D2PIN > 1000 ? ['', 'D2 はつながっているように見えます。PEAK が高い間は確かめきれないので、SIG を直してからもう一度調べてください。'] : ['ng', cut];
+  return { sig, peak, d2, sigOk };
+}
+
+function wireText() {
+  const can = canWire(), v = can ? S.volt : null, C = S.check, H = HOLES[S.board || +$('wVer').value];
+  $('wOld').hidden = !(S.link && S.ver && !can);
+  $('wSigV').textContent = v ? volts(v.SIG) : '–'; $('wPeakV').textContent = v ? (v.PEAK >= 1700 ? '1.7 以上' : volts(v.PEAK)) : '–';
+  $('btnWire').disabled = !can || S.wiring;
+  const set = (id, [k, s]) => { tag(id + 'T', k, k === 'ok' ? 'OK' : k === 'ng' ? '要確認' : S.wiring ? '測定中' : 'まだ'); $(id).textContent = s; };
+  if (!C) ['wSig', 'wPeak', 'wD2', 'wD3'].forEach(id => set(id, ['', S.wiring ? '測っています。' : '「配線を調べる」を押すと出ます。']));
+  else {
+    const J = judge(C, H), e = TEST_MV[S.board || 1], T = S.test;
+    set('wSig', J.sig); set('wPeak', J.peak); set('wD2', J.d2);
+    if (!J.sigOk) set('wD3', ['', 'SIG が正常になってから調べます。']);
+    else if (!T) set('wD3', ['', S.testing ? '測っています。' : '試験パルスの返事がありません。もう一度「配線を調べる」を押してください。']);
+    else if (T.mean / e > .7 && T.mean / e < 1.3) set('wD3', ['ok', `平均 ${T.mean.toFixed(1)} mV（見込みは約 ${e} mV）。`]);
+    else set('wD3', ['ng', `平均 ${T.mean.toFixed(1)} mV（見込みは約 ${e} mV）。D3 の線（${H.test}）、C3、オペアンプのまわりを見てください。検出部（または 3.3 nF）がつながっているかも確かめます。`]);
+  }
+  testerText();
+}
+
+function testerText() {
+  const n = S.board || +$('wVer').value, H = HOLES[n], a = parseFloat($('wA').value), b = parseFloat($('wB').value);
+  $('wVer').disabled = !!S.board; if (S.board) $('wVer').value = S.board;
+  $('wAh').textContent = H.a; $('wBh').textContent = H.b;
+  if ($('wTbl').dataset.v !== String(n)) {
+    $('wTbl').dataset.v = n;
+    $('wTbl').replaceChildren(...[['A: 入力の基準', H.a, '約 0.3 V'], ['B: 増幅の出力 SIG', H.b, '約 0.3 V'], ['SiPM へ行く電圧', H.hv, '約 27 V']].map(r => {
+      const tr = document.createElement('tr'); r.forEach(x => { const td = document.createElement('td'); td.textContent = x; tr.append(td); }); return tr; }));
+  }
+  const near = x => x >= .2 && x <= .4;
+  let s;
+  if (Number.isNaN(a)) s = `まず A（${H.a}）を測って、値を入れてください。`;
+  else if (a > 2) s = `A が高すぎます。見る所: ${H.hiA}。`;
+  else if (a < .1) s = `A が 0 V に近いです。見る所: ${H.loA}。`;
+  else if (!near(a)) s = `A が見込みの約 0.3 V から外れています。抵抗の値を確かめてください。見る所: ${H.loA}。`;
+  else if (Number.isNaN(b)) s = `A は正常です。次に B（${H.b}）を測って、値を入れてください。`;
+  else if (b > 2) s = `B が高すぎます。R7（${H.r7}）か、検出部の側です。USB を抜いてから検出部の SIG の線を外し、USB をつないで測ります。0.3 V に戻れば検出部の側です。`;
+  else if (b < .1) s = 'B が 0 V に近いです。オペアンプの電源と向きを見てください。';
+  else if (!near(b)) s = `B が見込みの約 0.3 V から外れています。R7（${H.r7}）とオペアンプのまわりを見てください。`;
+  else s = `A も B も正常です。Nano の SIG の表示が違うときは、A0 の線（${H.a0}）を見てください。`;
+  $('wAns').textContent = s;
+}
+
+function showTab(t) {
+  S.tab = t; for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === t); for (const k of ['count', 'wall', 'check', 'wire']) $('tab-' + k).hidden = k !== t;
+  $('tip').hidden = true; if (t === 'wall') send('GET_NOISE'); if (t === 'check') send('GET_BAT'); if (t === 'wire' && canWire()) send('GET_VOLT'); dirty = true;
+}
+
+// ---------------------------------------------------------------- 操作
+$('btnUsb').onclick = connectUsb;
+for (const b of document.querySelectorAll('[data-demo]')) b.onclick = async () => {
+  if (unsavedReal() && !await ask('デモを始めますか', `まだ保存していない測定 ${(D.ev.length - D.saved).toLocaleString()} 件が画面から消えます。`, '消して始める')) return;
+  attached(demoLink(+b.dataset.demo), 'demo');
+};
+for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => showTab(b.dataset.tab);
+const unsavedReal = () => !D.demo && D.ev.length > D.saved;
+$('btnClose').onclick = async () => { const demo = S.demo; await disconnect(); if (demo) { stopAuto(); S.demo = false; newData(); showView(); } };
+$('btnBack').onclick = () => { S.wantConnect = true; S.tester = false; showView(); };
+$('btnTester').onclick = () => { S.tester = true; S.wantConnect = false; showView(); showTab('wire'); scrollTo(0, 0); };
+$('btnBoard').onclick = openBoard; $('btnBoardClose').onclick = () => $('dlgBoard').close();
+$('dlgBoard').addEventListener('close', () => { if (S.link && !S.board && !S.setting) notify('board', 'まだ数えていません。「版を変える」でバージョンを選ぶと、数え始めます。'); S.setting = false; });
+for (const b of document.querySelectorAll('.vers button')) b.onclick = async () => {
+  S.setting = true; $('dlgBoard').close();
+  const v = +b.dataset.v; if (v === S.board) return;
+  if (S.board) {                           // 版を変えると条件が変わるので、データも 0 から
+    if (unsavedReal() && !await ask('版を変えますか', `データは 0 からになります。まだ保存していない ${(D.ev.length - D.saved).toLocaleString()} 件が画面から消えます。`, '消して変える')) return;
+    await flushAuto(); newData(); auto.next = 0;
+  }
+  S.hold = 'VER'; send('SET_BOARD:V' + v); send('GET_STAT'); S.test = null; S.tp = [];
+};
+$('btnThr').onclick = () => { const v = +$('thrIn').value; if (!(v >= 5 && v <= 1300)) { notify('thr', 'しきい値は 5〜1300 mV の数で入れてください。'); return; } unnotify('thr'); pick = null; $('thrIn').blur(); send('SET_THRESH:' + v); };
+$('btnThrAuto').onclick = () => { pick = null; send('SET_THRESH:AUTO'); };
+$('thrIn').oninput = () => { pick = +$('thrIn').value || null; dirty = true; };
+$('btnNoise').onclick = () => { S.noise = null; send('CLEAR_NOISE'); send('GET_NOISE'); dirty = true; };
+$('btnBase').onclick = () => send('REBASE');
+$('btnTest').onclick = () => { S.testing = true; S.tp = []; send('TEST:20'); setTimeout(() => { S.testing = false; dirty = true; }, 6000); dirty = true; };
+$('btnWire').onclick = () => {
+  Object.assign(S, { wiring: true, testing: true, check: null, test: null, tp: [] }); send('CHECK'); send('TEST:20'); dirty = true;
+  setTimeout(() => { if (S.wiring) notify('wire', '配線の点検の返事がありませんでした。もう一度押してください。'); S.wiring = false; S.testing = false; dirty = true; }, 7000);
+};
+for (const id of ['wVer', 'wA', 'wB']) $(id).oninput = () => { dirty = true; };
+setInterval(() => { if (S.tab === 'wire' && canWire() && !S.wiring && !S.testing) send('GET_VOLT'); }, 500);
+$('btnV').onclick = () => { const v = +$('vIn').value; if (!(v > 15 && v < 35)) { notify('fw', 'テスターで測った電圧を V で入れてください（例: 28.12）。'); return; } unnotify('fw'); send('SET_VBAT:' + v); };
+$('btnCsv').onclick = () => saveFile(true); $('btnDat').onclick = () => saveFile(false); $('btnAuto').onclick = startAuto;
+$('btnReset').onclick = async () => {
+  if (unsavedReal() && !await ask('0 から測り直しますか', `まだ保存していない ${(D.ev.length - D.saved).toLocaleString()} 件が画面から消えます。`, '消して測り直す')) return;
+  await flushAuto(); newData(); auto.next = 0; if (S.link) S.hold = 'RESET'; send('RESET'); send('GET_STAT'); dirty = true;
+};
+$('btnLog').onclick = () => { redrawLog(); $('dlgLog').showModal(); $('logBox').scrollTop = 1e9; }; $('btnLogClose').onclick = () => $('dlgLog').close(); $('logAll').onchange = redrawLog;
+$('logForm').onsubmit = e => { e.preventDefault(); const v = $('logIn').value.trim(); if (v) { if (S.link) send(v); else log('（つながっていません）'); $('logIn').value = ''; } };
+for (const id of ['binW', 'rateW', 'logY']) $(id).onchange = () => { dirty = true; };
+for (const d of document.querySelectorAll('details.tbl')) d.ontoggle = () => { dirty = true; };
+try { $('memo').value = localStorage.getItem('mb1_memo') || ''; } catch (_) {}
+$('memo').onchange = () => { try { localStorage.setItem('mb1_memo', $('memo').value); } catch (_) {} };
+if (!('serial' in navigator)) { $('btnUsb').disabled = true; $('usbNote').textContent = 'このブラウザは USB につなげません。PC の Chrome か Edge で、このファイルを開いてください。'; }
+addEventListener('pagehide', () => { S.link?.lower?.(); flushAuto(); });
+addEventListener('beforeunload', e => { if (unsavedReal()) e.preventDefault(); });
+addEventListener('resize', () => { dirty = true; });
+setInterval(() => {
+  if (S.link) send('GET_STAT');
+  S.holdFor = S.link && S.hold ? (S.holdFor || 0) + 1 : 0;
+  if (S.holdFor > 5) { S.hold = ''; S.stat = null; S.lastN = null; notify('hold', 'Nano の返事が届きませんでした。いまの状態を聞きなおして、測定を続けます。', true); ['GET_VER', 'GET_THRESH', 'GET_BAT'].forEach(send); }   // 返事の行が壊れても、記録が止まったままにならないように
+}, 1000);
+setInterval(() => { if (S.link && S.tab === 'wall') send('GET_NOISE'); }, 3000);
+setInterval(flushAuto, 10000);
+setInterval(() => { if (S.broken > 5) notify('broken', `途中で切れた行を ${S.broken} 行捨てました。USB ハブを通しているときは、PC に直接つないでください。`, true); }, 5000);
+let lastDraw = 0;
+(function loop(t) { if (dirty && t - lastDraw > 120) { dirty = false; lastDraw = t; render(); if (D.last && performance.now() - D.last.at < 700) dirty = true; } requestAnimationFrame(loop); })(0);
+document.fonts?.ready.then(() => { dirty = true; });
+showView();
+</script>
+</body>
+</html>
